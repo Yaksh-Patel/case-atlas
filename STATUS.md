@@ -14,6 +14,18 @@ GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
 
+### Chunk 4: case list + filters (2026-12-13, parallel agent, lead merged)
+- `src/lib/filters.ts`: AND across / OR within, counts ignore their own picks, URL ⇄ state
+  (canonical order, unknown values dropped), search, five sorts, `pickRandom` (prefers not
+  completed), `emptyCutTitle`. `src/lib/progress/status.ts`: read-only, never throws.
+- `CaseCard`, `FilterBar`, `MultiSelect` (port), and the shared **`BottomSheet`** (native modal
+  `<dialog>`; ×, scrim, Esc, swipe, Back via shallow routing `page.state.sheet`; focus trapped by
+  hand; centred dialog at ≥1024). Prefs `listQuery` restore on a bare `/cases/`.
+- Deviations: Difficulty is a dropdown on the desktop bar (chips in the sheet); only types and
+  industries that have cases are offered; Random is icon-only under 600.
+- Lead fixes: `layoutFaults` skips ≤1 px boxes (visually hidden text); taxonomy `skill` strings
+  quoted (commas split them); `App.PageState.sheet` typed. `CaseSummary` gained `budget`.
+
 ### Chunk 3: app skeleton, theme, deploy (2026-12-13)
 - SvelteKit 3 + adapter-static in this repo (config in `vite.config.ts`, as SQL Atlas), base
   `/case-atlas` from `BASE_PATH`, trailing slashes, everything prerendered, 404.html fallback.

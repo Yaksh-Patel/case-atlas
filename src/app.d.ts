@@ -5,7 +5,10 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** The open BottomSheet's id (shallow routing: Back closes it). */
+			sheet?: string;
+		}
 		// interface Platform {}
 	}
 }

@@ -27,7 +27,8 @@
 	}
 	.head {
 		display: flex;
-		align-items: center;
+		/* A long title (the case list's filters) wraps; the dot stays on its first line. */
+		align-items: baseline;
 		gap: var(--sp-2);
 		margin-bottom: var(--sp-3);
 		font-family: var(--font-mono);
@@ -35,6 +36,9 @@
 		color: var(--text-muted);
 	}
 	.dot {
+		flex: none;
+		align-self: flex-start;
+		margin-top: 0.55em;
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;

@@ -60,6 +60,10 @@ export async function layoutFaults(page: Page, touch: boolean): Promise<string[]
 		// 3. Text clipped by a box that hides overflow (the workspace bar title is allowed).
 		for (const el of document.querySelectorAll('body *')) {
 			if (!visible(el) || el.closest('[data-clip-ok]')) continue;
+			// Visually hidden text (screen-reader copies, SvelteKit's route announcer) is a 1 px box
+			// on purpose.
+			const box = el.getBoundingClientRect();
+			if (box.width <= 1 || box.height <= 1) continue;
 			const cs = getComputedStyle(el);
 			if (!['hidden', 'clip'].includes(cs.overflowX) && !['hidden', 'clip'].includes(cs.overflowY)) continue;
 			if (!el.textContent?.trim()) continue;

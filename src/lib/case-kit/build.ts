@@ -49,7 +49,9 @@ function caseJson(lc: LoadedCase, build: ModelBuild, validation: Validation, see
 		difficulty: spec.difficulty,
 		minutes: spec.minutes,
 		skills: spec.skills,
-		company: spec.company.name
+		company: spec.company.name,
+		// The list shows "Investigate 2/4" for an attempt in progress.
+		budget: spec.budget
 	};
 
 	const cut = (c: CutSpec) => ({
