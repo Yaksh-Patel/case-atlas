@@ -35,9 +35,9 @@ GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 - **Lead**: fixed the CI red (phone-390 axe on the dock: the current tab could render
   aria-disabled for a frame on Linux WebKit; now `reached` includes the current tab and colour
   keys off `aria-current`).
-- **Needs Yaksh's eyes**: (1) on phones the sticky simulator panel + action bar + dock cover
-  ~45% of an 844 px screen before Lock in; more compact? (2) Brindlemart reused for 0002, or
-  its own company? (3) partial credit reads "Close 9.9 of 12.5 points"; fine?
+- **Yaksh, 2026-12-13**: keep Brindlemart for 0002; "Close 9.9 of 12.5 points" wording is fine.
+  Still open: on phones the sticky simulator panel + action bar + dock cover ~45% of an 844 px
+  screen before Lock in (fold into chunk 11's UI critique unless he raises it sooner).
 - **Flake seen once**: `layout holds: 404` on touch projects under a 4-worker full run (page
   rendered without CSS); passed on two reruns. Watch for it.
 
