@@ -8,6 +8,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { isPhone, isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
 
 const GALLERY = 'gallery/';
+/** Every built case, in gallery order. */
+const GALLERY_CASES: { id: string; slug: string }[] = JSON.parse(readFileSync(new URL('../generated/cases/index.json', import.meta.url), 'utf8'));
 /** Case 0001's funnel, from the built JSON: first-step counts this week, all platforms and Android. */
 const FUNNEL = (() => {
 	const c = JSON.parse(readFileSync(new URL('../generated/cases/checkout-conversion-drop.json', import.meta.url), 'utf8'));
@@ -213,27 +215,43 @@ test.describe('axe', () => {
 		test.skip(!['desktop-1280', 'phone-390'].includes(info.project.name), 'axe runs at 1280 and 390');
 	});
 
-	async function scan(page: Page, state: string) {
+	/** Scans the page, or only `include` (one case's section), leaving out `exclude`. */
+	async function scan(page: Page, state: string, opts: { include?: string; exclude?: string } = {}) {
 		await settle(page);
-		const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+		let axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
+		if (opts.include) axe = axe.include(opts.include);
+		if (opts.exclude) axe = axe.exclude(opts.exclude);
+		const { violations } = await axe.analyze();
 		const found = violations.flatMap((v) =>
 			v.nodes.map((n) => `${v.id} (${v.impact}): ${n.target.join(' ')}\n    ${n.failureSummary?.replace(/\n/g, '\n    ')}`)
 		);
 		expect.soft(found, `axe violations on ${state}`).toEqual([]);
 	}
+	// The gallery grows with every case (every cut in five modes), too big to scan in one go on
+	// CI's WebKit: the page chrome and each case's section are scanned as separate tests.
+	const section = (slug: string) => `section[aria-labelledby="g-${slug}"]`;
+	const [first, ...rest] = GALLERY_CASES;
 
 	for (const theme of THEMES) {
-		test(`the gallery passes axe (${theme})`, async ({ page }) => {
+		test(`the gallery passes axe: page and ${first.id} with tables and toggles (${theme})`, async ({ page }) => {
+			test.slow(); // three scans; CI's WebKit runs several times slower than a laptop
 			await useTheme(page, theme);
 			await gallery(page);
-			await scan(page, `gallery (${theme})`);
+			await scan(page, `gallery page (${theme})`, { exclude: 'section.case' });
+			await scan(page, `gallery ${first.id} (${theme})`, { include: section(first.slug) });
 			// The other states: tables shown, a segment and a group switched, an accordion opened.
 			for (const id of ['funnel', 'buyers', 'supply', 'demand'])
 				await page.locator(`#c0001-cut-${id}`).getByRole('button', { name: 'View as table' }).click();
 			await page.locator('#c0001-cut-funnel').getByRole('button', { name: 'iOS app' }).click();
 			await page.locator('#c0001-pane-cut-platform').getByRole('button', { name: 'All' }).click();
 			await page.locator('#c0001-acc-cut-platform').getByRole('button', { name: /Sessions and conversion/ }).click();
-			await scan(page, `gallery, tables and toggles (${theme})`);
+			await scan(page, `gallery ${first.id}, tables and toggles (${theme})`, { include: section(first.slug) });
 		});
+		for (const c of rest)
+			test(`the gallery passes axe: ${c.id} (${theme})`, async ({ page }) => {
+				await useTheme(page, theme);
+				await gallery(page);
+				await scan(page, `gallery ${c.id} (${theme})`, { include: section(c.slug) });
+			});
 	}
 });
