@@ -2,16 +2,37 @@
 
 ## Start here (handoff written 2026-12-13)
 
-**Chunks 1 and 2 done.** **Next: chunk 3, app skeleton + theme + deploy to Pages (Opus 5.5)**
-(PLAN → Chunk 3). **GitHub Pages is already enabled** (Source: GitHub Actions, Yaksh,
-2026-12-13), so the workflow can deploy on its first push.
+**Chunks 1–3 done.** **Next: chunk 4 (case list) and chunk 5 (workspace, split 5a + 5b)**, in
+parallel worktrees (PLAN → Chunks 4, 5).
 
-Commands: `npm run build:cases -- --check` (builds and validates every case, prints its figures),
-`npm test` (Vitest), `npm run typecheck`.
+Commands: `npm run dev` (builds cases, then Vite), `npm run build` (cases + site),
+`npm run build:cases -- --check` (validates every case, prints its figures), `npm test` (Vitest),
+`npm run check` (svelte-check; `typecheck` is an alias), `npm run test:e2e` (Playwright, 7
+projects; WebKit needs `npx playwright install webkit` once; `E2E_PORT` picks the port).
 
 GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
+
+### Chunk 3: app skeleton, theme, deploy (2026-12-13)
+- SvelteKit 3 + adapter-static in this repo (config in `vite.config.ts`, as SQL Atlas), base
+  `/case-atlas` from `BASE_PATH`, trailing slashes, everything prerendered, 404.html fallback.
+- Cases load from `generated/cases/`: index + taxonomy bundled, each case's JSON its own chunk via
+  `import.meta.glob` (`src/lib/cases/data.ts`). Brief and model answer are rendered to HTML at
+  build time (`briefHtml`, `answerHtml`), so no markdown parser ships. `CaseJson` / `CaseSummary`
+  types are inferred from `case-kit/build.ts`.
+- Styles copied from SQL Atlas minus editor tokens, plus the Case Atlas block (series, token, band,
+  hatch, `--fs-*`, `--sp-*`, `--tap`, `--dock-h`, `--bar-h`, `--gutter`). **`--series-before` light
+  is `#808e97`, not DESIGN's `#8a98a1`** (that was 2.8:1 on `--bg`; DESIGN.md updated). Token test
+  extended (graphics 3:1, series separation, scale values).
+- Shell: header (Cases · Progress · About, theme toggle, phone menu sheet under 600), footer, 404
+  in the EmptyCut voice, placeholder Home / Cases / Progress, a real About, `/cases/<slug>/` with
+  KPIs, brief and definitions (readable without JS). `TypeIcon` sprite and the stored shapes
+  (`src/lib/progress/types.ts`) added for chunks 4–5.
+- Playwright: the seven projects of DESIGN §9; `layout.spec.ts` (no sideways scroll, 44 px
+  targets on touch, no clipped text), `shell.spec.ts`, `a11y.spec.ts` (axe, both themes, 1280 and
+  390). 82 pass locally. `@axe-core/playwright`'s playwright-core is pinned to 1.65.2 (overrides).
+- CI `.github/workflows/deploy.yml`: build → unit + type check ‖ e2e (installs WebKit) → deploy.
 
 ### Chunk 2: case model spike (2026-12-13)
 - Yaksh accepted all six chunk-1 defaults, incl. **partial cuts don't stack** (resolution = the

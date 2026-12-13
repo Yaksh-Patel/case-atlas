@@ -1,0 +1,72 @@
+/* ============================================================
+   prose.css: compiled case markdown (briefs, model answers).
+   Wrap the HTML in .prose.
+   ============================================================ */
+
+.prose {
+	font-size: 0.95rem;
+	line-height: 1.7;
+	color: var(--text);
+}
+.prose > * + * {
+	margin-top: 0.85em;
+}
+.prose h2,
+.prose h3 {
+	margin-top: 1.5em;
+	font-size: 1.05rem;
+}
+.prose strong {
+	font-weight: 600;
+}
+.prose ul,
+.prose ol {
+	padding-left: 1.4em;
+}
+.prose li + li {
+	margin-top: 0.3em;
+}
+.prose code {
+	font-size: 0.84em;
+	color: var(--accent);
+}
+.prose pre {
+	padding: 12px 14px;
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-sm);
+	background: var(--code-bg);
+	font-size: 0.84rem;
+	line-height: 1.6;
+	overflow-x: auto;
+}
+.prose pre code {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text);
+}
+.prose table {
+	border-collapse: collapse;
+	font-size: 0.88rem;
+	width: auto;
+}
+.prose th,
+.prose td {
+	padding: 6px 14px 6px 0;
+	border-bottom: 1px solid var(--border-soft);
+	text-align: left;
+	vertical-align: top;
+}
+.prose th {
+	font-family: var(--font-mono);
+	font-size: 0.72rem;
+	font-weight: 500;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: var(--text-muted);
+}
+.prose blockquote {
+	padding: 4px 0 4px 14px;
+	border-left: 3px solid var(--accent-line);
+	color: var(--text-muted);
+}

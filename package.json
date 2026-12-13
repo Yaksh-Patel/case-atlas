@@ -8,16 +8,46 @@
 		"node": ">=22"
 	},
 	"scripts": {
+		"dev": "npm run build:cases && vite dev",
+		"build": "npm run build:cases && vite build",
+		"build:site": "vite build",
 		"build:cases": "tsx tools/build-cases.ts",
-		"typecheck": "tsc --noEmit",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"typecheck": "npm run check",
 		"test:unit": "vitest",
-		"test": "vitest --run"
+		"test": "vitest --run",
+		"test:e2e": "playwright test"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "4.14.1",
+		"@playwright/test": "1.65.2",
+		"@sveltejs/adapter-static": "^4.0.1",
+		"@sveltejs/kit": "^3.5.2",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@types/node": "^26.6.12",
+		"marked": "^18.4.1",
+		"svelte": "^5.61.0",
+		"svelte-check": "^4.8.0",
 		"tsx": "^4.23.16",
 		"typescript": "^6.0.3",
+		"vite": "^8.4.2",
 		"vitest": "^5.1.2",
 		"yaml": "^2.9.1"
+	},
+	"dependencies": {
+		"@fontsource-variable/ibm-plex-sans": "^5.3.0",
+		"@fontsource-variable/jetbrains-mono": "^5.3.0",
+		"@fontsource-variable/space-grotesk": "^5.3.0"
+	},
+	"imports": {
+		"#lib": "./src/lib/index.ts",
+		"#lib/*": "./src/lib/*"
+	},
+	"overrides": {
+		"@axe-core/playwright": {
+			"playwright-core": "1.65.2"
+		}
 	}
 }

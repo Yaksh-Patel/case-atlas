@@ -7,6 +7,8 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { parse } from 'yaml';
+import { readFileSync } from 'node:fs';
 import { buildCase, extraSeeds } from '../src/lib/case-kit/build.ts';
 import { caseDirs, loadCase, loadTaxonomy } from '../src/lib/case-kit/load.ts';
 import { printReport } from '../src/lib/case-kit/report.ts';
@@ -58,6 +60,8 @@ for (const dir of caseDirs(root)) {
 }
 
 writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, '\t'));
+// Type and industry names for the site (the build already checked every case uses known slugs).
+writeFileSync(join(out, 'taxonomy.json'), JSON.stringify(parse(readFileSync(join(root, '_taxonomy.yaml'), 'utf8')), null, '\t'));
 if (failed) {
 	console.error(`\n${failed} case(s) failed.`);
 	process.exit(1);

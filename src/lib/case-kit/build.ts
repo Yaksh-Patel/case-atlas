@@ -1,3 +1,4 @@
+import { marked } from 'marked';
 import { display } from './format.ts';
 import { render } from './text.ts';
 import type { CaseSpec, CutSpec, LoadedCase, ModelBuild } from './types.ts';
@@ -11,13 +12,26 @@ export function extraSeeds(seed: number): number[] {
 export interface Built {
 	build: ModelBuild;
 	validation: Validation;
-	json: unknown;
-	summary: Record<string, unknown>;
+	json: CaseJson;
+	summary: CaseSummary;
 }
+
+/** What the site loads for one case (generated/cases/<slug>.json). */
+export type CaseJson = ReturnType<typeof caseJson>['json'];
+/** One entry of generated/cases/index.json. */
+export type CaseSummary = ReturnType<typeof caseJson>['summary'];
+
+/** Markdown to HTML, at build time, so the site ships no markdown parser. */
+const html = (md: string) => marked.parse(md, { async: false, gfm: true });
 
 export function buildCase(lc: LoadedCase, tax: Taxonomy, seed: number): Built {
 	const build = lc.model.build(seed);
 	const validation = validate(lc, build, tax);
+	const { summary, json } = caseJson(lc, build, validation, seed);
+	return { build, validation, json, summary };
+}
+
+function caseJson(lc: LoadedCase, build: ModelBuild, validation: Validation, seed: number) {
 	const { spec } = lc;
 	const r = (s: string) => render(s, build.facts);
 	const fact = (name: string) => {
@@ -60,14 +74,16 @@ export function buildCase(lc: LoadedCase, tax: Taxonomy, seed: number): Built {
 		kpis: spec.kpis.map((k) => ({ id: k.id, label: r(k.label), goodWhen: k.goodWhen, before: fact(k.before), after: fact(k.after), change: fact(k.change) })),
 		definitions: spec.definitions.map((d) => ({ term: r(d.term), text: r(d.text) })),
 		brief: validation.rendered.brief,
+		briefHtml: html(validation.rendered.brief),
 		cuts: spec.cuts.map(cut),
 		hypotheses: spec.hypotheses.map((h) => ({ ...h, text: r(h.text) })),
 		bestInformation: validation.budget.best,
 		questions: spec.questions.map((q) => questionJson(q, spec, build, validation, r)),
 		synthesis: { prompt: r(spec.synthesis.prompt), rubric: spec.synthesis.rubric.map((x) => ({ ...x, text: r(x.text) })) },
-		answer: validation.rendered.answer
+		answer: validation.rendered.answer,
+		answerHtml: html(validation.rendered.answer)
 	};
-	return { build, validation, json, summary };
+	return { summary, json };
 }
 
 function questionJson(q: CaseSpec['questions'][number], _spec: CaseSpec, build: ModelBuild, v: Validation, r: (s: string) => string) {

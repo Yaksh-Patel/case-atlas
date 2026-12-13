@@ -30,7 +30,7 @@ diff, no bookmarks).
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--series-before` | `#8a98a1` | `#5d6b73` | the comparison period / control: bars, lines, funnel ghost. A graphic: ≥ 3:1 on `--surface` |
+| `--series-before` | `#808e97` (was `#8a98a1`: 2.8:1 on `--bg`) | `#5d6b73` | the comparison period / control: bars, lines, funnel ghost. A graphic: ≥ 3:1 on `--surface` |
 | `--series-after` | `var(--accent)` | same | the current period / treatment |
 | `--series-alt` | `var(--accent-2)` | same | a third series, rarely |
 | `--token` | `var(--accent)` | same | a budget token (filled); spent tokens are a `--border` ring |

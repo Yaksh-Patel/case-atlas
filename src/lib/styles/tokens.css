@@ -1,0 +1,216 @@
+/* ============================================================
+   tokens.css: the design tokens.
+   The first block of each theme is copied from yaksh-patel.github.io
+   (assets/css/main.scss); keep it identical so the sites read as one family.
+   The "SQL Atlas" blocks are copied from SQL Atlas unchanged (minus its editor,
+   diff and bookmark tokens); the "Case Atlas" blocks are this site's own (docs/DESIGN.md §1).
+   Contrast pairs are checked by src/lib/styles/tokens.test.ts: change a
+   colour here and run `npm test`.
+   Write colours as #rrggbb or rgba(r, g, b, a) so the test can read them.
+   ============================================================ */
+
+:root {
+	color-scheme: light;
+
+	--bg: #f6f8f9;
+	--bg-alt: #eceff2;
+	--surface: #ffffff;
+	--surface-2: #fafbfc;
+	--border: #dce3e8;
+	--border-soft: #e8edf1;
+	--text: #0c1317;
+	--text-muted: #56676f;
+	--text-faint: #616d75; /* darker than the personal site's #8798a2: small text needs 4.5:1 (chunk 11) */
+
+	--accent: #00786a;
+	--accent-hover: #005e53;
+	--accent-soft: #e0f2ef;
+	--accent-line: rgba(0, 120, 106, 0.22);
+	--accent-2: #a4530b;
+	--accent-2-soft: #fbeedd;
+
+	--mesh: rgba(12, 19, 23, 0.07);
+	--mark-bg: #0c1317;
+	--mark-fg: #33d6bb;
+	--mark-border: transparent;
+	--mark-hov-bg: #00786a;
+	--mark-hov-fg: #ffffff;
+	--code-bg: #f1f4f6;
+	--selection: rgba(0, 120, 106, 0.22);
+
+	--font-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+	--font-body: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+
+	--wide: 1180px;
+	--measure: 68ch;
+	--read: 720px;
+	--radius: 10px;
+	--radius-sm: 6px;
+	--radius-lg: 16px;
+
+	--ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+	/* ---- SQL Atlas ---- */
+	--header-h: 62px;
+	--on-accent: #ffffff;
+	--shadow: rgba(16, 30, 40, 0.1);
+	--header-bg: rgba(246, 248, 249, 0.86);
+
+	/* Depth (chunk 21b). A card at rest: a hairline shadow in light, a 1 px inner top highlight in
+	   dark (dark cards barely separate from the page without it). A hovered tile or card lifts
+	   by --lift with --lift-shadow. The one hero surface per screen (home's Continue tile) gets
+	   a faint accent glow behind it. */
+	--card-depth: 0 1px 2px rgba(16, 30, 40, 0.05);
+	--lift: -2px;
+	--lift-shadow: 0 14px 30px -18px rgba(16, 30, 40, 0.3);
+	--hero-glow: rgba(0, 120, 106, 0.1);
+	/* The workspace's three panes are cards on --bg (chunk 21c): a border, then this. Light: a
+	   hairline plus a soft drop shadow. Dark: the inner top highlight plus a deep shadow, which
+	   shows against --bg where the dark border alone barely does. */
+	--pane-depth: 0 1px 2px rgba(16, 30, 40, 0.06), 0 10px 26px -18px rgba(16, 30, 40, 0.28);
+	--pane-border: #d5dde3;
+	/* Accepted (chunk 21c): a glow behind the ring, and text on a solid --pass test pill. */
+	--pass-glow: rgba(17, 112, 54, 0.16);
+	--on-pass: #ffffff;
+
+	/* Motion tiers (DESIGN.md → Motion): feedback (hover, press, tab underline) and entry (rows,
+	   hints, reveals); the spring is for arrivals. Base.css turns them all off under
+	   prefers-reduced-motion. */
+	--dur-feedback: 160ms;
+	--dur-entry: 240ms;
+	--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+	/* Difficulty. Easy is a true green, kept apart from the teal accent by hue. */
+	--easy: #117036;
+	--easy-soft: rgba(17, 112, 54, 0.1);
+	--medium: #8c5600;
+	--medium-soft: rgba(140, 86, 0, 0.1);
+	--hard: #b32f33;
+	--hard-soft: rgba(179, 47, 51, 0.1);
+
+	/* Verdicts */
+	--pass: var(--easy);
+	--pass-soft: var(--easy-soft);
+	--fail: var(--hard);
+	--fail-soft: var(--hard-soft);
+	--warn: var(--medium);
+	--warn-soft: var(--medium-soft);
+
+	/* Activity calendar (chunk 12j): empty day, then 4 shades of the accent over the card. The
+	   numbers are in the tooltip and the summary, so the steps needn't meet a contrast ratio. */
+	--heat-0: var(--bg-alt);
+	--heat-1: color-mix(in srgb, var(--accent) 28%, var(--surface));
+	--heat-2: color-mix(in srgb, var(--accent) 52%, var(--surface));
+	--heat-3: color-mix(in srgb, var(--accent) 76%, var(--surface));
+	--heat-4: var(--accent);
+
+	/* ---- Case Atlas (DESIGN.md §1) ---- */
+	/* Series: the comparison period / control is muted and comes first; the current period /
+	   treatment is the accent. Graphics: 3:1 on --surface (tokens.test.ts). */
+	--series-before: #808e97; /* DESIGN.md said #8a98a1, which is 2.8:1 on --bg; darkened to pass 3:1 */
+	--series-after: var(--accent);
+	--series-alt: var(--accent-2);
+	--token: var(--accent);
+	--band: rgba(0, 120, 106, 0.14);
+	/* The self-graded part of a score bar: pass at 55 % plus a 45° hatch, so it's never colour alone. */
+	--self: repeating-linear-gradient(
+		45deg,
+		color-mix(in srgb, var(--pass) 55%, transparent) 0 6px,
+		color-mix(in srgb, var(--pass) 30%, transparent) 6px 9px
+	);
+
+	--dock-h: 56px;
+	--bar-h: 52px;
+	--tap: 44px;
+	--dur-reveal: 480ms;
+	--dur-count: 600ms;
+
+	/* Type scale and spacing. */
+	--fs-12: 0.75rem;
+	--fs-13: 0.8125rem;
+	--fs-14: 0.875rem;
+	--fs-16: 1rem;
+	--fs-20: 1.25rem;
+	--fs-26: 1.625rem;
+	--fs-34: 2.125rem;
+	--fs-44: 2.75rem;
+	--sp-1: 4px;
+	--sp-2: 8px;
+	--sp-3: 12px;
+	--sp-4: 16px;
+	--sp-5: 24px;
+	--sp-6: 32px;
+	--sp-7: 48px;
+	/* Page side margin: 16 px on phones, 24 px on tablets, 28 px from 1024 (DESIGN.md §3). */
+	--gutter: 28px;
+}
+
+@media (max-width: 1023px) {
+	:root {
+		--gutter: 24px;
+	}
+}
+@media (max-width: 599px) {
+	:root {
+		--gutter: 16px;
+		--bar-h: 48px;
+		--header-h: 56px;
+	}
+}
+
+[data-theme='dark'] {
+	color-scheme: dark;
+
+	--bg: #0a0e10;
+	--bg-alt: #0f1519;
+	--surface: #12181c;
+	--surface-2: #161d22;
+	--border: #242e35;
+	--border-soft: #1a2227;
+	--text: #e5ecef;
+	--text-muted: #94a3ac;
+	--text-faint: #75848b; /* lighter than the personal site's #67787f, for 4.5:1 */
+
+	--accent: #33d6bb;
+	--accent-hover: #5ee2cb;
+	--accent-soft: #0d2b28;
+	--accent-line: rgba(51, 214, 187, 0.26);
+	--accent-2: #edb54a;
+	--accent-2-soft: #2a2113;
+
+	--mesh: rgba(229, 236, 239, 0.07);
+	--mark-bg: #161d22;
+	--mark-fg: #33d6bb;
+	--mark-border: #2a4b47;
+	--mark-hov-bg: #33d6bb;
+	--mark-hov-fg: #06120f;
+	--code-bg: #131a1f;
+	--selection: rgba(51, 214, 187, 0.24);
+
+	/* ---- SQL Atlas ---- */
+	--on-accent: #05110f;
+	--shadow: rgba(0, 0, 0, 0.45);
+	--header-bg: rgba(10, 14, 16, 0.82);
+	--card-depth: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+	--lift-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 34px -18px rgba(0, 0, 0, 0.85);
+	--hero-glow: rgba(51, 214, 187, 0.13);
+	--pane-depth: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 30px -16px rgba(0, 0, 0, 0.9);
+	--pane-border: #263139;
+	--pass-glow: rgba(91, 214, 138, 0.2);
+	--on-pass: #05110f;
+
+	--easy: #5bd68a;
+	--easy-soft: rgba(91, 214, 138, 0.13);
+	--medium: #edb54a;
+	--medium-soft: rgba(237, 181, 74, 0.13);
+	--hard: #f2777a;
+	--hard-soft: rgba(242, 119, 122, 0.13);
+
+	/* --bg-alt is darker than a dark card, so empty days need their own, lighter grey. */
+	--heat-0: #1f292f;
+
+	/* ---- Case Atlas ---- */
+	--series-before: #5d6b73;
+	--band: rgba(51, 214, 187, 0.18);
+}

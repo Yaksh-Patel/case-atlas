@@ -1,0 +1,234 @@
+/* ============================================================
+   base.css: reset, typography and the few shared primitives.
+   Component styles live in their .svelte files. Copied from SQL Atlas,
+   with phone margins (--gutter) and touch-size buttons added.
+   ============================================================ */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+html {
+	font-size: 16px;
+	-webkit-text-size-adjust: 100%;
+	scrollbar-gutter: stable;
+}
+
+body {
+	min-height: 100dvh;
+	font-family: var(--font-body);
+	background: var(--bg);
+	color: var(--text);
+	font-size: 1rem;
+	line-height: 1.65;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+::selection {
+	background: var(--selection);
+}
+
+h1,
+h2,
+h3,
+h4 {
+	font-family: var(--font-display);
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+	color: var(--text);
+}
+
+a {
+	color: var(--accent);
+	text-decoration: none;
+	transition: color 0.18s var(--ease);
+}
+a:hover {
+	color: var(--accent-hover);
+}
+/* A plain link inside running text needs more than colour to stand out (WCAG 1.4.1). Links
+   with a class of their own (buttons, cards, nav, tags) keep their look. */
+:where(p, li, dd, td) a:not([class]) {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
+img,
+svg {
+	display: block;
+	max-width: 100%;
+}
+
+button {
+	font: inherit;
+	color: inherit;
+}
+
+code,
+pre,
+kbd {
+	font-family: var(--font-mono);
+	font-size: 0.9em;
+}
+
+:not(pre) > code {
+	padding: 0.1em 0.35em;
+	border-radius: 4px;
+	background: var(--code-bg);
+	border: 1px solid var(--border-soft);
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+	border-radius: 3px;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Page titles: 34 px, 26 px on phones (DESIGN.md §2). */
+.page-title {
+	font-size: var(--fs-34);
+}
+@media (max-width: 599px) {
+	.page-title {
+		font-size: var(--fs-26);
+	}
+}
+
+/* ---- Layout ---- */
+.wrap {
+	width: 100%;
+	max-width: var(--wide);
+	margin: 0 auto;
+	padding: 0 var(--gutter);
+}
+.wrap--read {
+	max-width: calc(var(--read) + 2 * var(--gutter));
+}
+
+/* Mono label above a heading, as on the personal site. */
+.kicker {
+	display: inline-block;
+	font-family: var(--font-mono);
+	font-size: 0.72rem;
+	font-weight: 500;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--accent);
+}
+
+/* ---- Buttons ---- */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 18px;
+	border-radius: var(--radius-sm);
+	border: 1px solid var(--border);
+	background: var(--surface);
+	color: var(--text);
+	font-size: 0.9rem;
+	font-weight: 500;
+	cursor: pointer;
+	transition:
+		background 0.18s var(--ease),
+		border-color 0.18s var(--ease),
+		color 0.18s var(--ease),
+		transform 0.18s var(--ease);
+}
+.btn:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+.btn:active {
+	transform: translateY(1px);
+}
+.btn--primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--on-accent);
+}
+.btn--primary:hover {
+	background: var(--accent-hover);
+	border-color: var(--accent-hover);
+	color: var(--on-accent);
+}
+/* Touch layouts: every target is at least --tap square (DESIGN.md §4, shared rules). */
+@media (max-width: 1023px) {
+	.btn {
+		height: var(--tap);
+	}
+}
+
+/* ---- Pills: difficulty and verdicts ---- */
+.pill {
+	display: inline-flex;
+	align-items: center;
+	height: 22px;
+	padding: 0 9px;
+	border-radius: 999px;
+	font-family: var(--font-mono);
+	font-size: 0.72rem;
+	font-weight: 500;
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+}
+.pill--easy {
+	color: var(--easy);
+	background: var(--easy-soft);
+}
+.pill--medium {
+	color: var(--medium);
+	background: var(--medium-soft);
+}
+.pill--hard {
+	color: var(--hard);
+	background: var(--hard-soft);
+}
+.pill--pass {
+	color: var(--pass);
+	background: var(--pass-soft);
+}
+.pill--fail {
+	color: var(--fail);
+	background: var(--fail-soft);
+}
+.pill--warn {
+	color: var(--warn);
+	background: var(--warn-soft);
+}
+
+/* ---- Theme switch: the new theme grows as a circle from the toggle (theme.svelte.ts). ---- */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+/* ---- Motion off when asked ---- */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

@@ -25,7 +25,7 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
 | 0 | Scaffold, review of the prototype, decisions draft ✅ | Opus | name, open questions |
 | 1 | Product + design spec ✅ | **Fable** | ✅ approve spec |
 | 2 | Case model spike: format, generator, identity checks, 1 case end to end (no UI) ✅ | Opus | |
-| 3 | App skeleton, theme copied from SQL Atlas, deploy to Pages | Opus | ✅ repo link, enable Pages |
+| 3 | App skeleton, theme copied from SQL Atlas, deploy to Pages ✅ | Opus | ✅ repo link, enable Pages |
 | 4 | Case list + filters (industry, case type, difficulty, status) | Opus | |
 | 5 | Case workspace: brief, data-cut budget, slice viewer components | Opus | |
 | 6 | Question types + scoring, model answer, self-grade rubric | Opus | |
@@ -80,5 +80,44 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
 - GitHub Actions: build → unit → e2e → deploy to Pages (copy SQL Atlas's workflow, trimmed).
 - Pages already enabled with Source: GitHub Actions (Yaksh, 2026-12-13).
 - **Done when:** the live URL serves the shell on a phone and a desktop with CI green.
+
+## Chunk 4: Case list + filters (Opus)
+
+**Goal:** `/cases/` as PRODUCT.md → Case list and DESIGN.md §3 / §4 (CaseCard, FilterBar) describe.
+- `src/lib/filters.ts` (port SQL Atlas's rule: AND across filters, OR within one; an option's
+  count ignores its own filter's picks), URL query ⇄ state, unknown values ignored, last query in
+  prefs `listQuery` and restored on a bare `/cases/`; sort (Default, Difficulty, Shortest first,
+  Recently worked on, Lowest score first); search over title, id, company, industry, type, skills.
+- Components: `CaseCard` (type icon + code, id, title, company · industry, difficulty pill,
+  minutes, status footer), `FilterBar`, `MultiSelect` (from SQL Atlas), `BottomSheet` (the shared
+  sheet of DESIGN.md §4: drag handle, scrim, ×, Esc, Back closes it, focus trap) used for the
+  filters under 1024 with a sticky "Show n cases" button. **Random** prefers not-completed cases.
+- Status from `src/lib/progress/status.ts` (read-only, tolerant of bad data) over the keys in
+  `progress/types.ts`; first visit shows no status marks.
+- Empty state in the EmptyCut voice ("No cases match" + Clear filters).
+- **Done when:** unit tests for filters/sort/search/URL; e2e for filtering, counts, URL round
+  trip, restore from prefs, empty state, Random, the phone sheet; layout + axe on the filtered and
+  sheet-open states in the projects that run them.
+
+## Chunk 5: Case workspace, brief and investigation (Opus, split into 5a + 5b)
+
+**Goal:** steps 1–2 of the case flow (PRODUCT.md → The case flow) in all three layout modes.
+- **5a: cut views** in `src/lib/components/views/`: `DataTable` (sticky header and first column,
+  metric-group switcher under 600, View as table), `Funnel`, `DistributionBars`, `StatTiles`,
+  `TrendChart` (hand-written SVG, readout line, keyboard/touch scrub), `SliceCard` (header, body,
+  caption; review mode with takeaway and role chip; "Not opened by you" tag), each with a hidden
+  data table, reveal motion and reduced-motion final state; a format helper reusing
+  `case-kit/format.ts`. A noindex `/gallery/` page renders every cut of every case in every
+  mode (for layout tests now, design review in chunks 9–11).
+- **5b: workspace frame**: the 52 px workspace bar (no site header or footer on this route),
+  `Stepper`, three panes ≥ 1280, two panes 1024–1279 (Brief / Evidence tabs), stack < 1024 with
+  the 48 px bar, `BottomDock` (Brief · Data · Answer) and the primary action bar; `KpiStrip`,
+  definitions, the ask; `BudgetMeter`, `CutCard` (two-tap open, 4 s confirm), `CommitBar` (unspent
+  warning); the attempt store (`case-atlas:v1:attempt:<slug>`: resume after reload, version
+  mismatch restarts with a notice, storage-unavailable banner); `#brief` / `#investigate` /
+  `#answer` hashes with history entries; the first-case "How a case works" strip; Answer and
+  Review are placeholders until chunk 6. Brief stays prerendered for no-JS readers.
+- **Done when:** e2e opens cuts to the budget, commits, reloads and resumes, in every project;
+  layout checks on every step in every project; axe at 1280 and 390.
 
 Later chunks get their detail when they become current (written at the end of the chunk before).
