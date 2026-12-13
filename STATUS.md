@@ -50,6 +50,9 @@ GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
   a first visit should start at 0001 instead. The longer gallery also exposed a latent SliceCard bug: a
   prerendered card whose unfold ended before hydration kept `unfolding` (clipped) for good; it now
   checks for a running animation after mount.
+- **CI red on 9786b81**: only "the gallery passes axe" on phone-390 (Linux WebKit) timed out at
+  30 s; no violations. The whole-page scan of the 15-case gallery was too slow there, so 84c829e
+  scans the page chrome and each case's section as separate tests. Deploy was skipped on 9786b81.
 - **For Yaksh's review / chunk 10** (writers' own doubts, condensed): 0014's brief all but names
   the carry-over (dispatch note); 0003's corrected effect is only in the answer (q2 asks the
   half-exposure market change); 0005's ranking is by relative change, not metric fitness; 0006's
