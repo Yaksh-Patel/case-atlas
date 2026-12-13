@@ -53,6 +53,10 @@ GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 - **CI red on 9786b81**: only "the gallery passes axe" on phone-390 (Linux WebKit) timed out at
   30 s; no violations. The whole-page scan of the 15-case gallery was too slow there, so 84c829e
   scans the page chrome and each case's section as separate tests. Deploy was skipped on 9786b81.
+- **Atlas series footer** (Yaksh asked, 2026-12-13): `AtlasSeries.svelte` in the footer links ML Atlas
+  and SQL Atlas, marks Case Atlas as "You are here" and links the personal site's /resources/. The
+  same block (order, names, steps, one-liners) is in SQL Atlas's footer and ML Atlas's home page:
+  change all three together. e2e: shell.spec "the footer links the other two Atlases".
 - **For Yaksh's review / chunk 10** (writers' own doubts, condensed): 0014's brief all but names
   the carry-over (dispatch note); 0003's corrected effect is only in the answer (q2 asks the
   half-exposure market change); 0005's ranking is by relative change, not metric fitness; 0006's

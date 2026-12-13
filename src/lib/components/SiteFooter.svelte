@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { REPO_URL } from '#lib/site.ts';
+	import AtlasSeries from './AtlasSeries.svelte';
 </script>
 
 <footer class="site-footer">
+	<AtlasSeries />
 	<div class="inner">
 		<span>Case Atlas · code MIT · cases CC BY 4.0 · companies are fictional</span>
 		<ul>

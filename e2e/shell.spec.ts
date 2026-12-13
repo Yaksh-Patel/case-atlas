@@ -85,3 +85,19 @@ test('an unknown case slug is a 404', async ({ page }) => {
 	expect(res?.status()).toBe(404);
 	await expect(page.getByRole('link', { name: 'Browse cases' })).toBeVisible();
 });
+
+test('the footer links the other two Atlases and marks this one', async ({ page }) => {
+	await page.goto('');
+	const series = page.getByRole('navigation', { name: 'The Atlas series' });
+	await series.scrollIntoViewIfNeeded();
+	await expect(series.getByRole('listitem')).toHaveCount(3);
+	await expect(series.getByRole('link', { name: /ML Atlas/ })).toHaveAttribute('href', 'https://yaksh-patel.github.io/ml-guide/');
+	await expect(series.getByRole('link', { name: /SQL Atlas/ })).toHaveAttribute('href', 'https://yaksh-patel.github.io/sql-atlas/');
+	await expect(series.getByRole('link', { name: /Case Atlas/ })).toHaveCount(0);
+	await expect(series.locator('[aria-current="page"]')).toContainText('Case Atlas');
+	await expect(series.getByRole('link', { name: 'All free resources' })).toHaveAttribute('href', 'https://yaksh-patel.github.io/resources/');
+	// The cards stack on phones and sit in one row from 600 px.
+	const boxes = await series.locator('.card').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+	const oneRow = (page.viewportSize()?.width ?? 0) >= 600;
+	expect(new Set(boxes.map(Math.round)).size).toBe(oneRow ? 1 : 3);
+});
