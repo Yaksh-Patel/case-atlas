@@ -78,7 +78,7 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
 - Playwright with the seven projects of `DESIGN.md` §9 and `e2e/layout.spec.ts` (no sideways
   scroll, 44 px targets in touch projects) on every page; axe on 1280 and 390.
 - GitHub Actions: build → unit → e2e → deploy to Pages (copy SQL Atlas's workflow, trimmed).
-- **Needs Yaksh:** enable Pages (Settings → Pages → GitHub Actions) once the workflow is pushed.
+- Pages already enabled with Source: GitHub Actions (Yaksh, 2026-12-13).
 - **Done when:** the live URL serves the shell on a phone and a desktop with CI green.
 
 Later chunks get their detail when they become current (written at the end of the chunk before).

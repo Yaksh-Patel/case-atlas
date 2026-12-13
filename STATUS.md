@@ -3,7 +3,8 @@
 ## Start here (handoff written 2026-12-13)
 
 **Chunks 1 and 2 done.** **Next: chunk 3, app skeleton + theme + deploy to Pages (Opus 5.5)**
-(PLAN → Chunk 3). It ends with Yaksh enabling Pages (Settings → Pages → Source: GitHub Actions).
+(PLAN → Chunk 3). **GitHub Pages is already enabled** (Source: GitHub Actions, Yaksh,
+2026-12-13), so the workflow can deploy on its first push.
 
 Commands: `npm run build:cases -- --check` (builds and validates every case, prints its figures),
 `npm test` (Vitest), `npm run typecheck`.
