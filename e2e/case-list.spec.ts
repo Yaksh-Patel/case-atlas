@@ -91,7 +91,7 @@ test('first visit: every case, no status marks', async ({ page }) => {
 	await expect(page.locator('[data-active-filters]')).toHaveCount(0);
 	// The whole card is the link.
 	await cards(page).first().click();
-	await expect(page).toHaveURL(`${LIST}${SLUG}/`);
+	await expect(page).toHaveURL(new RegExp(`${LIST}${SLUG}/(#brief)?$`)); // the workspace adds its step
 });
 
 test('filters narrow to zero and back; counts ignore their own picks', async ({ page }) => {
@@ -235,7 +235,7 @@ test('Random opens a case from the filtered list, completed ones as a last resor
 	await seedCompleted(page);
 	await open(page, 'cases/?type=rca');
 	await page.getByRole('button', { name: 'Random case' }).click();
-	await expect(page).toHaveURL(`${LIST}${SLUG}/`);
+	await expect(page).toHaveURL(new RegExp(`${LIST}${SLUG}/(#brief)?$`)); // the workspace adds its step
 	await open(page, 'cases/?difficulty=hard');
 	await expect(page.getByRole('button', { name: 'Random case' })).toBeDisabled();
 });

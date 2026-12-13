@@ -1,0 +1,309 @@
+// The case workspace, steps 1–2 (PLAN chunk 5b): start, open cuts to the budget with the two-tap
+// confirm, commit, resume after a reload, Back between steps, the version-mismatch and
+// storage-unavailable banners, and the layout of each state in every project.
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { isTouch, layoutFaults, THEMES, useTheme } from './helpers.ts';
+import { ATTEMPT_KEY, CASE, CUT_TITLES, CUTS, dockFaults, expectView, isStack, meter, openCut, start, workspace } from './workspace-helpers.ts';
+
+test.use({ reducedMotion: 'reduce' });
+
+async function layoutOk(page: Page, info: Parameters<typeof isTouch>[0], state: string) {
+	// SvelteKit's own route announcer (visually hidden) appears after the first shallow navigation.
+	const faults = (await layoutFaults(page, isTouch(info))).filter((f) => !f.includes('#svelte-announcer'));
+	expect(faults, `layout: ${state}`).toEqual([]);
+	if (isStack(info)) expect(await dockFaults(page), `dock overlap: ${state}`).toEqual([]);
+}
+
+test.describe('with motion', () => {
+	// The token flight and step cross-fade run here; the rest of the file uses reduced motion.
+	test.use({ reducedMotion: 'no-preference' });
+
+	test('opens cuts to the budget, dims the rest, and commits', async ({ page }, info) => {
+		await page.goto(CASE);
+		await expectView(page, 'brief');
+		await expect(page.locator('h1')).toHaveText('Checkout conversion slipped while orders grew');
+		await expect(page.getByRole('heading', { name: 'How a case works' })).toBeVisible();
+		await layoutOk(page, info, 'brief');
+
+		await start(page);
+		await expect(meter(page)).toHaveText(/4 tokens left/);
+		if (info.project.name === 'desktop-1024') await page.getByRole('tab', { name: /Evidence/ }).click();
+		await expect(page.getByText('Nothing opened yet. You have 4 tokens for 7 cuts')).toBeVisible();
+		// No commit before the first cut.
+		await expect(page.getByRole('button', { name: 'Commit to answers' })).toHaveCount(0);
+		await layoutOk(page, info, 'investigate, 0 opened');
+
+		await openCut(page, 'platform', 4);
+		await expect(page.locator('[data-announce]')).toHaveText(`Opened: ${CUT_TITLES.platform}. 3 tokens left.`);
+		await openCut(page, 'funnel', 3);
+		if (info.project.name === 'desktop-1024') await expect(page.getByRole('tab', { name: 'Evidence (2)' })).toHaveAttribute('aria-selected', 'true');
+		await layoutOk(page, info, 'investigate, 2 opened');
+
+		await openCut(page, 'gateway', 2);
+		await openCut(page, 'buyers', 1);
+		// Spent: every remaining card says so, has no button, and is dimmed.
+		for (const id of CUTS.slice(4)) {
+			const card = page.locator(`[data-cut-card="${id}"]`);
+			await expect(card).toContainText('No tokens left');
+			await expect(card.getByRole('button')).toHaveCount(0);
+			await expect(card).toHaveClass(/dim/);
+		}
+		const commit = page.getByRole('button', { name: 'Commit to answers' });
+		await expect(commit).toHaveClass(/btn--primary/);
+		// Opened cuts in the order opened.
+		await expect(page.locator('[id^="cut-"][id$="-h"]')).toHaveText([/Sessions and conversion/, /Checkout funnel/, /Payment gateway/, /New against repeat/]);
+		await layoutOk(page, info, 'investigate, all spent');
+
+		// Spent: no warning.
+		await commit.click();
+		await expectView(page, 'answer');
+		await expect(page.getByText('Answering opens here next.')).toBeVisible();
+		await expect(page.locator('#desk-h')).toBeFocused();
+		await layoutOk(page, info, 'after commit');
+	});
+});
+
+test('a confirm lapses after 4 s and keeps focus', async ({ page }) => {
+	await page.goto(CASE);
+	await start(page);
+	const button = page.locator('[data-cut-card="supply"] button');
+	await button.focus();
+	await page.keyboard.press('Enter');
+	await expect(button).toHaveText('Spend 1 of 4 left?');
+	await page.waitForTimeout(4300);
+	await expect(button).toHaveText(/Open · 1/);
+	await expect(button).toBeFocused();
+	await expect(meter(page)).toHaveText(/4 tokens left/);
+	// Enter twice opens it (DESIGN.md §8).
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Enter');
+	await expect(page.locator('#cut-supply-h')).toBeFocused();
+});
+
+test('committing with tokens left warns once, and commits after', async ({ page }, info) => {
+	await page.goto(CASE);
+	await start(page);
+	await openCut(page, 'platform', 4);
+	await page.getByRole('button', { name: 'Commit to answers' }).click();
+	await expect(page.getByText('You have 3 tokens left. Unspent tokens earn nothing. Commit anyway?')).toBeVisible();
+	await page.getByRole('button', { name: 'Keep investigating' }).click();
+	await expect(page.getByText('Unspent tokens earn nothing')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Commit to answers' }).click();
+	await page.getByRole('button', { name: 'Commit anyway' }).click();
+	await expectView(page, 'answer');
+
+	// Looking back at Investigate: committed, nothing more can open.
+	await page.goBack();
+	await expectView(page, 'investigate');
+	await expect(meter(page)).toContainText('Committed');
+	await expect(page.locator('[data-cut-card] button')).toHaveCount(0);
+	await expect(page.locator('[data-cut-card="funnel"]')).toContainText('Not opened');
+	await expect(page.getByRole('button', { name: /Commit/ })).toHaveCount(0);
+	await layoutOk(page, info, 'investigate after commit');
+});
+
+test('a reload resumes at the same step with the same cuts', async ({ page }) => {
+	await page.goto(CASE);
+	await start(page);
+	await openCut(page, 'gateway', 4);
+	await openCut(page, 'platform', 3);
+	await page.reload();
+	await expectView(page, 'investigate');
+	await expect(meter(page)).toHaveText(/2 tokens left/);
+	await expect(page.locator('[id^="cut-"][id$="-h"]')).toHaveText([/Payment gateway/, /Sessions and conversion/]);
+	// The intro strip went for good on Start.
+	await expect(page.getByRole('heading', { name: 'How a case works' })).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Commit to answers' }).click();
+	await page.getByRole('button', { name: 'Commit anyway' }).click();
+	await page.goto(CASE);
+	await expectView(page, 'answer');
+	const saved = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), ATTEMPT_KEY))!);
+	expect(saved).toMatchObject({ version: 1, caseVersion: 1, step: 'answer', cuts: ['gateway', 'platform'] });
+	const progress = JSON.parse((await page.evaluate(() => localStorage.getItem('case-atlas:v1:progress')))!);
+	expect(progress.cases['checkout-conversion-drop']).toMatchObject({ status: 'in-progress', caseVersion: 1, completions: 0 });
+});
+
+test('Back returns to the previous step; a step not reached falls back', async ({ page }) => {
+	await page.goto(`${CASE}#answer`);
+	await expectView(page, 'brief');
+	await start(page);
+	await page.goBack();
+	await expectView(page, 'brief');
+	// The attempt is still there: Brief offers the way back, not a new start.
+	await expect(page.getByRole('button', { name: 'Back to Investigate' })).toBeVisible();
+	await page.goForward();
+	await expectView(page, 'investigate');
+	await expect(page.locator('[data-cut-card="platform"] button')).toBeVisible();
+});
+
+test('steps move by the stepper or the dock', async ({ page }, info) => {
+	await page.goto(CASE);
+	await start(page);
+	await openCut(page, 'platform', 4);
+	if (isStack(info)) {
+		const dock = page.getByRole('navigation', { name: 'Case sections' });
+		await expect(dock.getByRole('button', { name: /Data/ })).toHaveAttribute('aria-current', 'true');
+		await expect(dock.getByRole('button', { name: /Data/ })).toContainText('1/4');
+		await expect(dock.getByRole('button', { name: 'Answer' })).toHaveAttribute('aria-disabled', 'true');
+		await dock.getByRole('button', { name: 'Brief' }).click();
+		await expectView(page, 'brief');
+		await expect(page.locator('#casefile-h')).toBeFocused();
+		await dock.getByRole('button', { name: /Data/ }).click();
+		await expectView(page, 'investigate');
+		await expect(page.locator('[data-step-chip]')).toContainText('2 / 4');
+	} else {
+		const steps = page.getByRole('navigation', { name: 'Case steps' });
+		await expect(steps.getByRole('button', { name: /Investigate/ })).toHaveAttribute('aria-current', 'step');
+		await expect(steps.getByRole('button', { name: /Answer/ })).toHaveAttribute('aria-disabled', 'true');
+		await steps.getByRole('button', { name: /Brief/ }).click();
+		await expectView(page, 'brief');
+		await expect(page.locator('#desk-h')).toBeFocused();
+		// Shortcuts: 2 goes to Investigate, 3 is not reached yet.
+		await page.keyboard.press('2');
+		await expectView(page, 'investigate');
+		await page.keyboard.press('3');
+		await expectView(page, 'investigate');
+		await page.keyboard.press('1');
+		await expectView(page, 'brief');
+	}
+});
+
+test('#cut-<id> scrolls to an opened cut', async ({ page }, info) => {
+	await page.goto(CASE);
+	await start(page);
+	await openCut(page, 'platform', 4);
+	await openCut(page, 'funnel', 3);
+	await page.goto('about/');
+	await page.goto(`${CASE}#cut-platform`);
+	if (isStack(info)) await expect(workspace(page)).toHaveAttribute('data-view', 'investigate');
+	await expect(page.locator('#cut-platform-h')).toBeInViewport();
+});
+
+test('restart and reset from the menu are two-step', async ({ page }) => {
+	await page.goto(CASE);
+	await start(page);
+	await openCut(page, 'platform', 4);
+	await page.getByRole('button', { name: 'Case menu' }).click();
+	await page.getByRole('button', { name: 'Restart attempt' }).click();
+	await expect(page.getByText('Your opened cuts and answers go.')).toBeVisible();
+	await page.getByRole('button', { name: 'Yes, restart' }).click();
+	await expectView(page, 'brief');
+	await expect(page.getByRole('button', { name: 'Start investigating' })).toBeVisible();
+	expect(await page.evaluate((k) => localStorage.getItem(k), ATTEMPT_KEY)).toBeNull();
+
+	await start(page);
+	await page.getByRole('button', { name: 'Case menu' }).click();
+	await page.getByRole('button', { name: 'Reset this case' }).click();
+	await page.getByRole('button', { name: 'Yes, reset this case' }).click();
+	await expectView(page, 'brief');
+	const progress = JSON.parse((await page.evaluate(() => localStorage.getItem('case-atlas:v1:progress')))!);
+	expect(progress.cases).toEqual({});
+});
+
+test('an attempt saved on an older case version restarts with a notice', async ({ page }) => {
+	await page.addInitScript((key) => {
+		if (sessionStorage.getItem('seeded')) return;
+		sessionStorage.setItem('seeded', '1');
+		const at = '2026-12-01T10:00:00.000Z';
+		const old = { version: 1, caseVersion: 0, startedAt: at, updatedAt: at, step: 'investigate', cuts: ['platform'], answers: {}, drafts: {}, optionOrder: {}, rubric: {} };
+		localStorage.setItem(key, JSON.stringify(old));
+	}, ATTEMPT_KEY);
+	await page.goto(CASE);
+	await expect(page.locator('[data-banner="notice"]')).toContainText('This case was updated; your attempt restarted.');
+	await expectView(page, 'brief');
+	await expect(page.getByRole('button', { name: 'Start investigating' })).toBeVisible();
+	expect(await page.evaluate((k) => localStorage.getItem(k), ATTEMPT_KEY)).toBeNull();
+	await page.getByRole('button', { name: 'Dismiss' }).click();
+	await expect(page.locator('[data-banner="notice"]')).toHaveCount(0);
+});
+
+test('unreadable saved data goes to a backup key', async ({ page }) => {
+	await page.addInitScript((key) => {
+		if (!sessionStorage.getItem('seeded')) {
+			sessionStorage.setItem('seeded', '1');
+			localStorage.setItem(key, '{"version":1,"step":');
+		}
+	}, ATTEMPT_KEY);
+	await page.goto(CASE);
+	await expectView(page, 'brief');
+	const backups = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('case-atlas:v1:progress:backup:')));
+	expect(backups).toHaveLength(1);
+});
+
+test('without storage, a banner says so and the case still works', async ({ page }) => {
+	await page.addInitScript(() => {
+		Storage.prototype.setItem = function () {
+			throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+		};
+	});
+	await page.goto(CASE);
+	await expect(page.locator('[data-banner="storage"]')).toContainText("Progress can't be saved in this browser");
+	await start(page);
+	await openCut(page, 'platform', 4);
+	await page.getByRole('button', { name: 'Commit to answers' }).click();
+	await page.getByRole('button', { name: 'Commit anyway' }).click();
+	await expectView(page, 'answer');
+});
+
+test('panes and bars per layout', async ({ page }, info) => {
+	await page.goto(CASE);
+	const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+	const w = page.viewportSize()!.width;
+	await expect(page.locator('.site-header')).toHaveCount(0);
+	await expect(page.locator('footer')).toHaveCount(0);
+	if (w >= 1280) {
+		const [a, b, c] = [await box('.casefile'), await box('.evidence'), await box('.desk')];
+		expect(a.x + a.width).toBeLessThan(b.x);
+		expect(b.x + b.width).toBeLessThan(c.x);
+		expect(Math.round(a.width)).toBe(w >= 1440 ? 340 : 320);
+		expect(Math.round(c.width)).toBe(w >= 1440 ? 440 : 400);
+		expect(b.width).toBeGreaterThanOrEqual(480);
+		await expect(page.locator('[data-dock]')).toBeHidden();
+	} else if (w >= 1024) {
+		await expect(page.getByRole('tab', { name: 'Brief' })).toHaveAttribute('aria-selected', 'true');
+		expect(Math.round((await box('.desk')).width)).toBe(380);
+		await expect(page.locator('.evidence')).toBeHidden();
+		await expect(page.locator('[data-dock]')).toBeHidden();
+	} else {
+		await expect(page.locator('[data-dock]')).toBeVisible();
+		await expect(page.locator('[data-action-bar]')).toBeVisible();
+		await expect(page.locator('.desk')).toBeHidden();
+		// The bar: 48 px under 600, 44 px on landscape phones (where it scrolls away), else 52.
+		const bar = await box('.bar');
+		const h = page.viewportSize()!.height;
+		expect(Math.round(bar.height)).toBe(h < 500 ? 44 : w < 600 ? 48 : 52);
+		await page.evaluate(() => scrollTo(0, 400));
+		if (h < 500) expect((await box('.bar')).y).toBeLessThan(0);
+		else expect(Math.round((await box('.bar')).y)).toBe(0);
+	}
+});
+
+for (const theme of THEMES) {
+	test(`workspace states pass axe (${theme})`, async ({ page }, info) => {
+		test.skip(!['desktop-1280', 'phone-390'].includes(info.project.name), 'axe runs at 1280 and 390');
+		await useTheme(page, theme);
+		const scan = async (state: string) => {
+			const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+			const found = violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}\n    ${n.failureSummary?.replace(/\n/g, '\n    ')}`));
+			expect.soft(found, `axe violations on ${state} (${theme})`).toEqual([]);
+		};
+		await page.goto(CASE);
+		await scan('brief');
+		await start(page);
+		await scan('investigate, 0 opened');
+		await openCut(page, 'platform', 4);
+		await openCut(page, 'funnel', 3);
+		await scan('investigate, 2 opened');
+		await openCut(page, 'gateway', 2);
+		await openCut(page, 'buyers', 1);
+		await scan('investigate, all spent');
+		await page.getByRole('button', { name: 'Commit to answers' }).click();
+		await expectView(page, 'answer');
+		await scan('after commit');
+		await page.getByRole('button', { name: 'Case menu' }).click();
+		await page.getByRole('button', { name: 'Restart attempt' }).click();
+		await scan('menu open, restart armed');
+	});
+}

@@ -26,8 +26,8 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
 | 1 | Product + design spec ✅ | **Fable** | ✅ approve spec |
 | 2 | Case model spike: format, generator, identity checks, 1 case end to end (no UI) ✅ | Opus | |
 | 3 | App skeleton, theme copied from SQL Atlas, deploy to Pages ✅ | Opus | ✅ repo link, enable Pages |
-| 4 | Case list + filters (industry, case type, difficulty, status) | Opus | |
-| 5 | Case workspace: brief, data-cut budget, slice viewer components | Opus | |
+| 4 | Case list + filters (industry, case type, difficulty, status) ✅ | Opus | |
+| 5 | Case workspace: brief, data-cut budget, slice viewer components ✅ | Opus | |
 | 6 | Question types + scoring, model answer, self-grade rubric | Opus | |
 | 7 | Policy simulator component (POL/PRC cases) | Opus | |
 | 8 | Progress store (localStorage), home, progress page | Opus | |
@@ -119,5 +119,29 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
   Review are placeholders until chunk 6. Brief stays prerendered for no-JS readers.
 - **Done when:** e2e opens cuts to the budget, commits, reloads and resumes, in every project;
   layout checks on every step in every project; axe at 1280 and 390.
+
+## Chunk 6: Questions, scoring, review (Opus, split 6a + 6b)
+
+**Goal:** steps 3–4 of the case flow, so case 0001 can be played end to end and completed.
+- Lead first (small, shared): `ask` and `periods: { before, after }` in `case.yaml` → CaseJson
+  (case 0001: "Last week" / "This week"); workspace passes `periods` to SliceCard; the Desk uses
+  `ask`; `src/lib/scoring/` computing the total from the attempt (investigation via
+  `case-kit/information.ts` and `bestInformation`, answers scaled to 50/65, synthesis 30/35,
+  rounded once, tiers); progress completion write (first / best / latest, completions,
+  history:<slug> last 5, activity day) as a pure module with tests.
+- **6a, Answer step**: `QuestionShell`, `NumericQuestion` (sign toggle, unit suffix, parse via
+  `parseNumeric`, number line with bands after Lock in), `RankingQuestion` (drag by handle with
+  pointer events + Move up/down buttons + keyboard lift/move/drop with live announcements; FLIP
+  "Show model order"), `ChoiceQuestion` (shuffled per attempt via `optionOrder`, mistake lines),
+  `VerdictBlock`; exhibits (inline, "Not opened by you"); drafts saved; the Evidence (n) bottom
+  sheet on phones (reuse `BottomSheet`); Lock in / Next question in the action bar.
+- **6b, Review step**: `SummaryBox`, `ScoreCard` (ring, tier, three part bars, synthesis hatched
+  with `--self`, count-up, confetti on a first 85+), `ModelAnswerCard` (`answerHtml`),
+  `RubricCard` (Hit / Partly / Missed, completion when all marked), `HypothesisBoard` (matrix ≥600,
+  cards under), all cuts in review mode, your answers, `NextActions`; opening a completed case
+  shows its latest Review with Retry.
+- **Done when:** the full case run of DESIGN §9 passes in every project (numeric, ranking by
+  buttons everywhere and by drag at 1280 and 390, choice, score, rubric, reload mid-way, list
+  shows the result); layout + axe on every step.
 
 Later chunks get their detail when they become current (written at the end of the chunk before).

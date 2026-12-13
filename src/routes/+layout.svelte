@@ -13,6 +13,7 @@
 	import monoFont from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
@@ -22,6 +23,10 @@
 	let { children }: LayoutProps = $props();
 
 	onMount(() => theme.init());
+
+	// The case workspace has its own bar and fills the window: no site header or footer
+	// (DESIGN.md §3). It renders its own <main id="main">. An unknown slug's 404 keeps the shell.
+	const workspace = $derived(page.route.id === '/cases/[slug]' && !page.error);
 
 	// The skip link focuses <main>, so the next Tab starts inside it. main is focusable only for
 	// that moment: a permanent tabindex would make every click on plain text focus main.
@@ -43,13 +48,17 @@
 </svelte:head>
 
 <a class="skip" href="#main" onclick={skipToMain}>Skip to content</a>
-<div class="shell">
-	<SiteHeader />
-	<main id="main">
-		{@render children()}
-	</main>
-	<SiteFooter />
-</div>
+{#if workspace}
+	{@render children()}
+{:else}
+	<div class="shell">
+		<SiteHeader />
+		<main id="main">
+			{@render children()}
+		</main>
+		<SiteFooter />
+	</div>
+{/if}
 
 <style>
 	/* Footer sits at the bottom on short pages. */

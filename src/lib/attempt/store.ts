@@ -1,0 +1,213 @@
+// The attempt in progress for one case (PRODUCT.md → What is saved, Retry and reset rules).
+// Pure functions over a small storage interface, so the rules are unit-tested in node; the
+// reactive session that the workspace uses (session.svelte.ts) is a thin layer over these.
+import { KEYS, STEPS, type Attempt, type CaseProgress, type ProgressFile, type Step } from '#lib/progress/types.ts';
+
+/** The part of `Storage` the store needs. Every call may throw (private mode, blocked, full). */
+export interface KV {
+	getItem(key: string): string | null;
+	setItem(key: string, value: string): void;
+	removeItem(key: string): void;
+}
+
+export type Loaded =
+	| { status: 'none' }
+	| { status: 'ok'; attempt: Attempt }
+	/** Saved on an older version of the case: discarded, and the user is told. */
+	| { status: 'outdated' }
+	/** Unreadable: moved to a backup key (null if even that failed) and treated as none. */
+	| { status: 'corrupt'; backupKey: string | null };
+
+const stepIndex = (s: Step) => STEPS.indexOf(s);
+
+/** A fresh attempt, created by Start investigating: it begins at step 2. */
+export function newAttempt(caseVersion: number, now: string, step: Step = 'investigate'): Attempt {
+	return {
+		version: 1,
+		caseVersion,
+		startedAt: now,
+		updatedAt: now,
+		step,
+		cuts: [],
+		answers: {},
+		drafts: {},
+		optionOrder: {},
+		rubric: {}
+	};
+}
+
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+
+/**
+ * The stored value as an Attempt, or null when it isn't one. Lenient about the record fields a
+ * later chunk adds (a missing `drafts` becomes `{}`), strict about the ones that decide what the
+ * user sees (step, cuts, versions).
+ */
+export function parseAttempt(raw: string): Attempt | null {
+	let x: unknown;
+	try {
+		x = JSON.parse(raw);
+	} catch {
+		return null;
+	}
+	if (!isRecord(x) || x.version !== 1) return null;
+	if (typeof x.caseVersion !== 'number' || typeof x.startedAt !== 'string') return null;
+	if (typeof x.step !== 'string' || !STEPS.includes(x.step as Step)) return null;
+	if (!Array.isArray(x.cuts) || !x.cuts.every((c) => typeof c === 'string')) return null;
+	const rec = (v: unknown) => (isRecord(v) ? v : {});
+	return {
+		...(x as unknown as Attempt),
+		updatedAt: typeof x.updatedAt === 'string' ? x.updatedAt : x.startedAt,
+		answers: rec(x.answers) as Attempt['answers'],
+		drafts: rec(x.drafts),
+		optionOrder: rec(x.optionOrder) as Attempt['optionOrder'],
+		rubric: rec(x.rubric) as Attempt['rubric']
+	};
+}
+
+/** Keeps unreadable text under a backup key instead of dropping it (PRODUCT.md → What is saved). */
+export function backup(kv: KV, from: string, raw: string, now: string): string | null {
+	const key = KEYS.backup(`${now}:${from.slice(from.lastIndexOf(':v1:') + 4)}`);
+	try {
+		kv.setItem(key, JSON.stringify({ version: 1, from, raw }));
+		return key;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Reads the saved attempt for a case. Throws only if storage itself throws on read (the caller
+ * then runs in memory). An attempt on another version of the case is removed; one that names
+ * cuts the case no longer has, or more than the budget, is trimmed to what is valid.
+ */
+export function loadAttempt(kv: KV, slug: string, c: { version: number; budget: number; cutIds: string[] }, now: string): Loaded {
+	const key = KEYS.attempt(slug);
+	const raw = kv.getItem(key);
+	if (raw === null) return { status: 'none' };
+	const a = parseAttempt(raw);
+	if (!a) {
+		const backupKey = backup(kv, key, raw, now);
+		tryRemove(kv, key);
+		return { status: 'corrupt', backupKey };
+	}
+	if (a.caseVersion !== c.version) {
+		tryRemove(kv, key);
+		return { status: 'outdated' };
+	}
+	const known = new Set(c.cutIds);
+	const cuts = [...new Set(a.cuts)].filter((id) => known.has(id)).slice(0, c.budget);
+	// Brief is never stored (the attempt starts at Start investigating).
+	const step = a.step === 'brief' ? 'investigate' : a.step;
+	return { status: 'ok', attempt: { ...a, cuts, step } };
+}
+
+function tryRemove(kv: KV, key: string) {
+	try {
+		kv.removeItem(key);
+	} catch {
+		// Nothing more to do: the next successful save overwrites it.
+	}
+}
+
+export function saveAttempt(kv: KV, slug: string, a: Attempt): void {
+	kv.setItem(KEYS.attempt(slug), JSON.stringify(a));
+}
+
+/** Whether writes work at all (Safari's old private mode, storage disabled, quota full). */
+export function canWrite(kv: KV | null): boolean {
+	if (!kv) return false;
+	const probe = KEYS.attempt('__probe__');
+	try {
+		kv.setItem(probe, '1');
+		kv.removeItem(probe);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+// ───────────────────────── Transitions (pure: a new Attempt, or null if not allowed) ─────────────────────────
+
+export const tokensLeft = (a: Attempt | null, budget: number) => Math.max(0, budget - (a?.cuts.length ?? 0));
+
+export function openCut(a: Attempt, cutId: string, budget: number, now: string): Attempt | null {
+	if (a.committedAt || a.step !== 'investigate') return null;
+	if (a.cuts.includes(cutId) || a.cuts.length >= budget) return null;
+	return { ...a, cuts: [...a.cuts, cutId], updatedAt: now };
+}
+
+/** Commit to answers: needs one opened cut; afterwards no more cuts open. */
+export function commitAttempt(a: Attempt, now: string): Attempt | null {
+	if (a.committedAt || a.step !== 'investigate' || a.cuts.length === 0) return null;
+	return { ...a, step: 'answer', committedAt: now, updatedAt: now };
+}
+
+/** The furthest step the user has reached (Brief before an attempt exists). */
+export const currentStep = (a: Attempt | null): Step => a?.step ?? 'brief';
+
+export const isReached = (a: Attempt | null, s: Step) => stepIndex(s) <= stepIndex(currentStep(a));
+
+/** The step to show for a requested one: a step not reached yet falls back to the current. */
+export function resolveView(requested: string | null | undefined, a: Attempt | null): Step {
+	if (requested && STEPS.includes(requested as Step) && isReached(a, requested as Step)) return requested as Step;
+	return currentStep(a);
+}
+
+/** `#investigate` → 'investigate'; `#cut-platform` → { cut: 'platform' }; anything else null. */
+export function parseHash(hash: string): { step: Step } | { cut: string } | null {
+	const h = hash.replace(/^#/, '');
+	if (STEPS.includes(h as Step)) return { step: h as Step };
+	if (h.startsWith('cut-') && h.length > 4) return { cut: h.slice(4) };
+	return null;
+}
+
+// ───────────────────────── The progress file (minimal: chunk 8 owns the full store) ─────────────────────────
+
+function readProgress(kv: KV, now: string): ProgressFile {
+	const raw = kv.getItem(KEYS.progress);
+	if (raw === null) return { version: 1, cases: {} };
+	try {
+		const x: unknown = JSON.parse(raw);
+		if (isRecord(x) && x.version === 1 && isRecord(x.cases)) return x as unknown as ProgressFile;
+	} catch {
+		// fall through to the backup
+	}
+	backup(kv, KEYS.progress, raw, now);
+	return { version: 1, cases: {} };
+}
+
+/**
+ * Records that a case was started or touched, so the list can say "In progress". A completed
+ * case keeps its status and scores (a retry is a new attempt, not a new case).
+ */
+export function markActive(kv: KV, slug: string, caseVersion: number, now: string): void {
+	const file = readProgress(kv, now);
+	const prev = file.cases[slug];
+	const entry: CaseProgress = prev
+		? { ...prev, lastActiveAt: now }
+		: { status: 'in-progress', caseVersion, completions: 0, startedAt: now, lastActiveAt: now };
+	file.cases[slug] = entry;
+	kv.setItem(KEYS.progress, JSON.stringify(file));
+}
+
+/** Reset this case: its attempt, history and progress entry go (PRODUCT.md → Retry and reset rules). */
+export function clearCase(kv: KV, slug: string, now: string): void {
+	kv.removeItem(KEYS.attempt(slug));
+	kv.removeItem(KEYS.history(slug));
+	const file = readProgress(kv, now);
+	if (file.cases[slug]) {
+		delete file.cases[slug];
+		kv.setItem(KEYS.progress, JSON.stringify(file));
+	}
+}
+
+/** Whether anything at all has been started on this device (the first-case intro strip). */
+export function anyProgress(kv: KV): boolean {
+	try {
+		const x: unknown = JSON.parse(kv.getItem(KEYS.progress) ?? 'null');
+		return isRecord(x) && isRecord(x.cases) && Object.keys(x.cases).length > 0;
+	} catch {
+		return false;
+	}
+}

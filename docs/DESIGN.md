@@ -33,7 +33,7 @@ diff, no bookmarks).
 | `--series-before` | `#808e97` (was `#8a98a1`: 2.8:1 on `--bg`) | `#5d6b73` | the comparison period / control: bars, lines, funnel ghost. A graphic: ≥ 3:1 on `--surface` |
 | `--series-after` | `var(--accent)` | same | the current period / treatment |
 | `--series-alt` | `var(--accent-2)` | same | a third series, rarely |
-| `--token` | `var(--accent)` | same | a budget token (filled); spent tokens are a `--border` ring |
+| `--token` | `var(--accent)` | same | a budget token (filled); spent tokens are a `--series-before` ring (`--border` was too faint for 3:1) |
 | `--band` | accent at 14 % | accent at 18 % | tolerance band, optimum band on the simulator curve |
 | `--self` | pass at 55 % + 45° hatch | same | the self-graded part of a score bar (hatch = "yours", not colour alone) |
 | `--dock-h` | 56 px | | phone bottom dock |

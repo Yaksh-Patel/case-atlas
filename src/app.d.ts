@@ -8,6 +8,8 @@ declare global {
 		interface PageState {
 			/** The open BottomSheet's id (shallow routing: Back closes it). */
 			sheet?: string;
+			/** The workspace step a history entry shows (shallow routing, chunk 5). */
+			step?: import('#lib/progress/types.ts').Step;
 		}
 		// interface Platform {}
 	}

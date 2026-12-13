@@ -2,8 +2,7 @@
 
 ## Start here (handoff written 2026-12-13)
 
-**Chunks 1–3 done.** **Next: chunk 4 (case list) and chunk 5 (workspace, split 5a + 5b)**, in
-parallel worktrees (PLAN → Chunks 4, 5).
+**Chunks 1–5 done.** **Next: chunk 6, questions + scoring + review** (PLAN → Chunk 6).
 
 Commands: `npm run dev` (builds cases, then Vite), `npm run build` (cases + site),
 `npm run build:cases -- --check` (validates every case, prints its figures), `npm test` (Vitest),
@@ -13,6 +12,33 @@ projects; WebKit needs `npx playwright install webkit` once; `E2E_PORT` picks th
 GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
+
+### Chunk 5: case workspace, brief + investigate (2026-12-13, agents 5a + 5b, lead merged)
+- **5a, cut views** (`src/lib/components/views/`): DataTable (sticky header/first column, group
+  switcher only when the table doesn't fit a < 600 px container), Funnel (segment switcher),
+  DistributionBars, StatTiles, TrendChart (series on very different scales become stacked panels
+  sharing x, not a second y axis), SliceCard (the contract 5b codes against; adds `level`,
+  `periods`, `idPrefix`), ChartFrame (hidden table + View as table). Deltas: sign + arrow, no
+  good/bad colour (cut data doesn't say which way is good). Noindex `/gallery/` renders every cut
+  of every case in every mode.
+- **5b, workspace frame** (`src/lib/components/workspace/`, `src/lib/attempt/`): one DOM laid
+  out by CSS for all widths (so the prerender is right before hydration); bar + Stepper, three
+  panes / two panes with tabs / stack with dock and action bar; KpiStrip; BudgetMeter, CutCard
+  (two taps, 4 s lapse), CommitBar (asks each time tokens are left); token-flight animation;
+  focus to the opened card's heading + live announcement. Attempt store: pure functions over a KV
+  (`store.ts`) + reactive `AttemptSession`; resume, outdated → restart notice, corrupt → backup
+  key, storage failure → in-memory with a banner; `markActive` writes a minimal in-progress entry.
+  Steps are `#brief` / `#investigate` / `#answer` via shallow routing; Back walks steps. No site
+  header/footer on the workspace; no-JS view = one reading column. Under 600 the bar drops logo,
+  type and difficulty and the theme toggle moves into the ⋯ menu. The Desk's "ask" is pulled from
+  the brief by regex (chunk 6: add `ask` to CaseJson).
+- Lead merge fixes: spent pips use `--series-before` (`--border` ring failed 3:1 in dark; DESIGN
+  updated); the dock-overlap check waits for the unfold animation; list tests accept `#brief`.
+- Totals after the merge: 211 unit, 339 e2e passed / 74 skipped (axe-only projects), check clean.
+- Worktree note: `npm run check` gives false `./$types` errors in a worktree whose node_modules is
+  a symlink (Kit writes rootDirs into node_modules/$app); fine in the main checkout.
+- Content nit for chunk 10: case 0001's competitor-promotion counts use `idx1` (show "3.0"),
+  should be `int`. Cuts show "Before / After"; add case-level period labels in chunk 6.
 
 ### Chunk 4: case list + filters (2026-12-13, parallel agent, lead merged)
 - `src/lib/filters.ts`: AND across / OR within, counts ignore their own picks, URL ⇄ state

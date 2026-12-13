@@ -50,9 +50,11 @@ test('the theme toggle switches and is remembered', async ({ page }) => {
 test('a case page shows its brief, KPIs and definitions', async ({ page }) => {
 	await page.goto('cases/');
 	await page.getByRole('link', { name: /Checkout conversion slipped/ }).click();
-	await expect(page).toHaveURL('/case-atlas/cases/checkout-conversion-drop/');
+	// The workspace opens at Brief and records the step in the hash (chunk 5).
+	await expect(page).toHaveURL('/case-atlas/cases/checkout-conversion-drop/#brief');
 	await expect(page.locator('h1')).toHaveText('Checkout conversion slipped while orders grew');
-	await expect(page.locator('.kpis li')).toHaveCount(4);
+	await expect(page.getByRole('list', { name: 'Headline numbers' }).getByRole('listitem')).toHaveCount(4);
+	await expect(page.getByRole('listitem').filter({ hasText: 'Checkout conversion' }).first()).toBeVisible();
 	await expect(page.locator('.brief')).toContainText('The ask:');
 	await expect(page.getByRole('heading', { name: 'Definitions' })).toBeVisible();
 });
@@ -61,8 +63,20 @@ test('the case brief is readable without JavaScript', async ({ browser }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	const page = await context.newPage();
 	await page.goto('cases/checkout-conversion-drop/');
-	await expect(page.locator('h1')).toHaveText('Checkout conversion slipped while orders grew');
+	// The workspace's h1 is visually hidden with JavaScript; without it the title shows as a heading.
+	const h1 = page.locator('h1');
+	await expect(h1).toHaveText('Checkout conversion slipped while orders grew');
+	expect((await h1.boundingBox())!.width).toBeGreaterThan(200);
+	await expect(page.getByRole('list', { name: 'Headline numbers' }).getByRole('listitem')).toHaveCount(4);
+	await expect(page.getByRole('list', { name: 'Headline numbers' })).toBeVisible();
 	await expect(page.locator('.brief')).toContainText('Brindlemart');
+	await expect(page.getByRole('heading', { name: 'Definitions' })).toBeVisible();
+	// (Playwright's text engine skips <noscript>, so find the note by its class.)
+	await expect(page.locator('p.note')).toHaveText('The investigation and questions need JavaScript.');
+	await expect(page.locator('p.note')).toBeVisible();
+	// Controls that need JavaScript are not shown.
+	await expect(page.locator('[data-dock]')).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Start investigating' })).toHaveCount(0);
 	await context.close();
 });
 
