@@ -76,8 +76,21 @@ export async function dockFaults(page: Page): Promise<string[]> {
 		const leaves = [...document.querySelectorAll('#main *')].filter(
 			(el) => shown(el) && (el.children.length === 0 || el.matches('button, a, h2, h3, p')) && !el.closest('[aria-hidden="true"]')
 		);
+		// The part of a box its scrolling or clipping ancestors let show: rows further down a table
+		// that scrolls inside its card, or a chart's visually hidden table, aren't on screen at all.
+		const seen = (el: Element) => {
+			let { top: t, bottom: b } = el.getBoundingClientRect();
+			for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+				if (getComputedStyle(a).overflowY === 'visible') continue;
+				const ar = a.getBoundingClientRect();
+				t = Math.max(t, ar.top);
+				b = Math.min(b, ar.bottom);
+			}
+			return { top: t, bottom: b };
+		};
 		for (const el of leaves) {
-			const r = el.getBoundingClientRect();
+			const r = seen(el);
+			if (r.bottom <= r.top) continue;
 			if (r.bottom > top + 0.5 && r.top < innerHeight)
 				faults.push(`under the bars: <${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 40)}" bottom ${Math.round(r.bottom)} > ${Math.round(top)}`);
 		}

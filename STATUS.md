@@ -2,8 +2,8 @@
 
 ## Start here (handoff written 2026-12-13)
 
-**Chunks 1–6 and 8 done** (chunk 7, the policy simulator, waits for a POL case to exist). **Next:
-chunk 7 + its first POL case, or chunk 9 (content batch 1)**; see PLAN.
+**Chunks 1–8 done.** **Next: chunk 9 (content batch 1, ~15 cases; Yaksh reviews)**; see PLAN.
+Open looks for Yaksh from chunk 7 are listed under its entry below.
 
 Commands: `npm run dev` (builds cases, then Vite), `npm run build` (cases + site),
 `npm run build:cases -- --check` (validates every case, prints its figures), `npm test` (Vitest),
@@ -13,6 +13,33 @@ projects; WebKit needs `npx playwright install webkit` once; `E2E_PORT` picks th
 GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
+
+### Chunk 7: policy simulator + case 0002 (2026-12-13, one agent, lead merged)
+- **Engine**: `src/lib/case-kit/policy.ts`. A POL model exports `policy.q3` with up to 31
+  ascending stops (held at or above), 0–2 toggles (a combination is a bitmask), and per
+  combination × stop: TP/FP/TN/FN, precision, recall, gain/cost components, net. `build.ts` ships
+  stops, outcomes, today's policy, the optimum and the full-credit band per combination.
+  `policyCredit`: regret = (best − yours) ÷ (best − today); 1 at ≤5%, linear to 0 at 50%. All
+  POL validator checks have mutation tests (`tests/cases.test.ts`).
+- **Case 0002** `refund-claim-hold-rule` (Brindlemart again, seed 2207; seeds 1000–1299 all
+  validate): claims +28.6% vs orders +3.1%, driven by a linked-account ring and thin listings.
+  Optimum: hold ≥52, fast-track on, gate kept, $517K/mo vs today (70, no toggles) $289K. Band
+  50/52/54. q4 = break-even precision 33.2%.
+- **UI**: `components/questions/PolicySimulator.svelte` (slider with keys, bubble, ±44 px buttons,
+  switch toggles, 4 tweening outcome tiles vs today; net + curve revealed only after Lock in;
+  curve in ChartFrame with View as table; sticky controls on phones taller than 600 px).
+  Wired through VerdictBlock (`keyLabel`/`keyProse`), YourAnswers (You / Key / Today) and score.
+- **Tests**: `e2e/case-flow-policy.spec.ts` (full run per project, optimum = 12.5/12.5, today's
+  rule = 0, reduced motion, axe light/dark); one-case assumptions in other specs updated;
+  `dockFaults` measures only the visible part of each element. 295 unit, e2e 502 passed.
+- **Lead**: fixed the CI red (phone-390 axe on the dock: the current tab could render
+  aria-disabled for a frame on Linux WebKit; now `reached` includes the current tab and colour
+  keys off `aria-current`).
+- **Needs Yaksh's eyes**: (1) on phones the sticky simulator panel + action bar + dock cover
+  ~45% of an 844 px screen before Lock in; more compact? (2) Brindlemart reused for 0002, or
+  its own company? (3) partial credit reads "Close 9.9 of 12.5 points"; fine?
+- **Flake seen once**: `layout holds: 404` on touch projects under a 4-worker full run (page
+  rendered without CSS); passed on two reruns. Watch for it.
 
 ### Chunks 6 and 8: answer + review, progress + home (2026-12-13, two parallel agents, lead merged)
 - **Lead prep**: `ask` (extracted from the brief at build; the validator fails a brief without

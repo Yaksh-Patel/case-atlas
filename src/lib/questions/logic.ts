@@ -3,7 +3,10 @@
 // words, the number line's bands, and the once-per-attempt shuffle of options and ranking rows.
 // Pure so it is unit-tested in node; the widgets and the attempt session call it.
 import type { CaseJson } from '#lib/cases/data.ts';
-import { numericCredit, parseNumeric, rankingCredit, type Tolerance } from '#lib/case-kit/scoring.ts';
+import { display, type Fmt } from '#lib/case-kit/format.ts';
+import { comboIndex } from '#lib/case-kit/policy.ts';
+import { numericCredit, parseNumeric, policyCredit, rankingCredit, type Tolerance } from '#lib/case-kit/scoring.ts';
+import type { PolicySetting } from '#lib/progress/types.ts';
 
 export type Question = CaseJson['questions'][number];
 // The JSON's `type` field is typed as the whole union (build.ts spreads a shared base), so the
@@ -12,12 +15,19 @@ export type NumericQ = Extract<Question, { unit: unknown }>;
 export type ChoiceQ = Extract<Question, { options: unknown }>;
 export type RankingQ = Extract<Question, { items: unknown }>;
 
+export type PolicyQ = Extract<Question, { policy: unknown }>;
+export type PolicyData = NonNullable<PolicyQ['policy']>;
+
 export const isNumeric = (q: Question): q is NumericQ => q.type === 'numeric' && 'unit' in q;
 export const isChoice = (q: Question): q is ChoiceQ => q.type === 'choice' && 'options' in q;
 export const isRanking = (q: Question): q is RankingQ => q.type === 'ranking' && 'items' in q;
+export const isPolicy = (q: Question): q is PolicyQ & { policy: PolicyData } => q.type === 'policy' && 'policy' in q && !!q.policy;
 
-/** The value a widget hands in at Lock in: a number, an option id, or an order of item ids. */
-export type AnswerValue = number | string | string[];
+/**
+ * The value a widget hands in at Lock in: a number, an option id, an order of item ids, or a
+ * policy setting (a slider stop and the toggles).
+ */
+export type AnswerValue = number | string | string[] | PolicySetting;
 
 /** Credit 0…1 for a value, or null when the value isn't an answer to this question. */
 export function questionCredit(q: Question, value: AnswerValue): number | null {
@@ -35,7 +45,76 @@ export function questionCredit(q: Question, value: AnswerValue): number | null {
 		if (value.length !== ids.length || !ids.every((id) => value.includes(id))) return null;
 		return rankingCredit(value, q.order, q.tieGroup);
 	}
+	if (isPolicy(q)) {
+		if (!isSetting(value, q.policy)) return null;
+		return policyCredit(outcomeAt(q.policy, value).net, q.policy.best.net, q.policy.current.net);
+	}
 	return null;
+}
+
+// ───────────────────────── Policy (the simulator) ─────────────────────────
+
+type Outcome = PolicyData['outcomes'][number][number];
+
+/** Whether a value is a setting of this simulator (a stop on the slider; known toggles). */
+export function isSetting(v: unknown, p: Pick<PolicyData, 'slider' | 'toggles'>): v is PolicySetting {
+	if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+	const s = v as Partial<PolicySetting>;
+	if (!Number.isInteger(s.slider) || s.slider! < 0 || s.slider! >= p.slider.stops.length) return false;
+	if (!s.toggles || typeof s.toggles !== 'object') return false;
+	return Object.entries(s.toggles).every(([k, x]) => typeof x === 'boolean' && p.toggles.some((t) => t.id === k));
+}
+
+/** The policy running today: where the simulator starts. */
+export function currentSetting(p: Pick<PolicyData, 'toggles' | 'current'>): PolicySetting {
+	return { slider: p.current.stop, toggles: Object.fromEntries(p.toggles.map((t, i) => [t.id, (p.current.combo & (1 << i)) !== 0])) };
+}
+
+/** A stored draft if it is a setting of this simulator, else today's policy. */
+export function settingFrom(draft: unknown, p: PolicyData): PolicySetting {
+	return isSetting(draft, p) ? { slider: draft.slider, toggles: { ...currentSetting(p).toggles, ...draft.toggles } } : currentSetting(p);
+}
+
+export function comboOf(p: Pick<PolicyData, 'toggles'>, s: PolicySetting): number {
+	return comboIndex(
+		p.toggles.map((t) => t.id),
+		s.toggles
+	);
+}
+
+export function outcomeAt(p: PolicyData, s: PolicySetting): Outcome {
+	return p.outcomes[comboOf(p, s)][s.slider];
+}
+
+/** "Hold claims scoring 52 or more" (the slider's `valueText` with the stop's value). */
+export function sliderText(p: Pick<PolicyData, 'slider'>, stop: number): string {
+	return p.slider.valueText.replace('{value}', p.slider.stops[stop]?.text ?? '');
+}
+
+/** The whole setting in words: the slider, then each toggle that is on (or "no changes"). */
+export function settingText(p: Pick<PolicyData, 'slider' | 'toggles'>, s: PolicySetting): string {
+	const on = p.toggles.filter((t) => s.toggles[t.id]).map((t) => t.label.charAt(0).toLowerCase() + t.label.slice(1));
+	return `${sliderText(p, s.slider)}; ${on.length ? on.join('; ') : 'no other changes'}`;
+}
+
+/** The optimum as a setting. */
+export const bestSetting = (p: PolicyData): PolicySetting => ({ slider: p.best.stop, toggles: { ...p.best.toggles } });
+
+/** Money as the case shows it ("$412K", "−$22.3K"). */
+export const fmtMoney = (v: number, fmt: Fmt) => display(v, fmt);
+
+/** A signed money change ("+$5.1K", "−$31K"; a change that rounds to nothing is "$0"). */
+export function fmtMoneyChange(v: number, fmt: Fmt): string {
+	const text = display(Math.abs(v), fmt);
+	if (/^\$0(\.0+)?$/.test(text)) return '$0';
+	return (v < 0 ? '−' : '+') + text;
+}
+
+/** A signed count change ("+1,718", "−40", "0"). */
+export function fmtCountChange(v: number): string {
+	const r = Math.round(v);
+	if (r === 0) return '0';
+	return (r < 0 ? '−' : '+') + Math.abs(r).toLocaleString('en-US');
 }
 
 export type VerdictKind = 'pass' | 'partial' | 'fail';
@@ -176,10 +255,15 @@ export function fmtPoints(x: number): string {
 	return Number.isInteger(r) ? String(r) : r.toFixed(1);
 }
 
+/** A figure with its unit: "−47 bps", "426 claims"; a percent sign sits on the number ("33.2%"). */
+export function withUnit(text: string, unit: string): string {
+	if (text.trim().endsWith(unit)) return text;
+	return unit === '%' ? `${text}%` : `${text} ${unit}`;
+}
+
 /** The key as text, with the unit unless the key's own text already carries it ("−47 bps"). */
 export function keyWithUnit(q: NumericQ): string {
-	const text = q.keyText ?? String(q.key);
-	return text.trim().endsWith(q.unit) ? text : `${text} ${q.unit}`;
+	return withUnit(q.keyText ?? String(q.key), q.unit);
 }
 
 /** A typed number as the site writes numbers: thousands commas, a real minus sign. */

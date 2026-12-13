@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildCase, extraSeeds } from '../src/lib/case-kit/build.ts';
 import { caseDirs, loadCase, loadTaxonomy } from '../src/lib/case-kit/load.ts';
 import { validate } from '../src/lib/case-kit/validate.ts';
-import type { ChoiceQuestion, LoadedCase, ModelBuild, NumericQuestion } from '../src/lib/case-kit/types.ts';
+import type { ChoiceQuestion, LoadedCase, ModelBuild, NumericQuestion, PolicyExport, PolicyQuestion } from '../src/lib/case-kit/types.ts';
 
 const root = resolve('cases');
 const tax = loadTaxonomy(root);
@@ -95,5 +95,92 @@ describe('the validator catches faults (case 0001 mutated)', () => {
 				if (f.view === 'funnel') f.segments[0].steps[3].after = f.segments[0].steps[2].after + 1;
 			})
 		).toMatch(/exceeds the previous/);
+	});
+});
+
+describe('the validator catches policy faults (case 0002 mutated)', () => {
+	let lc: LoadedCase;
+	let build: ModelBuild;
+	beforeAll(async () => {
+		lc = await loadCase(resolve('cases/0002-refund-claim-hold-rule'));
+		build = lc.model.build(lc.spec.seed);
+	});
+	const mutate = (fn: (c: LoadedCase, p: PolicyExport, b: ModelBuild) => void) => {
+		const c = structuredClone({ ...lc, model: undefined }) as unknown as LoadedCase;
+		const b: ModelBuild = { ...structuredClone({ ...build, methods: undefined }), methods: build.methods } as ModelBuild;
+		fn(c, b.policy!.q3, b);
+		return validate(c, b, tax).failures.join('\n');
+	};
+	/** Sets an outcome's net, moving its first money component with it so the sum still holds. */
+	const setNet = (p: PolicyExport, combo: number, stop: number, net: number) => {
+		const o = p.outcomes[combo][stop];
+		o.components.stopped.money += net - o.net;
+		o.net = net;
+	};
+	const best = (p: PolicyExport) => {
+		const all = p.outcomes.flatMap((row, combo) => row.map((o, stop) => ({ combo, stop, net: o.net })));
+		return all.reduce((a, x) => (x.net > a.net ? x : a));
+	};
+
+	it('passes unmutated', () => {
+		expect(mutate(() => {})).toBe('');
+	});
+	it('counts that do not add up to the population', () => {
+		expect(mutate((_, p) => (p.outcomes[0][5].counts.tn += 1))).toMatch(/TP \+ FP \+ TN \+ FN = \d+, not the population/);
+	});
+	it('a flagged count that rises with the threshold', () => {
+		expect(mutate((_, p) => (p.outcomes[2][10].counts = { ...p.outcomes[2][0].counts }))).toMatch(/flagged count rises with the threshold/);
+	});
+	it('a precision not computed from the counts', () => {
+		expect(mutate((_, p) => (p.outcomes[1][3].precision += 0.01))).toMatch(/precision .* ≠ TP ÷ \(TP \+ FP\)/);
+	});
+	it('a recall not computed from the counts', () => {
+		expect(mutate((_, p) => (p.outcomes[1][3].recall -= 0.01))).toMatch(/recall .* ≠ TP ÷ \(TP \+ FN\)/);
+	});
+	it('a net that is not the sum of the money components', () => {
+		expect(mutate((_, p) => (p.outcomes[1][3].net += 1000))).toMatch(/≠ the sum of the money components/);
+	});
+	it('an optimum at the end of the slider', () => {
+		expect(mutate((_, p) => setNet(p, 1, 0, best(p).net + 1e6))).toMatch(/optimum sits at the end of the slider/);
+	});
+	it('a full-credit band wider than a fifth of the slider', () => {
+		expect(
+			mutate((_, p) => {
+				const b = best(p);
+				for (let s = 0; s < p.stops.length; s++) if (s !== 0 && s !== p.stops.length - 1) setNet(p, b.combo, s, b.net - (s === b.stop ? 0 : 1));
+			})
+		).toMatch(/full-credit band covers \d+ of 31 stops/);
+	});
+	it('a current policy inside the full-credit band', () => {
+		expect(mutate((_, p) => (p.current.stop = best(p).stop))).toMatch(/current policy .* is inside the full-credit band/);
+	});
+	it('a toggle that changes nothing', () => {
+		expect(
+			mutate((_, p) => {
+				p.outcomes[1] = structuredClone(p.outcomes[0]);
+				p.outcomes[3] = structuredClone(p.outcomes[2]);
+			})
+		).toMatch(/toggle fasttrack moves the best net by 0\.0%/);
+	});
+	it('a policy question with no why question after it', () => {
+		expect(
+			mutate((c) => {
+				const [q1, q2, q3, q4] = c.spec.questions;
+				c.spec.questions = [q1, q2, q4, q3];
+			})
+		).toMatch(/q3: a policy question must be followed by a numeric or choice question/);
+	});
+	it('a POL case with no policy question', () => {
+		expect(mutate((c) => (c.spec.questions = c.spec.questions.filter((q) => q.type !== 'policy')))).toMatch(/a POL case needs a policy question/);
+	});
+	it('toggles in case.yaml that the model does not export', () => {
+		expect(mutate((c) => (c.spec.questions.find((q) => q.type === 'policy') as PolicyQuestion).toggles!.pop())).toMatch(/toggles fasttrack, gate in the model, fasttrack in case\.yaml/);
+	});
+	it('a slider with more than 31 stops', () => {
+		expect(
+			mutate((_, p) => {
+				p.stops = Array.from({ length: 32 }, (_, i) => i);
+			})
+		).toMatch(/the slider has 32 stops/);
 	});
 });

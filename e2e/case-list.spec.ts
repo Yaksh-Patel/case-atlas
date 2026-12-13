@@ -1,8 +1,8 @@
 // The case list (PRODUCT.md → Case list): filtering and counts, the URL round trip, the query
 // remembered in prefs, the empty state, Random, status marks, and under 1024 the filters sheet
 // (Esc, Back, scrim, swipe, "Show n cases"). Layout checks in every project; axe at 1280 and 390.
-// There is one real case so far (0001, RCA, e-commerce, medium), so the filters are exercised by
-// narrowing to zero and back.
+// There are two cases so far, both Brindlemart, e-commerce and medium: 0001 (RCA) and 0002 (POL).
+// The type facet splits them; the other filters are exercised by narrowing to zero and back.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
@@ -10,6 +10,8 @@ import { isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
 test.use({ reducedMotion: 'reduce' });
 
 const SLUG = 'checkout-conversion-drop';
+const POL_SLUG = 'refund-claim-hold-rule';
+const TOTAL = 2;
 const LIST = '/case-atlas/cases/';
 
 /** ≥ 1024: the facets are inline; under it they live in the filters sheet. */
@@ -85,51 +87,65 @@ test('first visit: every case, no status marks', async ({ page }) => {
 	expect(html).toContain('data-case');
 	expect(html).not.toContain('data-status');
 	await open(page);
-	await expect(cards(page)).toHaveCount(1);
-	await expect(shown(page)).toHaveText('1 case');
+	await expect(cards(page)).toHaveCount(TOTAL);
+	await expect(shown(page)).toHaveText(`${TOTAL} cases`);
+	// Numbered order by default.
+	expect(await cards(page).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.case))).toEqual([SLUG, POL_SLUG]);
 	await expect(page.locator('[data-status]')).toHaveCount(0);
 	await expect(page.locator('[data-active-filters]')).toHaveCount(0);
 	// The whole card is the link.
-	await cards(page).first().click();
+	await page.locator(`[data-case="${SLUG}"]`).click();
 	await expect(page).toHaveURL(new RegExp(`${LIST}${SLUG}/(#brief)?$`)); // the workspace adds its step
 });
 
 test('filters narrow to zero and back; counts ignore their own picks', async ({ page }) => {
 	await open(page);
 	if (!wide(page)) await openSheet(page);
-	expect(await optionCount(page, 'Difficulty', 'Medium')).toBe('1');
+	expect(await optionCount(page, 'Difficulty', 'Medium')).toBe(String(TOTAL));
 	expect(await optionCount(page, 'Difficulty', 'Hard')).toBe('0');
 	await pick(page, 'Difficulty', 'Hard');
 	if (!wide(page)) {
 		// Counts update live in the sheet, and the button says what it will show.
 		expect(await optionCount(page, 'Case type', 'RCA')).toBe('0');
-		expect(await optionCount(page, 'Difficulty', 'Medium')).toBe('1');
+		expect(await optionCount(page, 'Difficulty', 'Medium')).toBe(String(TOTAL));
 		await showResults(page, 0);
 		await expect(filtersButton(page)).toHaveText(/Filters\s*1/);
 	} else {
 		// The type chip counts with the difficulty pick; Medium's count ignores it.
 		expect(await optionCount(page, 'Case type', 'RCA')).toBe('0');
-		expect(await optionCount(page, 'Difficulty', 'Medium')).toBe('1');
+		expect(await optionCount(page, 'Difficulty', 'Medium')).toBe(String(TOTAL));
 	}
 	await expect(page).toHaveURL(`${LIST}?difficulty=hard`);
 	await expect(cards(page)).toHaveCount(0);
-	await expect(shown(page)).toHaveText('0 of 1 case');
+	await expect(shown(page)).toHaveText(`0 of ${TOTAL} cases`);
 	await expect(page.getByRole('heading', { name: 'No cases match' })).toBeVisible();
 	await expect(page.locator('[data-empty-cut]')).toContainText('Cases where difficulty = hard');
 
 	// Widen again with an OR inside the same filter.
 	if (!wide(page)) await openSheet(page);
 	await pick(page, 'Difficulty', 'Medium');
-	if (!wide(page)) await showResults(page, 1);
+	if (!wide(page)) await showResults(page, TOTAL);
 	await expect(page).toHaveURL(`${LIST}?difficulty=medium,hard`);
+	await expect(cards(page)).toHaveCount(TOTAL);
+	await expect(shown(page)).toHaveText(`${TOTAL} of ${TOTAL} cases`);
+
+	// The type facet splits the two: POL alone, then POL or RCA.
+	if (!wide(page)) await openSheet(page);
+	expect(await optionCount(page, 'Case type', 'POL')).toBe('1');
+	await pick(page, 'Case type', 'POL');
+	if (!wide(page)) await showResults(page, 1);
+	await expect(page).toHaveURL(`${LIST}?type=pol&difficulty=medium,hard`);
 	await expect(cards(page)).toHaveCount(1);
-	await expect(shown(page)).toHaveText('1 of 1 case');
+	await expect(page.locator(`[data-case="${POL_SLUG}"]`)).toBeVisible();
+	await expect(shown(page)).toHaveText(`1 of ${TOTAL} cases`);
+	await page.getByRole('button', { name: /^Remove filter: POL/ }).click();
+	await expect(cards(page)).toHaveCount(TOTAL);
 
 	// Active chips remove one filter at a time; Clear all empties the URL.
 	await page.getByRole('button', { name: 'Remove filter: Medium' }).click();
 	await expect(cards(page)).toHaveCount(0);
 	await page.getByRole('button', { name: 'Clear filters' }).click();
-	await expect(cards(page)).toHaveCount(1);
+	await expect(cards(page)).toHaveCount(TOTAL);
 	await expect(page).toHaveURL(LIST);
 	await expect(page.locator('[data-active-filters]')).toHaveCount(0);
 	await expect(page.getByRole('searchbox', { name: 'Search cases' })).toBeFocused();
@@ -164,17 +180,27 @@ test('the URL round-trips: unknown values dropped, canonical order, state restor
 test('search matches title, company and skills; Esc clears it', async ({ page }) => {
 	await open(page);
 	const box = page.getByRole('searchbox', { name: 'Search cases' });
-	for (const term of ['brindlemart', 'mix vs rate', '#1', 'metric diagnosis']) {
+	// Both cases are Brindlemart's; the rest pick one out.
+	const terms: [string, string[]][] = [
+		['brindlemart', [SLUG, POL_SLUG]],
+		['mix vs rate', [SLUG]],
+		['#1', [SLUG]],
+		['metric diagnosis', [SLUG]],
+		['hold rule', [POL_SLUG]],
+		['carve-outs', [POL_SLUG]]
+	];
+	for (const [term, want] of terms) {
 		await box.fill(term);
 		await expect(page).toHaveURL(new RegExp(`\\?q=${encodeURIComponent(term)}$`));
-		await expect(cards(page), term).toHaveCount(1);
+		await expect(cards(page), term).toHaveCount(want.length);
+		for (const slug of want) await expect(page.locator(`[data-case="${slug}"]`), term).toBeVisible();
 	}
 	await box.fill('zzz');
 	await expect(page.getByRole('heading', { name: 'No cases match' })).toBeVisible();
 	await expect(page.locator('[data-empty-cut]')).toContainText('search ~ "zzz"');
 	await box.press('Escape');
 	await expect(box).toHaveValue('');
-	await expect(cards(page)).toHaveCount(1);
+	await expect(cards(page)).toHaveCount(TOTAL);
 	await expect(page).toHaveURL(LIST);
 });
 
@@ -192,20 +218,22 @@ test('a bare /cases/ restores the last query from prefs', async ({ page }) => {
 	await expect(page).toHaveURL(LIST);
 	await open(page, 'cases/');
 	await expect(page).toHaveURL(LIST);
-	await expect(cards(page)).toHaveCount(1);
+	await expect(cards(page)).toHaveCount(TOTAL);
 });
 
 test('status marks and the status filter follow this browser’s progress', async ({ page }) => {
 	await seedCompleted(page, 78);
 	await open(page);
-	const card = cards(page).first();
+	const card = page.locator(`[data-case="${SLUG}"]`);
 	await expect(card.locator('[data-status="completed"]')).toContainText('78');
 	await expect(card).toContainText('Solid');
+	await expect(page.locator(`[data-case="${POL_SLUG}"] [data-status]`)).toHaveCount(0);
 	if (!wide(page)) await openSheet(page);
 	expect(await optionCount(page, 'Status', 'Completed')).toBe('1');
 	await pick(page, 'Status', 'Not started');
-	if (!wide(page)) await showResults(page, 0);
-	await expect(cards(page)).toHaveCount(0);
+	if (!wide(page)) await showResults(page, 1);
+	await expect(cards(page)).toHaveCount(1);
+	await expect(page.locator(`[data-case="${POL_SLUG}"]`)).toBeVisible();
 	await expect(page).toHaveURL(`${LIST}?status=not-started`);
 });
 
@@ -218,7 +246,7 @@ test('an attempt in progress shows its step', async ({ page }) => {
 		);
 	}, SLUG);
 	await open(page);
-	await expect(cards(page).first().locator('[data-status="in-progress"]')).toHaveText(/In progress · Investigate\s2\/\d/);
+	await expect(page.locator(`[data-case="${SLUG}"] [data-status="in-progress"]`)).toHaveText(/In progress · Investigate\s2\/\d/);
 });
 
 test('garbled progress does not break the list', async ({ page }) => {
@@ -227,12 +255,19 @@ test('garbled progress does not break the list', async ({ page }) => {
 		localStorage.setItem('case-atlas:v1:attempt:checkout-conversion-drop', '[1,2]');
 	});
 	await open(page);
-	await expect(cards(page)).toHaveCount(1);
+	await expect(cards(page)).toHaveCount(TOTAL);
 	await expect(page.locator('[data-status]')).toHaveCount(0);
 });
 
 test('Random opens a case from the filtered list, completed ones as a last resort', async ({ page }) => {
 	await seedCompleted(page);
+	// Unfiltered, a case not yet completed wins every time (0001 is completed, 0002 isn't).
+	for (let i = 0; i < 3; i++) {
+		await open(page);
+		await page.getByRole('button', { name: 'Random case' }).click();
+		await expect(page).toHaveURL(new RegExp(`${LIST}${POL_SLUG}/(#brief)?$`));
+	}
+	// Filtered to completed cases only, it still opens one.
 	await open(page, 'cases/?type=rca');
 	await page.getByRole('button', { name: 'Random case' }).click();
 	await expect(page).toHaveURL(new RegExp(`${LIST}${SLUG}/(#brief)?$`)); // the workspace adds its step
@@ -276,7 +311,7 @@ test.describe('the filters sheet (under 1024)', () => {
 		await expect(sheet(page)).toBeHidden();
 		await openSheet(page);
 		await pick(page, 'Difficulty', 'Medium');
-		await showResults(page, 1);
+		await showResults(page, TOTAL);
 		await expect(page).toHaveURL(`${LIST}?difficulty=medium`);
 		await page.goBack();
 		await expect(page).toHaveURL('/case-atlas/about/');

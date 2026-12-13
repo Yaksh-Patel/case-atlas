@@ -5,10 +5,17 @@
 	import {
 		fmtNumber,
 		fmtPoints,
+		bestSetting,
+		fmtMoney,
 		isChoice,
 		isNumeric,
+		isPolicy,
 		isRanking,
+		isSetting,
+		outcomeAt,
+		settingText,
 		keyWithUnit,
+		withUnit,
 		verdictKind,
 		VERDICT_WORD,
 		type Question
@@ -37,7 +44,7 @@
 				<dl>
 					{#if isNumeric(q)}
 						<dt>You</dt>
-						<dd class="mono">{typeof a?.value === 'number' ? `${fmtNumber(a.value)} ${q.unit}` : 'No answer'}</dd>
+						<dd class="mono">{typeof a?.value === 'number' ? withUnit(fmtNumber(a.value), q.unit) : 'No answer'}</dd>
 						<dt>Key</dt>
 						<dd class="mono">{keyWithUnit(q)}</dd>
 					{:else if isChoice(q)}
@@ -62,6 +69,19 @@
 								{#each q.order as id (id)}<li>{byId.get(id)?.text} <span class="mono v">{byId.get(id)?.valueText}</span></li>{/each}
 							</ol>
 						</dd>
+					{:else if isPolicy(q)}
+						{@const p = q.policy}
+						<dt>You</dt>
+						<dd>
+							{#if isSetting(a?.value, p)}
+								{settingText(p, a.value)}
+								<span class="mono v">net {fmtMoney(outcomeAt(p, a.value).net, p.moneyFormat)}</span>
+							{:else}No answer{/if}
+						</dd>
+						<dt>Key</dt>
+						<dd>{settingText(p, bestSetting(p))} <span class="mono v">net {fmtMoney(p.best.net, p.moneyFormat)}</span></dd>
+						<dt>Today</dt>
+						<dd><span class="mono v">net {fmtMoney(p.current.net, p.moneyFormat)}</span></dd>
 					{/if}
 				</dl>
 				<p class="why">{q.why}</p>

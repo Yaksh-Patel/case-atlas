@@ -1,9 +1,10 @@
 import { makeDisplayed, displayedTable } from './displayed.ts';
 import { round, type Fmt } from './format.ts';
 import { analyseBudget, type BudgetAnalysis, type EvidenceMatrix, type Strength } from './information.ts';
+import { analysePolicy, type PolicyAnalysis } from './policy.ts';
 import { numericCredit, type Tolerance } from './scoring.ts';
 import { bareNumerals, render } from './text.ts';
-import type { CaseSpec, LoadedCase, ModelBuild, TableData } from './types.ts';
+import type { CaseSpec, LoadedCase, ModelBuild, PolicyExport, PolicyQuestion, TableData } from './types.ts';
 
 export interface Taxonomy {
 	types: string[];
@@ -28,6 +29,8 @@ export interface Validation {
 	tolerances: Record<string, Tolerance>;
 	roles: Record<string, 'decisive' | 'partial' | 'rule-out'>;
 	rendered: { brief: string; answer: string };
+	/** POL / PRC: each policy question's optimum, current policy and full-credit band. */
+	policy: Record<string, PolicyAnalysis>;
 }
 
 const TYPES = ['RCA', 'EXP', 'POL', 'PRC', 'MET', 'SIZ'];
@@ -60,6 +63,11 @@ export function proseOf(spec: CaseSpec): [string, string][] {
 		out.push([`${q.id} prompt`, q.prompt], [`${q.id} why`, q.why]);
 		if (q.type === 'choice') q.options.forEach((o) => out.push([`${q.id}/${o.id}`, o.text + ' ' + (o.explain ?? '')]));
 		if (q.type === 'ranking') q.items.forEach((i) => out.push([`${q.id}/${i.id}`, i.text]));
+		if (q.type === 'policy') {
+			out.push([`${q.id} slider`, `${q.slider.label} ${q.slider.unit} ${q.slider.valueText}`]);
+			q.toggles?.forEach((t) => out.push([`${q.id}/${t.id}`, `${t.label} ${t.help ?? ''}`]));
+			q.components.forEach((c) => out.push([`${q.id}/${c.id}`, `${c.label} ${c.unit}`]));
+		}
 	});
 	spec.synthesis.rubric.forEach((r) => out.push([`rubric ${r.id}`, r.text]));
 	return out;
@@ -158,7 +166,22 @@ export function validate(lc: LoadedCase, build: ModelBuild, tax: Taxonomy): Vali
 	const display = makeDisplayed(build.cuts);
 	const numeric: NumericReport[] = [];
 	const tolerances: Record<string, Tolerance> = {};
+	const policy: Validation['policy'] = {};
 	if (spec.questions.length < 3 || spec.questions.length > 5) fail('3–5 questions');
+	if ((spec.type === 'POL' || spec.type === 'PRC') && !spec.questions.some((q) => q.type === 'policy'))
+		fail(`a ${spec.type} case needs a policy question`);
+	for (const id of Object.keys(build.policy ?? {}))
+		if (!spec.questions.some((q) => q.id === id && q.type === 'policy')) fail(`model exports a policy for "${id}", which is not a policy question`);
+	spec.questions.forEach((q, i) => {
+		if (q.type !== 'policy') return;
+		// CONTENT.md §4: a policy question is followed by a numeric or choice question on *why*.
+		const next = spec.questions[i + 1];
+		if (!next || (next.type !== 'numeric' && next.type !== 'choice'))
+			fail(`${q.id}: a policy question must be followed by a numeric or choice question on why the optimum sits where it does`);
+		const p = build.policy?.[q.id];
+		if (!p) fail(`${q.id}: model exports no policy table for this question`);
+		else policy[q.id] = policyChecks(q, p, fail);
+	});
 	for (const q of spec.questions) {
 		for (const e of q.exhibits ?? []) if (!cutIds.has(e)) fail(`${q.id}: exhibit ${e} is not a cut`);
 		if (q.type === 'numeric') {
@@ -242,7 +265,88 @@ export function validate(lc: LoadedCase, build: ModelBuild, tax: Taxonomy): Vali
 		if (typeof fact.value === 'number' && !Number.isFinite(fact.value)) fail(`fact ${name} is not finite`);
 	}
 
-	return { failures: f, matrix, budget, numeric, tolerances, roles, rendered };
+	return { failures: f, matrix, budget, numeric, tolerances, roles, rendered, policy };
+}
+
+/** A policy table must look like this before its numbers are read (CONTENT.md §6, POL). */
+function policyShape(q: PolicyQuestion, p: PolicyExport, fail: (m: string) => void): boolean {
+	const n = p.stops.length;
+	let ok = true;
+	const bad = (m: string) => {
+		fail(`${q.id}: ${m}`);
+		ok = false;
+	};
+	if (n < 3 || n > 31) bad(`the slider has ${n} stops (3–31)`);
+	for (let i = 1; i < n; i++) if (!(p.stops[i] > p.stops[i - 1])) bad('slider stops must be strictly ascending');
+	const yamlToggles = (q.toggles ?? []).map((t) => t.id);
+	if (p.toggles.length > 2) bad(`${p.toggles.length} toggles (at most two)`);
+	if (yamlToggles.join() !== p.toggles.join()) bad(`toggles ${p.toggles.join(', ') || 'none'} in the model, ${yamlToggles.join(', ') || 'none'} in case.yaml`);
+	if (q.components.length < 3 || q.components.length > 5) bad(`${q.components.length} outcome components (3–5)`);
+	if (p.outcomes.length !== 2 ** p.toggles.length) bad(`${p.outcomes.length} toggle combinations, expected ${2 ** p.toggles.length}`);
+	p.outcomes.forEach((row, c) => {
+		if (row.length !== n) bad(`combination ${c} has ${row.length} outcomes for ${n} stops`);
+		for (const o of row) for (const comp of q.components) if (!o.components[comp.id]) bad(`combination ${c}: no component "${comp.id}"`);
+	});
+	if (!Number.isInteger(p.current.stop) || p.current.stop < 0 || p.current.stop >= n) bad(`current policy stop ${p.current.stop} is not a stop`);
+	for (const t of Object.keys(p.current.toggles)) if (!p.toggles.includes(t)) bad(`current policy names unknown toggle ${t}`);
+	return ok;
+}
+
+function policyChecks(q: PolicyQuestion, p: PolicyExport, fail: (m: string) => void): PolicyAnalysis {
+	if (!policyShape(q, p, fail)) return analysePolicy({ toggles: [], outcomes: [], current: { stop: 0, toggles: {} } });
+	const n = p.stops.length;
+	const label = (c: number, s: number) => `${q.id} [combination ${c}, stop ${p.stops[s]}]`;
+	const isCount = (x: number) => Number.isInteger(x) && x >= 0;
+	p.outcomes.forEach((row, c) => {
+		let prevFlagged = Infinity;
+		row.forEach((o, s) => {
+			const { tp, fp, tn, fn } = o.counts;
+			if (![tp, fp, tn, fn].every(isCount)) fail(`${label(c, s)}: counts must be whole and non-negative`);
+			if (tp + fp + tn + fn !== p.population) fail(`${label(c, s)}: TP + FP + TN + FN = ${tp + fp + tn + fn}, not the population ${p.population}`);
+			const flagged = tp + fp;
+			if (flagged > prevFlagged) fail(`${label(c, s)}: flagged count rises with the threshold (${prevFlagged} → ${flagged})`);
+			prevFlagged = flagged;
+			const precision = flagged ? tp / flagged : 0;
+			const recall = tp + fn ? tp / (tp + fn) : 0;
+			if (Math.abs(o.precision - precision) > 1e-12) fail(`${label(c, s)}: precision ${o.precision} ≠ TP ÷ (TP + FP) = ${precision}`);
+			if (Math.abs(o.recall - recall) > 1e-12) fail(`${label(c, s)}: recall ${o.recall} ≠ TP ÷ (TP + FN) = ${recall}`);
+			const sum = q.components.reduce((a, comp) => a + (o.components[comp.id]?.money ?? 0), 0);
+			if (Math.abs(sum - o.net) > 1e-6) fail(`${label(c, s)}: net ${o.net} ≠ the sum of the money components ${sum}`);
+			if (!Number.isFinite(o.net)) fail(`${label(c, s)}: net is not finite`);
+		});
+	});
+
+	const a = analysePolicy(p);
+	const span = a.best.net - a.current.net;
+	if (!(span > 0)) fail(`${q.id}: the optimum (${a.best.net}) is no better than the current policy (${a.current.net})`);
+	if (a.best.stop === 0 || a.best.stop === n - 1) fail(`${q.id}: the optimum sits at the end of the slider (stop ${p.stops[a.best.stop]}); it must be interior`);
+	const band = a.bands[a.best.combo];
+	if (band.length > 0.2 * n) fail(`${q.id}: the full-credit band covers ${band.length} of ${n} stops (limit 20%)`);
+	// On its own setting the current policy has regret 1; it must also sit outside the band the
+	// reveal draws (the optimum's curve), or "keep the threshold, flip a toggle" would score full.
+	if (a.bands[a.current.combo].includes(a.current.stop) || band.includes(a.current.stop))
+		fail(`${q.id}: the current policy (stop ${p.stops[a.current.stop]}) is inside the full-credit band`);
+
+	// A scored toggle must matter: it moves the best reachable net, or the best stop.
+	const min = q.toggleEffect ?? 0.1;
+	p.toggles.forEach((id, i) => {
+		const spec = q.toggles?.find((t) => t.id === id);
+		if (spec?.scored === false) return;
+		const bestWith = (on: boolean) => {
+			let b = { stop: -1, net: -Infinity };
+			a.bestByCombo.forEach((x, c) => {
+				if (((c & (1 << i)) !== 0) === on && x.net > b.net) b = x;
+			});
+			return b;
+		};
+		const on = bestWith(true);
+		const off = bestWith(false);
+		const moved = on.stop !== off.stop;
+		const effect = span > 0 ? Math.abs(on.net - off.net) / span : 0;
+		if (!moved && effect < min)
+			fail(`${q.id}: toggle ${id} moves the best net by ${(100 * effect).toFixed(1)}% of (best − current) and not the optimum stop (needs ${(100 * min).toFixed(0)}%)`);
+	});
+	return a;
 }
 
 function widen(tol: Tolerance, value: number, key: number): Tolerance {

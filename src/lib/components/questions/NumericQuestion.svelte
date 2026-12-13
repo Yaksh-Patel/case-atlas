@@ -5,7 +5,7 @@
 	// scored as wrong. Locked: your answer, then a number line with the half and full tolerance
 	// bands, the key and your marker.
 	import type { LockedAnswer } from '#lib/progress/types.ts';
-	import { band, fmtNumber, keyWithUnit, lineDomain, toggleSign, verdictKind, type NumericQ } from '#lib/questions/logic.ts';
+	import { band, fmtNumber, keyWithUnit, lineDomain, toggleSign, verdictKind, withUnit, type NumericQ } from '#lib/questions/logic.ts';
 	import type { Tolerance } from '#lib/case-kit/scoring.ts';
 
 	let {
@@ -86,14 +86,14 @@
 				<span class="unit" aria-hidden="true">{q.unit}</span>
 			</div>
 		</div>
-		<p class="help" id="{uid}-help">In {q.unit}. ± switches the sign.</p>
+		<p class="help" id="{uid}-help">In {q.unit === '%' ? 'percent' : q.unit}. ± switches the sign.</p>
 		{#if error}<p class="err" id="{uid}-err" data-numeric-error>{error}</p>{/if}
 	</div>
 {:else if value !== null}
 	<div class="locked">
-		<p class="yours">Your answer <strong>{fmtNumber(value)} {q.unit}</strong></p>
+		<p class="yours">Your answer <strong>{withUnit(fmtNumber(value), q.unit)}</strong></p>
 		<div class="line" bind:clientWidth={w}>
-			<svg viewBox="0 0 {w} {H}" width={w} height={H} role="img" aria-label="Number line: the key {keyWithUnit(q)}, your answer {fmtNumber(value)} {q.unit}.">
+			<svg viewBox="0 0 {w} {H}" width={w} height={H} role="img" aria-label="Number line: the key {keyWithUnit(q)}, your answer {withUnit(fmtNumber(value), q.unit)}.">
 				<rect class="half" x={x(half[0])} y={Y - 12} width={Math.max(2, x(half[1]) - x(half[0]))} height="24" rx="3" />
 				<rect class="full" x={x(full[0])} y={Y - 12} width={Math.max(2, x(full[1]) - x(full[0]))} height="24" rx="3" />
 				<line class="axis" x1={PAD} x2={w - PAD} y1={Y} y2={Y} pathLength="1" />

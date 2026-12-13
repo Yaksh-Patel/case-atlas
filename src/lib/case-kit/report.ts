@@ -28,6 +28,20 @@ export function printReport(lc: LoadedCase, b: Built) {
 		line(`  ${n.id}: key ${n.key.toFixed(2)} ${n.unit}; from display ${n.fromDisplay.toFixed(2)}; tolerance ${t.kind} full ${round4(t.full)} half ${round4(t.half)}`);
 		for (const w of n.wrong) line(`      ${w.name.padEnd(20)} ${w.value.toFixed(2).padStart(10)}  credit ${w.credit}${w.acceptable ? ' (acceptable)' : ''}`);
 	}
+	for (const [id, a] of Object.entries(v.policy)) {
+		const p = build.policy?.[id];
+		if (!p) continue;
+		const money = (x: number) => display(x, p.moneyFormat);
+		const on = (c: number) => p.toggles.filter((_, i) => c & (1 << i)).join(' + ') || 'no toggles';
+		const band = a.bands[a.best.combo].map((s) => p.stops[s]);
+		line(`Policy ${id} (${p.stops.length} stops, ${p.toggles.length} toggles, population ${p.population})`);
+		line(`  optimum: stop ${p.stops[a.best.stop]}, ${on(a.best.combo)}, net ${money(a.best.net)}; current: stop ${p.stops[a.current.stop]}, ${on(a.current.combo)}, net ${money(a.current.net)}`);
+		line(`  full-credit band (≤ 5% regret): ${band.join(', ')} (${band.length} of ${p.stops.length} stops)`);
+		a.bestByCombo.forEach((b, c) => {
+			const r = (a.best.net - b.net) / (a.best.net - a.current.net);
+			line(`  ${on(c).padEnd(22)} best stop ${String(p.stops[b.stop]).padStart(4)}  net ${money(b.net).padStart(8)}  regret ${(100 * r).toFixed(0)}%`);
+		});
+	}
 	line('Signals');
 	line('  ' + Object.entries(build.signals).map(([k, x]) => `${x ? '✓' : '✗'} ${k}`).join('  '));
 	if (build.report?.length) {

@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
 	analyseBudget,
+	analysePolicy,
 	bareNumerals,
+	comboIndex,
+	comboStates,
 	decompose,
 	display,
 	information,
 	largestRemainder,
 	numericCredit,
 	parseNumeric,
+	policyCredit,
+	policyRegret,
 	rankingCredit,
 	render,
 	round,
@@ -143,5 +148,57 @@ describe('nullPaths (YAML comma truncation)', async () => {
 	it('finds the key a comma split off an unquoted flow-mapping string', () => {
 		expect(nullPaths(parse('h: [{ id: a, text: Mix shifted, so it fell., weight: 3 }]'))).toEqual(['h.0.so it fell.']);
 		expect(nullPaths(parse('h: [{ id: a, text: "Mix shifted, so it fell.", weight: 3 }]'))).toEqual([]);
+	});
+});
+
+describe('policy credit (regret against the optimum)', () => {
+	it('is 1 at ≤ 5 % regret, 0 from 50 %, linear between', () => {
+		// best 100, current 0: regret = (100 − yours) / 100.
+		expect(policyCredit(100, 100, 0)).toBe(1);
+		expect(policyCredit(95, 100, 0)).toBe(1);
+		expect(policyCredit(94, 100, 0)).toBeCloseTo((0.5 - 0.06) / 0.45, 12);
+		expect(policyCredit(72.5, 100, 0)).toBeCloseTo(0.5, 12);
+		expect(policyCredit(50, 100, 0)).toBe(0);
+		expect(policyCredit(0, 100, 0)).toBe(0);
+		expect(policyCredit(-40, 100, 0)).toBe(0);
+	});
+	it('works with negative values and clamps', () => {
+		expect(policyCredit(-10, -10, -110)).toBe(1);
+		expect(policyCredit(-30, -10, -110)).toBeCloseTo((0.5 - 0.2) / 0.45, 12);
+		expect(policyCredit(120, 100, 0)).toBe(1);
+		expect(policyRegret(80, 100, 0)).toBeCloseTo(0.2, 12);
+	});
+	it('with no room to improve, only the best earns credit', () => {
+		expect(policyCredit(5, 5, 5)).toBe(1);
+		expect(policyCredit(4, 5, 5)).toBe(0);
+	});
+});
+
+describe('policy table helpers', () => {
+	const o = (net: number) => ({ counts: { tp: 0, fp: 0, tn: 1, fn: 0 }, precision: 0, recall: 0, components: {}, net });
+	const p = {
+		toggles: ['a', 'b'],
+		current: { stop: 0, toggles: { a: false, b: false } },
+		outcomes: [
+			[o(0), o(50), o(80), o(10)],
+			[o(20), o(90), o(100), o(30)],
+			[o(5), o(60), o(70), o(10)],
+			[o(1), o(40), o(96), o(2)]
+		]
+	};
+	it('combination index is a bitmask over the toggles', () => {
+		expect(comboIndex(['a', 'b'], { a: false, b: false })).toBe(0);
+		expect(comboIndex(['a', 'b'], { a: true })).toBe(1);
+		expect(comboIndex(['a', 'b'], { b: true })).toBe(2);
+		expect(comboIndex(['a', 'b'], { a: true, b: true })).toBe(3);
+		expect(comboStates(['a', 'b'], 2)).toEqual({ a: false, b: true });
+	});
+	it('finds the optimum, the current net and the full-credit bands', () => {
+		const a = analysePolicy(p);
+		expect(a.best).toEqual({ stop: 2, combo: 1, net: 100 });
+		expect(a.current).toEqual({ stop: 0, combo: 0, net: 0 });
+		// Full credit at net ≥ 95.
+		expect(a.bands).toEqual([[], [2], [], [2]]);
+		expect(a.bestByCombo.map((b) => b.stop)).toEqual([2, 2, 2, 2]);
 	});
 });

@@ -42,6 +42,28 @@ export function rankingCredit(answer: string[], key: string[], tieGroup: string[
 	return comparable === 0 ? 1 : Math.max(0, 1 - (2 * discordant) / comparable);
 }
 
+/** Policy credit: full at ≤ 5 % regret, none from 50 % (PRODUCT.md → Scoring). */
+export const POLICY_FULL = 0.05;
+export const POLICY_ZERO = 0.5;
+
+/**
+ * Regret = (best − yours) / (best − current): 0 at the optimum, 1 at the policy running today.
+ * With no room to improve (best ≤ current) any value at least as good as the best has none.
+ */
+export function policyRegret(value: number, best: number, current: number): number {
+	const span = best - current;
+	if (!(span > 0)) return value >= best - 1e-9 ? 0 : 1;
+	return (best - value) / span;
+}
+
+/** Credit 1 at ≤ 5 % regret, falling linearly to 0 at 50 %, clamped to [0, 1]. */
+export function policyCredit(value: number, best: number, current: number): number {
+	const r = policyRegret(value, best, current);
+	if (r <= POLICY_FULL + 1e-9) return 1;
+	if (r >= POLICY_ZERO) return 0;
+	return Math.min(1, Math.max(0, (POLICY_ZERO - r) / (POLICY_ZERO - POLICY_FULL)));
+}
+
 /** Numeric input parsing: digits, one point, leading minus (ASCII or U+2212), commas, spaces. */
 export function parseNumeric(input: string): number | null {
 	const s = input.replace(/[\s,]/g, '').replace(/^−/, '-');

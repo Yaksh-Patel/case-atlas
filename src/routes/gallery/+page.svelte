@@ -18,7 +18,8 @@
 	/** One cut of each role, for the Review examples. */
 	const byRole = (cuts: Cut[]) =>
 		(['decisive', 'partial', 'rule-out'] as const).flatMap((r) => cuts.find((c) => c.role === r) ?? []);
-	const firstOf = (cuts: Cut[], view: Cut['view']) => cuts.find((c) => c.view === view) ?? cuts[0];
+	/** The first cut of a view, if the case has one (falling back to another cut would repeat its ids). */
+	const firstOf = (cuts: Cut[], view: Cut['view']) => cuts.filter((c) => c.view === view).slice(0, 1);
 </script>
 
 <PageMeta
@@ -54,19 +55,33 @@
 
 			<h3>Exhibit, not opened</h3>
 			<div class="cards" data-mode="exhibit">
-				<SliceCard cut={firstOf(c.cuts, 'funnel')} mode="exhibit" notOpened periods={c.periods} level={4} idPrefix="exhibit-" />
+				{#each firstOf(c.cuts, 'funnel') as cut (cut.id)}
+					<SliceCard {cut} mode="exhibit" notOpened periods={c.periods} level={4} idPrefix="exhibit-" />
+				{:else}
+					{#each byRole(c.cuts).slice(0, 1) as cut (cut.id)}
+						<SliceCard {cut} mode="exhibit" notOpened periods={c.periods} level={4} idPrefix="exhibit-" />
+					{/each}
+				{/each}
 			</div>
 
 			<h3>Accordion</h3>
 			<div class="cards" data-mode="collapsible">
-				<SliceCard cut={firstOf(c.cuts, 'table')} order={1} collapsible expanded={false} periods={c.periods} level={4} idPrefix="acc-" />
-				<SliceCard cut={firstOf(c.cuts, 'bars')} order={2} collapsible periods={c.periods} level={4} idPrefix="acc-" />
+				{#each firstOf(c.cuts, 'table') as cut (cut.id)}
+					<SliceCard {cut} order={1} collapsible expanded={false} periods={c.periods} level={4} idPrefix="acc-" />
+				{/each}
+				{#each firstOf(c.cuts, 'bars') as cut (cut.id)}
+					<SliceCard {cut} order={2} collapsible periods={c.periods} level={4} idPrefix="acc-" />
+				{/each}
 			</div>
 
 			<h3>In a 480 px pane</h3>
 			<div class="cards pane" data-mode="pane">
-				<SliceCard cut={firstOf(c.cuts, 'table')} order={1} periods={c.periods} level={4} idPrefix="pane-" />
-				<SliceCard cut={firstOf(c.cuts, 'trend')} order={2} periods={c.periods} level={4} idPrefix="pane-" />
+				{#each firstOf(c.cuts, 'table') as cut (cut.id)}
+					<SliceCard {cut} order={1} periods={c.periods} level={4} idPrefix="pane-" />
+				{/each}
+				{#each firstOf(c.cuts, 'trend') as cut (cut.id)}
+					<SliceCard {cut} order={2} periods={c.periods} level={4} idPrefix="pane-" />
+				{/each}
 			</div>
 		</section>
 	{/each}

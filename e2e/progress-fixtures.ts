@@ -1,8 +1,9 @@
 // Seeded progress for the home and progress specs. Until the Answer and Review steps can finish
 // a case in the browser, completions are written here by the same code the workspace runs
 // (markActive, saveAttempt, scoreParts, completeAttempt) over an in-memory storage, then copied
-// into the page's localStorage before any page script runs. Only case 0001 exists, so every
-// fixture uses it; dates are relative to now so the calendar and streaks have something to show.
+// into the page's localStorage before any page script runs. The fixtures play case 0001; one also
+// finishes case 0002, for the "every case completed" state. Dates are relative to now so the
+// calendar and streaks have something to show.
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { markActive, newAttempt, openCut, commitAttempt, saveAttempt, type KV } from '../src/lib/attempt/store.ts';
@@ -11,7 +12,9 @@ import { scoreParts, toScore } from '../src/lib/scoring/score.ts';
 import type { Attempt } from '../src/lib/progress/types.ts';
 
 export const SLUG = 'checkout-conversion-drop';
-const CASE = JSON.parse(readFileSync(new URL(`../generated/cases/${SLUG}.json`, import.meta.url), 'utf8'));
+export const POL_SLUG = 'refund-claim-hold-rule';
+const load = (slug: string) => JSON.parse(readFileSync(new URL(`../generated/cases/${slug}.json`, import.meta.url), 'utf8'));
+const CASES: Record<string, ReturnType<typeof load>> = { [SLUG]: load(SLUG), [POL_SLUG]: load(POL_SLUG) };
 
 function memory(): KV & { m: Map<string, string> } {
 	const m = new Map<string, string>();
@@ -28,29 +31,31 @@ function day(daysAgo: number, hour = 12): Date {
 const iso = (d: Date, minutes = 0) => new Date(d.getTime() + minutes * 60_000).toISOString();
 
 /** Starts an attempt and opens `cuts`, as the workspace does. */
-function startAttempt(kv: KV, when: Date, cuts: string[]): Attempt {
-	let a = newAttempt(CASE.version, iso(when));
-	saveAttempt(kv, SLUG, a);
-	markActive(kv, SLUG, CASE.version, iso(when));
+function startAttempt(kv: KV, when: Date, cuts: string[], slug = SLUG): Attempt {
+	const c = CASES[slug];
+	let a = newAttempt(c.version, iso(when));
+	saveAttempt(kv, slug, a);
+	markActive(kv, slug, c.version, iso(when));
 	cuts.forEach((id, i) => {
-		a = openCut(a, id, CASE.budget, iso(when, i + 1))!;
-		saveAttempt(kv, SLUG, a);
-		markActive(kv, SLUG, CASE.version, iso(when, i + 1));
+		a = openCut(a, id, c.budget, iso(when, i + 1))!;
+		saveAttempt(kv, slug, a);
+		markActive(kv, slug, c.version, iso(when, i + 1));
 	});
 	return a;
 }
 
 /** A whole attempt: cuts, answers at the given credit, the rubric marked at `mark`. */
-function playCase(kv: KV, when: Date, cuts: string[], credit: number, mark: 0 | 0.5 | 1) {
-	let a = startAttempt(kv, when, cuts);
+function playCase(kv: KV, when: Date, cuts: string[], credit: number, mark: 0 | 0.5 | 1, slug = SLUG) {
+	const c = CASES[slug];
+	let a = startAttempt(kv, when, cuts, slug);
 	a = commitAttempt(a, iso(when, 5))!;
-	saveAttempt(kv, SLUG, a);
-	markActive(kv, SLUG, CASE.version, iso(when, 5));
+	saveAttempt(kv, slug, a);
+	markActive(kv, slug, c.version, iso(when, 5));
 	const at = iso(when, 12);
-	const answers = Object.fromEntries(CASE.questions.map((q: { id: string }) => [q.id, { value: 0, credit, at }]));
-	const rubric = Object.fromEntries(CASE.synthesis.rubric.map((r: { id: string }) => [r.id, mark]));
+	const answers = Object.fromEntries(c.questions.map((q: { id: string }) => [q.id, { value: 0, credit, at }]));
+	const rubric = Object.fromEntries(c.synthesis.rubric.map((r: { id: string }) => [r.id, mark]));
 	a = { ...a, answers, rubric, summary: 'Mix shifted to the app; the Android build broke the payment step.', revealedAt: at };
-	completeAttempt(kv, SLUG, a, toScore(scoreParts(CASE, a), at));
+	completeAttempt(kv, slug, a, toScore(scoreParts(c, a), at));
 }
 
 export type Seed = Record<string, string>;
@@ -65,6 +70,17 @@ export function inProgressSeed(): Seed {
 /** Case 0001 completed five times over the last weeks (the last three days in a row), and one
  * attempt started and restarted (a started-only day). History keeps the newest five. */
 export function completedSeed(): Seed {
+	return Object.fromEntries(completed0001().m);
+}
+
+/** completedSeed plus one completion of case 0002 yesterday morning: every case completed. */
+export function allCompletedSeed(): Seed {
+	const kv = completed0001();
+	playCase(kv, day(1, 9), ['category', 'links', 'listings', 'carrier'], 1, 0.5, POL_SLUG);
+	return Object.fromEntries(kv.m);
+}
+
+function completed0001() {
 	const kv = memory();
 	playCase(kv, day(40), ['supply', 'demand'], 0.5, 0.5);
 	playCase(kv, day(9), ['platform', 'tiers'], 0.5, 0.5);
@@ -73,7 +89,7 @@ export function completedSeed(): Seed {
 	playCase(kv, day(2), ['platform', 'funnel', 'gateway'], 1, 0.5);
 	playCase(kv, day(1), ['platform', 'funnel', 'gateway', 'buyers'], 1, 1);
 	playCase(kv, day(0, 10), ['buyers', 'supply'], 0.5, 0);
-	return Object.fromEntries(kv.m);
+	return kv;
 }
 
 /** Writes `seed` into localStorage before the first page script, once per tab (so a reload

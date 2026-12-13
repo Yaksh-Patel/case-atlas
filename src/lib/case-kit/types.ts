@@ -91,6 +91,44 @@ export interface ModelBuild {
 	cells?: Record<string, number | string>[];
 	/** Lines the --check report prints after the standard sections. */
 	report?: string[];
+	/** POL / PRC: the simulator's outcome table, by policy question id. */
+	policy?: Record<string, PolicyExport>;
+}
+
+// ───────────────────────── Policy (POL / PRC): the simulator's table ─────────────────────────
+
+/** Confusion counts at one setting. Flagged = tp + fp; tp + fp + tn + fn = the population. */
+export interface PolicyCounts {
+	tp: number;
+	fp: number;
+	tn: number;
+	fn: number;
+}
+
+export interface PolicyOutcome {
+	counts: PolicyCounts;
+	/** tp / (tp + fp); 0 when nothing is flagged. */
+	precision: number;
+	/** tp / (tp + fn); 0 when there is nothing to catch. */
+	recall: number;
+	/** By component id: a count in the component's unit, and money (+ a gain, − a cost). */
+	components: Record<string, { units: number; money: number }>;
+	/** The objective: the sum of the components' money. */
+	net: number;
+}
+
+export interface PolicyExport {
+	/** Slider stops, ascending. Anything scoring at or above a stop's value is flagged. */
+	stops: number[];
+	stopFormat: Fmt;
+	moneyFormat: Fmt;
+	/** Toggle ids. A combination's index is a bitmask: bit i set = toggles[i] on. */
+	toggles: string[];
+	/** outcomes[combination][stop]: every outcome at every setting, so the browser only looks up. */
+	outcomes: PolicyOutcome[][];
+	population: number;
+	/** The policy running today: a stop index and each toggle's state. */
+	current: { stop: number; toggles: Record<string, boolean> };
 }
 
 export interface CaseModel {
@@ -163,7 +201,20 @@ export interface RankingQuestion extends QuestionBase {
 	items: { id: string; text: string; value: string }[]; // value = fact name
 	tieGroup?: string[];
 }
-export type QuestionSpec = NumericQuestion | ChoiceQuestion | RankingQuestion;
+export interface PolicyQuestion extends QuestionBase {
+	type: 'policy';
+	/** `valueText` is read out with the value: "Hold claims scoring {value} or more". */
+	slider: { label: string; unit: string; valueText: string };
+	toggles?: { id: string; label: string; help?: string; scored?: boolean }[];
+	/** The outcome tiles, in order (3–5): each shows units and money. */
+	components: { id: string; label: string; unit: string }[];
+	/**
+	 * A scored toggle (all are, unless `scored: false`) must move the best reachable net by at
+	 * least this share of (best − current), or move the optimum stop. Default 0.1.
+	 */
+	toggleEffect?: number;
+}
+export type QuestionSpec = NumericQuestion | ChoiceQuestion | RankingQuestion | PolicyQuestion;
 
 export interface LoadedCase {
 	dir: string;

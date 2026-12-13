@@ -1,0 +1,181 @@
+# Case 0002. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0002'
+slug: refund-claim-hold-rule
+version: 1
+title: Refund claims jumped; set the hold rule
+type: POL
+industry: ecommerce
+difficulty: medium
+minutes: 15
+skills: [asymmetric-costs, precision-recall, carve-outs]
+seed: 2207
+currency: USD
+company:
+  name: Brindlemart
+  blurb: A general-merchandise marketplace. Buyers can claim a refund when an item is not as described.
+budget: 4
+periods: { before: Last month, after: This month }
+
+kpis:
+  - { id: claims, label: Not-as-described claims, before: claims.before, after: claims.after, change: claims.growth, goodWhen: down }
+  - { id: rate, label: Claims per order, before: rate.before, after: rate.after, change: rate.changeBps, goodWhen: down }
+  - { id: value, label: Refunds asked on claims, before: value.before, after: value.after, change: value.growth, goodWhen: down }
+  - { id: orders, label: Orders, before: orders.before, after: orders.after, change: orders.growth, goodWhen: up }
+
+definitions:
+  - term: Not-as-described claim
+    text: "A buyer's request for a refund because the item received differs from its listing. Counted in the month it is filed."
+  - term: Claims per order
+    text: Claims filed in a month divided by orders placed in it, all categories. This month is the calendar month just ended; last month is the one before.
+  - term: Risk score
+    text: "A score from zero to {{score.max}} that the trust and safety model gives every claim when it is filed. Higher means more likely to be abusive."
+  - term: Hold
+    text: "A held claim waits for a weight and photo check of the returned parcel before any refund. An abusive claim caught by the check is denied; a genuine one is refunded, late."
+  - term: Linked account
+    text: An account that shares a device or a delivery address with another account that has filed a claim.
+
+hypotheses:
+  - { id: ring, text: A group of linked new accounts is filing abusive claims., truth: true, weight: 3 }
+  - { id: listings, text: New sellers with poor listings are drawing more genuine not-as-described claims., truth: true, weight: 3 }
+  - { id: volume, text: "Claims rose only because orders rose; claims per order are unchanged.", truth: false, weight: 2 }
+  - { id: carrier, text: "Parcels are being damaged or delayed in transit, so more items arrive not as described.", truth: false, weight: 2 }
+  - { id: region, text: A local fraud wave in one or two regions is behind the rise., truth: false, weight: 1 }
+
+cuts:
+  - id: category
+    title: Claims and orders by category
+    breaksDown: "Orders, claims and claims per order for electronics, sneakers and everything else, this month against last."
+    view: table
+    caption: Claims filed and orders placed in each month, by the category of the item.
+    evidence:
+      volume: [2, focusRateUp]
+      ring: [1, riseInFocus]
+      listings: [1, riseInFocus]
+    takeaway: "Claims per order rose in electronics and sneakers, well beyond order growth, and held steady everywhere else. Volume alone doesn't explain the rise; something specific to those two categories does."
+
+  - id: links
+    title: Claims by account link and tenure
+    breaksDown: "Claims, abusive claims and refunds asked on abusive claims, by whether the account is linked to other claimants and how long it has bought here."
+    view: table
+    caption: "Abusive claims are those confirmed abusive on review. Refunds asked are claim values, before any decision."
+    evidence:
+      ring: [2, linkedAbuseHigh, linkedShareOfAbuse]
+    takeaway: "Linked accounts filed {{linked.claimShare}} of this month's claims but {{linked.abuseShare}} of the abusive ones; {{linked.abuseRate}} of their claims are abusive. Buyers of two years or more almost never abuse ({{loyal.abuseRate}})."
+
+  - id: listings
+    title: Claims by listing photos
+    breaksDown: Orders, claims and the share of claims that were genuine, for listings with fewer than three photos and with three or more.
+    view: table
+    caption: Photos counted on the listing when the order was placed.
+    evidence:
+      listings: [2, fewPhotoRateHigh, fewPhotoClaimsUp]
+    takeaway: "Listings with fewer than three photos draw {{few.rateA}} claims per order against {{many.rateA}}, they took a bigger share of orders, and {{few.genuineShare}} of their claims are genuine. Part of the rise is real: items that don't match thin listings."
+
+  - id: timing
+    title: Time from delivery to claim
+    breaksDown: "The share of claims filed within fifteen minutes of the delivery scan, within a day, within a week and later."
+    view: bars
+    caption: From the carrier's delivery scan to the claim being filed.
+    evidence:
+      ring: [1, fastClaimsUp]
+    takeaway: "Far more claims now arrive minutes after delivery, too soon to have tried the item. That fits organised abuse, but the new returns form also made claiming quicker, so this cut can't tell the two apart."
+
+  - id: value
+    title: Claims by value
+    breaksDown: "Claims in four bands of value, up to the authentication gate at {{gate.current}} and above it."
+    view: bars
+    caption: "Claim value is the refund asked. Claims of {{gate.current}} or more always go to authentication."
+    evidence:
+      ring: [1, bunchUnderGate]
+    takeaway: "Claims just under the {{gate.current}} gate grew far faster than smaller ones: someone is pricing claims to stay under authentication. It doesn't say who."
+
+  - id: carrier
+    title: Parcel damage and delivery
+    breaksDown: "Parcels scanned as damaged, on-time delivery, parcels lost and days in transit, across all carriers."
+    view: tiles
+    caption: From the carriers' scans of every parcel delivered in each month.
+    evidence:
+      carrier: [2, carrierFlat]
+    takeaway: Nothing moved beyond normal monthly noise. Damage in transit is ruled out.
+
+  - id: region
+    title: Claims per order by region
+    breaksDown: Claims per order in the North, South, East and West regions, this month against last.
+    view: bars
+    caption: Region of the delivery address.
+    evidence:
+      region: [2, regionsEven]
+    takeaway: Every region rose by about the same amount. This is not a local wave.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "Holding each category's claims per order at last month's level, how many of this month's extra claims come from order growth alone? Answer as a number of claims, to the nearest whole claim."
+    unit: claims
+    key: rise.fromOrders
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [category]
+    wrongMethods:
+      whole-rise: { label: "Gave the whole rise in claims, as if order growth explained all of it." }
+      new-rates: { label: "Used this month's claims per order, which counts part of the rate rise as volume." }
+      blended: { label: "Applied the all-category rate to all order growth, missing that the fastest-growing categories claim most." }
+    why: "Order growth explains {{rise.fromOrders}} of the {{claims.extra}} extra claims. The other {{rise.fromRate}} come from more claims per order, almost all in electronics and sneakers."
+
+  - id: q2
+    type: choice
+    prompt: Which statement about who files the abusive claims does the data support?
+    exhibits: [links]
+    options:
+      - id: a
+        text: Linked new accounts file few of the claims but most of the abuse; loyal buyers rarely abuse
+        correct: true
+      - id: b
+        text: Buyers of two years or more file a large share of the claims, so they carry the abuse too
+        mistake: volume-not-rate
+        explain: "They file many claims but almost none are abusive ({{loyal.abuseRate}}). A share of claims is not a share of abuse."
+      - id: c
+        text: Most claims this month are abusive, so holding many more of them is safe for honest buyers
+        mistake: overstates-abuse
+        explain: "Only {{abuse.share}} of this month's claims are abusive. Most claims are genuine, so every extra hold risks an honest buyer."
+      - id: d
+        text: Abuse is spread evenly across buyers, so every claim deserves the same level of scrutiny
+        mistake: ignores-concentration
+        explain: "Linked accounts carry {{linked.abuseShare}} of the abuse from {{linked.claimShare}} of the claims. Abuse is concentrated, which is what a risk score can use."
+    why: "Linked accounts filed {{linked.claimShare}} of claims but {{linked.abuseShare}} of the abuse; buyers of two years or more abuse at {{loyal.abuseRate}}. Abuse is concentrated, so a score can find it, and holding loyal buyers mostly delays honest ones."
+
+  - id: q3
+    type: policy
+    prompt: "Set next month's hold rule: a threshold, and whether to take each proposed change. Aim for the most value for Brindlemart. The tiles compare each outcome with today's rule; the net value is revealed when you lock in."
+    slider: { label: Hold threshold, unit: risk score, valueText: "Hold claims scoring {value} or more" }
+    toggles:
+      - { id: fasttrack, label: Refund buyers of two years or more at once, help: Their claims are never held. }
+      - { id: gate, label: "Lower the authentication gate to {{gate.lowered}}", help: "Every claim from {{gate.lowered}} up goes to authentication, at {{cost.auth}} each." }
+    components:
+      - { id: stopped, label: Abusive refunds stopped, unit: claims }
+      - { id: checks, label: Checks and inspections, unit: claims }
+      - { id: buyers, label: Genuine buyers held, unit: buyers }
+      - { id: chargebacks, label: Chargebacks, unit: disputes }
+    why: "Lower the threshold while the claims it adds are abusive often enough to pay for the honest buyers held with them. Refunding loyal buyers at once removes the costliest false holds, so the threshold can go lower: {{policy.bestThreshold}} rather than {{policy.noFastTrackThreshold}}. Lowering the gate sends every genuine claim from {{gate.lowered}} up to authentication and costs {{policy.gateCostAtBest}} a month at the optimum."
+
+  - id: q4
+    type: numeric
+    prompt: "With fast-track on, every held claim comes from a buyer of under two years. Using the costs in the brief, what share of the extra claims you hold must be abusive for holding them to pay? Answer in percent, to one decimal place."
+    unit: '%'
+    key: breakEven.pct
+    tolerance: { kind: abs, full: 1, half: 2 }
+    wrongMethods:
+      no-check-cost: { label: "Left out the cost of the check, which every held claim pays, abusive or not." }
+      odds: { label: "Divided the cost by the saving (the odds), not by the saving plus the cost of a genuine hold." }
+      loyal-cost: { label: "Used the cost of holding a buyer of two years or more, who is never held with fast-track on." }
+    why: "A held claim pays when its chance of being abusive times {{value.caught}} beats its chance of being genuine times {{cost.heldOther}}, plus the {{cost.check}} check. That break-even is ({{cost.heldOther}} + {{cost.check}}) ÷ ({{value.caught}} + {{cost.heldOther}}) = {{breakEven.pct}}%. The optimum is the lowest threshold whose extra claims still clear it: one stop below {{policy.bestThreshold}}, the claims you would add are only {{policy.marginBelow}} abusive."
+
+synthesis:
+  prompt: "Give the head of trust and safety your recommendation as you would say it in half a minute: what is behind the rise, what hold rule should run, and why?"
+  rubric:
+    - { id: causes, text: "Named both causes: the linked-account ring and genuine claims from thinly photographed listings.", weight: 2 }
+    - { id: margin, text: "Set the threshold where extra holds stop paying for themselves, not where the most abuse is stopped.", weight: 3 }
+    - { id: carve-out, text: "Refunded loyal buyers at once, because their false holds cost the most and they almost never abuse.", weight: 2 }
+    - { id: sized, text: "Put a number on the gain against today's rule.", weight: 1 }
+    - { id: no-blanket, text: "Did not propose a blanket rule (lowering the gate, or holding every claim in electronics and sneakers).", weight: 2 }
+
+allowNumerals: ['In 30 seconds']

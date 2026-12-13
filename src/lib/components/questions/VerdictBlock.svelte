@@ -10,6 +10,8 @@
 		earned,
 		max,
 		keyText = null,
+		keyLabel = 'Answer',
+		keyProse = false,
 		note = null,
 		why
 	}: {
@@ -18,6 +20,10 @@
 		max: number;
 		/** The key as text (numeric); choice and ranking show it in the widget. */
 		keyText?: string | null;
+		/** What the key is called ("Best rule" for a policy). */
+		keyLabel?: string;
+		/** A key in words (a policy setting) rather than a figure: set in the text face. */
+		keyProse?: boolean;
 		/** An extra line before the why (a wrong sign). */
 		note?: string | null;
 		why: string;
@@ -41,7 +47,7 @@
 		<span class="pts">{fmtPoints(earned)} of {fmtPoints(max)} points</span>
 	</p>
 	{#if keyText}
-		<p class="key"><span class="lbl">Answer</span> <strong>{keyText}</strong></p>
+		<p class="key" class:prose-key={keyProse}><span class="lbl">{keyLabel}</span> <strong data-verdict-key>{keyText}</strong></p>
 	{/if}
 	{#if note}<p class="note">{note}</p>{/if}
 	<p class="why">{why}</p>
@@ -118,6 +124,11 @@
 	.key strong {
 		font-family: var(--font-mono);
 		font-weight: 600;
+	}
+	.prose-key strong {
+		display: block;
+		font-family: inherit;
+		line-height: 1.45;
 	}
 	.note {
 		font-size: var(--fs-14);

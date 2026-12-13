@@ -1,7 +1,8 @@
 import { marked } from 'marked';
 import { display } from './format.ts';
+import { analysePolicy, comboStates } from './policy.ts';
 import { render } from './text.ts';
-import type { CaseSpec, CutSpec, LoadedCase, ModelBuild } from './types.ts';
+import type { CaseSpec, CutSpec, LoadedCase, ModelBuild, PolicyQuestion } from './types.ts';
 import { validate, type Taxonomy, type Validation } from './validate.ts';
 
 /** The three extra seeds every case must also pass with (CONTENT.md §6, check 8). */
@@ -113,10 +114,60 @@ function questionJson(q: CaseSpec['questions'][number], _spec: CaseSpec, build: 
 		};
 	}
 	if (q.type === 'choice') return { ...base, options: q.options.map((o) => ({ ...o, text: r(o.text), explain: o.explain ? r(o.explain) : undefined })) };
+	if (q.type === 'policy') return { ...base, ...policyJson(q, build, r) };
 	const items = q.items.map((i) => {
 		const f = build.facts[i.value];
 		return { id: i.id, text: r(i.text), value: f?.value as number, valueText: f ? display(f.value, f.format) : '' };
 	});
 	const order = [...items].sort((a, b) => (q.direction === 'desc' ? b.value - a.value : a.value - b.value)).map((i) => i.id);
 	return { ...base, quantity: r(q.quantity), direction: q.direction, items, order, tieGroup: q.tieGroup ?? [] };
+}
+
+/**
+ * The simulator's data: every outcome at every stop × toggle combination (units and money per
+ * component, the confusion counts, the net), the policy running today, the optimum and the
+ * full-credit band per combination. The net ships, but the widget keeps it hidden until Lock in.
+ */
+function policyJson(q: PolicyQuestion, build: ModelBuild, r: (s: string) => string) {
+	const p = build.policy?.[q.id];
+	if (!p) return { policy: null };
+	const a = analysePolicy(p);
+	const comps = q.components;
+	return {
+		policy: {
+			slider: {
+				label: r(q.slider.label),
+				unit: r(q.slider.unit),
+				valueText: r(q.slider.valueText),
+				stops: p.stops.map((v) => ({ value: v, text: display(v, p.stopFormat) }))
+			},
+			toggles: p.toggles.map((id) => {
+				const t = q.toggles?.find((x) => x.id === id);
+				return { id, label: r(t?.label ?? id), help: t?.help ? r(t.help) : null };
+			}),
+			components: comps.map((c) => ({
+				id: c.id,
+				label: r(c.label),
+				unit: r(c.unit),
+				// A gain never costs; the stacked bar puts gains and costs on two rows.
+				kind: p.outcomes.every((row) => row.every((o) => (o.components[c.id]?.money ?? 0) >= 0)) ? ('gain' as const) : ('cost' as const)
+			})),
+			moneyFormat: p.moneyFormat,
+			population: p.population,
+			/** outcomes[combo][stop]. */
+			outcomes: p.outcomes.map((row) =>
+				row.map((o) => ({
+					...o.counts,
+					precision: o.precision,
+					recall: o.recall,
+					units: comps.map((c) => o.components[c.id]?.units ?? 0),
+					money: comps.map((c) => o.components[c.id]?.money ?? 0),
+					net: o.net
+				}))
+			),
+			current: { stop: a.current.stop, combo: a.current.combo, net: a.current.net },
+			best: { stop: a.best.stop, combo: a.best.combo, net: a.best.net, toggles: comboStates(p.toggles, a.best.combo) },
+			bands: a.bands
+		}
+	};
 }

@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 
 /** Every prerendered page (chunk 3). Later chunks add workspace steps. */
-export const PAGES = ['', 'cases/', 'cases/checkout-conversion-drop/', 'progress/', 'about/'] as const;
+export const PAGES = ['', 'cases/', 'cases/checkout-conversion-drop/', 'cases/refund-claim-hold-rule/', 'progress/', 'about/'] as const;
 
 /** Projects that emulate a touch device (DESIGN.md §9). */
 export const isTouch = (info: TestInfo) => ['tablet-768', 'phone-390', 'phone-360', 'phone-landscape'].includes(info.project.name);

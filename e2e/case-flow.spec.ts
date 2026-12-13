@@ -200,6 +200,8 @@ test('full case run: answer, reload mid-way, review, complete, list, reopen, ret
 	// The first completion at 85+ throws confetti (it's aria-hidden and gone in a moment).
 	await expect(page.locator('[data-confetti]')).toBeAttached();
 	expect(await storedAttempt(page)).toBeNull();
+	// What next: case 0002 follows by number.
+	await expect(page.locator('[data-next-case]:visible')).toHaveAttribute('href', '/case-atlas/cases/refund-claim-hold-rule/');
 	const progress = JSON.parse((await page.evaluate(() => localStorage.getItem('case-atlas:v1:progress')))!);
 	expect(progress.cases['checkout-conversion-drop']).toMatchObject({ status: 'completed', completions: 1, best: { total: 98 }, first: { total: 98 } });
 	await layoutOk(page, info, 'review, completed');

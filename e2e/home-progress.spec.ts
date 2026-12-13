@@ -1,11 +1,11 @@
 // Home and Progress (chunk 8): first visit, an attempt in progress, completed cases, export →
 // import, transfer links, Start over, garbled and unavailable storage; layout in every project,
-// axe at 1280 and 390 in both themes. Completions are seeded (progress-fixtures.ts) until the
-// workspace can finish a case.
+// axe at 1280 and 390 in both themes. Completions are seeded (progress-fixtures.ts); there are
+// two cases (0001 RCA, 0002 POL, both e-commerce), and the seeds finish 0001 or both.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
-import { completedSeed, inProgressSeed, seed, SLUG, type Seed } from './progress-fixtures.ts';
+import { allCompletedSeed, completedSeed, inProgressSeed, POL_SLUG, seed, SLUG, type Seed } from './progress-fixtures.ts';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -47,10 +47,12 @@ test('first visit: home starts with case 0001 and the ring is waiting', async ({
 	await expect(hero(page).getByRole('link', { name: 'Start case' })).toHaveAttribute('href', `/case-atlas/cases/${SLUG}/`);
 	const yours = page.locator('[data-your-progress]');
 	await expect(yours.locator('figcaption')).toHaveText('Finish a case to start the ring');
-	await expect(yours.locator('[data-fig="completed"]')).toContainText('0 / 1 completed');
+	await expect(yours.locator('[data-fig="completed"]')).toContainText('0 / 2 completed');
 	await expect(page.locator('[data-type-tile="RCA"]')).toContainText('0 / 1');
 	await expect(page.locator('[data-type-tile="RCA"]')).toHaveAttribute('href', '/case-atlas/cases/?type=rca');
-	await expect(page.locator('[data-industry="ecommerce"]')).toContainText('0 / 1');
+	await expect(page.locator('[data-type-tile="POL"]')).toContainText('0 / 1');
+	await expect(page.locator('[data-type-tile="POL"]')).toHaveAttribute('href', '/case-atlas/cases/?type=pol');
+	await expect(page.locator('[data-industry="ecommerce"]')).toContainText('0 / 2');
 	await expect(page.locator('[data-industry="ecommerce"]')).toHaveAttribute('href', '/case-atlas/cases/?industry=ecommerce');
 	// The progress card is one link, named by its heading.
 	await page.getByRole('link', { name: 'Your progress' }).click();
@@ -93,19 +95,20 @@ test('completed cases: ring, averages, part bars, groups and attempts', async ({
 	const want = seeded(s);
 	await seed(page, s);
 	await open(page, '');
-	await expect(hero(page)).toHaveAttribute('data-next', 'done');
-	await expect(hero(page)).toContainText(`All done`);
-	await expect(hero(page)).toContainText(`Average score ${want.best}`);
-	await expect(hero(page).getByRole('link', { name: 'Retry your lowest score' })).toHaveAttribute('href', `/case-atlas/cases/${SLUG}/`);
+	// 0001 is done, so home offers the next case.
+	await expect(hero(page)).toHaveAttribute('data-next', 'start');
+	await expect(hero(page)).toContainText('Up next');
+	await expect(hero(page).getByRole('link', { name: 'Start case' })).toHaveAttribute('href', `/case-atlas/cases/${POL_SLUG}/`);
 	const yours = page.locator('[data-your-progress]');
-	await expect(yours.locator('[data-ring] svg')).toHaveAttribute('aria-label', 'Cases completed: 1 of 1');
+	await expect(yours.locator('[data-ring] svg')).toHaveAttribute('aria-label', 'Cases completed: 1 of 2');
 	await expect(yours.locator('[data-ring] figcaption')).toHaveCount(0);
 	await expect(yours.locator('[data-fig="best"] .visually-hidden')).toHaveText(String(want.best));
 	await expect(page.locator('[data-type-tile="RCA"]')).toContainText('1 / 1');
-	await expect(page.locator('[data-industry="ecommerce"]')).toContainText('1 / 1');
+	await expect(page.locator('[data-type-tile="POL"]')).toContainText('0 / 1');
+	await expect(page.locator('[data-industry="ecommerce"]')).toContainText('1 / 2');
 
 	await open(page, 'progress/');
-	await expect(page.locator('[data-sub]')).toHaveText('1 of 1 case completed');
+	await expect(page.locator('[data-sub]')).toHaveText('1 of 2 cases completed');
 	await expect(page.locator('[data-fig="best"] .visually-hidden')).toHaveText(String(want.best));
 	await expect(page.locator('[data-fig="first"] .visually-hidden')).toHaveText(String(want.first));
 	await expect(page.locator('[data-part] .value')).toHaveText(want.parts);
@@ -115,6 +118,7 @@ test('completed cases: ring, averages, part bars, groups and attempts', async ({
 	);
 	const types = page.locator('[data-groups="By case type"]');
 	await expect(types.locator('[data-group="RCA"]')).toContainText('1/1');
+	await expect(types.locator('[data-group="POL"]')).toContainText('0/1');
 	await expect(types.getByRole('link', { name: 'Metric diagnosis' })).toHaveAttribute('href', '/case-atlas/cases/?type=rca');
 	await expect(page.locator('[data-groups="By industry"]').getByRole('link')).toHaveAttribute('href', '/case-atlas/cases/?industry=ecommerce');
 	const attempts = page.locator('[data-attempts] li');
@@ -124,6 +128,26 @@ test('completed cases: ring, averages, part bars, groups and attempts', async ({
 	await expect(page.locator('[data-active-days]')).toHaveText('Active on 6 days in the last year');
 	await expect(page.locator('[data-calendar] .cell[data-level="2"]')).toHaveCount(5);
 	await expect(page.locator('[data-calendar] .cell[data-level="1"]')).toHaveCount(1);
+});
+
+test('every case completed: home says All done and offers the lowest score', async ({ page }) => {
+	const s = allCompletedSeed();
+	await seed(page, s);
+	const cases = JSON.parse(s[PROGRESS_KEY]).cases;
+	const best = { [SLUG]: Math.round(cases[SLUG].best.total), [POL_SLUG]: Math.round(cases[POL_SLUG].best.total) };
+	const lowest = best[SLUG] <= best[POL_SLUG] ? SLUG : POL_SLUG;
+	await open(page, '');
+	await expect(hero(page)).toHaveAttribute('data-next', 'done');
+	await expect(hero(page)).toContainText('All done');
+	await expect(hero(page)).toContainText(`Average score ${Math.round((cases[SLUG].best.total + cases[POL_SLUG].best.total) / 2)}`);
+	await expect(hero(page).getByRole('link', { name: 'Retry your lowest score' })).toHaveAttribute('href', `/case-atlas/cases/${lowest}/`);
+	await expect(page.locator('[data-your-progress] [data-ring] svg')).toHaveAttribute('aria-label', 'Cases completed: 2 of 2');
+	await expect(page.locator('[data-type-tile="POL"]')).toContainText('1 / 1');
+	await expect(page.locator('[data-industry="ecommerce"]')).toContainText('2 / 2');
+	await open(page, 'progress/');
+	await expect(page.locator('[data-sub]')).toHaveText('2 of 2 cases completed');
+	await expect(page.locator('[data-groups="By case type"] [data-group="POL"]')).toContainText('1/1');
+	await expect(page.locator(`[data-attempts] li a[href="/case-atlas/cases/${POL_SLUG}/#review"]`)).toHaveCount(1);
 });
 
 test('export, then import into another browser', async ({ page, browser, baseURL }) => {
@@ -148,7 +172,8 @@ test('export, then import into another browser', async ({ page, browser, baseURL
 	await page2.locator('[data-import-input]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
 	await expect(page2.locator('[data-note="error"]')).toHaveText("This isn't a Case Atlas progress file.");
 	await open(page2, '');
-	await expect(hero(page2)).toHaveAttribute('data-next', 'done');
+	await expect(hero(page2)).toHaveAttribute('data-next', 'start');
+	await expect(hero(page2)).toContainText('Up next');
 	await other.close();
 });
 
@@ -232,7 +257,7 @@ test('storage that refuses writes shows the banner', async ({ page }) => {
 	await expect(page.locator('[data-note="error"]')).toContainText('nothing was cleared');
 });
 
-const STATES: Record<string, () => Seed> = { empty: () => ({}), 'in progress': inProgressSeed, completed: completedSeed };
+const STATES: Record<string, () => Seed> = { empty: () => ({}), 'in progress': inProgressSeed, completed: completedSeed, 'all completed': allCompletedSeed };
 
 for (const [state, make] of Object.entries(STATES)) {
 	test(`layout holds on home and progress: ${state}`, async ({ page }, info) => {

@@ -29,10 +29,14 @@
 	import { STEPS, type Step } from '#lib/progress/types.ts';
 	import {
 		fmtPoints,
+		bestSetting,
 		isChoice,
 		isNumeric,
+		isPolicy,
 		isRanking,
 		keyWithUnit,
+		settingFrom,
+		settingText,
 		orderables,
 		parseDraft,
 		questionCredit,
@@ -46,6 +50,7 @@
 	import ChoiceQuestion from '#lib/components/questions/ChoiceQuestion.svelte';
 	import EvidenceSheet from '#lib/components/questions/EvidenceSheet.svelte';
 	import NumericQuestion from '#lib/components/questions/NumericQuestion.svelte';
+	import PolicySimulator from '#lib/components/questions/PolicySimulator.svelte';
 	import QuestionShell, { type Pip } from '#lib/components/questions/QuestionShell.svelte';
 	import RankingQuestion from '#lib/components/questions/RankingQuestion.svelte';
 	import VerdictBlock from '#lib/components/questions/VerdictBlock.svelte';
@@ -434,6 +439,8 @@
 		if (isNumeric(q)) value = parseDraft(typeof qDraft === 'string' ? qDraft : '');
 		else if (isChoice(q)) value = typeof qDraft === 'string' ? qDraft : null;
 		else if (isRanking(q)) value = rankOrder;
+		// A policy always has a setting: today's rule until the first change.
+		else if (isPolicy(q)) value = settingFrom(qDraft, q.policy);
 		const credit = value === null ? null : questionCredit(q, value);
 		if (value === null || credit === null) {
 			qError = isNumeric(q) ? 'Enter a number' : 'Pick an answer';
@@ -809,6 +816,8 @@
 										{#if qError}<p class="q-err" data-choice-error>{qError}</p>{/if}
 									{:else if isRanking(q)}
 										<RankingQuestion {q} order={rankOrder} locked={qLocked} ondraft={draft} {announce} />
+									{:else if isPolicy(q)}
+										<PolicySimulator {q} setting={settingFrom(qDraft, q.policy)} locked={qLocked} ondraft={draft} />
 									{/if}
 									{#snippet verdict()}
 										{#if qLocked}
@@ -816,7 +825,9 @@
 												kind={verdictKind(qLocked.credit)}
 												earned={qLocked.credit * maxPoints(q.points)}
 												max={maxPoints(q.points)}
-												keyText={isNumeric(q) ? keyWithUnit(q) : null}
+												keyText={isNumeric(q) ? keyWithUnit(q) : isPolicy(q) ? settingText(q.policy, bestSetting(q.policy)) : null}
+												keyLabel={isPolicy(q) ? 'Best rule' : 'Answer'}
+												keyProse={isPolicy(q)}
 												note={signNote()}
 												why={q.why}
 											/>
