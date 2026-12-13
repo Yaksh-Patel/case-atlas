@@ -23,8 +23,8 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
 | # | Chunk | Model | Needs Yaksh |
 |---|---|---|---|
 | 0 | Scaffold, review of the prototype, decisions draft ✅ | Opus | name, open questions |
-| 1 | Product + design spec (written, awaiting approval) | **Fable** | ✅ approve spec |
-| 2 | Case model spike: format, generator, identity checks, 1 case end to end (no UI) | Opus | |
+| 1 | Product + design spec ✅ | **Fable** | ✅ approve spec |
+| 2 | Case model spike: format, generator, identity checks, 1 case end to end (no UI) ✅ | Opus | |
 | 3 | App skeleton, theme copied from SQL Atlas, deploy to Pages | Opus | ✅ repo link, enable Pages |
 | 4 | Case list + filters (industry, case type, difficulty, status) | Opus | |
 | 5 | Case workspace: brief, data-cut budget, slice viewer components | Opus | |
@@ -59,5 +59,26 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
   match computed ones), run in Vitest and in the build.
 - Port the prototype's checkout-drop case to the format with **corrected** numbers.
 - **Done when:** `npm run build:cases -- --check` passes and prints the case's computed figures.
+- **Done 2026-12-13.** Case 0001 regenerated: conversion 14.65 % → 13.88 % (−76 bps) = mix −47 +
+  rate −29, exact; 28 Vitest tests including 13 mutation tests proving the validator catches each
+  fault class. See STATUS.
+
+## Chunk 3: App skeleton, theme, deploy (Opus)
+
+**Goal:** an empty but real site on GitHub Pages, phone and desktop, in the Atlas theme.
+- SvelteKit + adapter-static + TypeScript in this repo (base path `/case-atlas`, trailing slashes,
+  prerender all); `npm run build` = `build:cases` then `vite build`; cases JSON loaded from
+  `generated/cases/` (decide: copy into `static/` at build, or import per route).
+- Copy SQL Atlas `src/lib/styles/` (`tokens.css`, `base.css`, `prose.css`, `tokens.test.ts`) and
+  fonts; add the Case Atlas tokens from `DESIGN.md` §1 (type scale, spacing, `--series-*`, `--tap`,
+  `--dock-h`, `--bar-h`, durations) and extend the token test.
+- Shell: header (Cases · Progress · About, theme toggle with the inline no-flash script, phone menu
+  sheet under 600 px), footer, 404, placeholder pages for every route in PRODUCT.md, `/cases/<slug>/`
+  prerendered from `index.json` showing the rendered brief only.
+- Playwright with the seven projects of `DESIGN.md` §9 and `e2e/layout.spec.ts` (no sideways
+  scroll, 44 px targets in touch projects) on every page; axe on 1280 and 390.
+- GitHub Actions: build → unit → e2e → deploy to Pages (copy SQL Atlas's workflow, trimmed).
+- **Needs Yaksh:** enable Pages (Settings → Pages → GitHub Actions) once the workflow is pushed.
+- **Done when:** the live URL serves the shell on a phone and a desktop with CI green.
 
 Later chunks get their detail when they become current (written at the end of the chunk before).

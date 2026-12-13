@@ -17,10 +17,13 @@ figures are derived from it at build time, and identity checks fail the build if
 adding up. (Why: the starting prototype's own numbers contradicted its answer key; see
 `docs/brainstorming/prototype-review.md`.)
 
-## Stack (proposed; confirmed in chunks 2–3)
+## Stack
 
-SvelteKit + adapter-static, TypeScript, Vitest, Playwright: the same as SQL Atlas so its theme
-tokens, components and CI can be copied. Theme from the personal site / ML Atlas / SQL Atlas.
+SvelteKit + adapter-static (from chunk 3), TypeScript, Vitest, Playwright: the same as SQL Atlas so
+its theme tokens, components and CI can be copied. Case engine in `src/lib/case-kit/`; cases in
+`cases/NNNN-slug/` (`case.yaml`, `model.ts`, `brief.md`, `answer.md`). `npm run build:cases -- --check`
+validates every case on four seeds; `npm test` runs Vitest. A case's signals must hold on hundreds of
+seeds, not one (probe before trusting).
 
 ## Non-negotiables
 
@@ -40,7 +43,6 @@ tokens, components and CI can be copied. Theme from the personal site / ML Atlas
   `industries.md` (industries × case types), `decisions.md` (decided + open questions).
 - `docs/PRODUCT.md` (pages, flow, scoring, storage), `docs/DESIGN.md` (tokens, layouts per breakpoint,
   components, motion, test viewports), `docs/CONTENT.md` (case anatomy, model contract, identity checks).
-- Later: `cases/` (chunk 2).
 
 ## Session ritual
 

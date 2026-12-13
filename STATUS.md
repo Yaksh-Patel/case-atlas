@@ -2,14 +2,31 @@
 
 ## Start here (handoff written 2026-12-13)
 
-**Chunk 1 written, waiting on Yaksh's approval** (product + design spec, Fable 5.2):
-`docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/CONTENT.md`. Six open questions end PRODUCT.md, each with
-a default; chunk 2 starts with the defaults if he says "go ahead". **Next: chunk 2, case model spike
-(Opus 5.5)** (PLAN → Chunk 2).
+**Chunks 1 and 2 done.** **Next: chunk 3, app skeleton + theme + deploy to Pages (Opus 5.5)**
+(PLAN → Chunk 3). It ends with Yaksh enabling Pages (Settings → Pages → Source: GitHub Actions).
 
-GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`). Pages not enabled yet (chunk 3).
+Commands: `npm run build:cases -- --check` (builds and validates every case, prints its figures),
+`npm test` (Vitest), `npm run typecheck`.
+
+GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
+
+### Chunk 2: case model spike (2026-12-13)
+- Yaksh accepted all six chunk-1 defaults, incl. **partial cuts don't stack** (resolution = the
+  strongest single opened cut); PRODUCT.md and CONTENT.md updated.
+- `src/lib/case-kit/`: seeded noise with common random numbers (draws capped ±2.5 sd), display
+  formats + largest-remainder shares, the mix/rate decomposition, information + brute-force budget
+  analysis, question credit, placeholders + numeral lint, the generic validator, the case builder.
+- `tools/build-cases.ts`: validates each case on its seed and seed + 1000/2000/3000, checks the
+  rebuild is identical, writes `generated/cases/` (gitignored). `cases/_taxonomy.yaml` added.
+- Case 0001 ported with regenerated numbers: conversion 14.65 % → 13.88 % (−76 bps) = mix −47 (62 %)
+  + rate −29, exact; regression costs 3,087 orders ($463K GMV); pausing the campaign would lose
+  8,997. 14 signals back every evidence claim. Tuning lessons are in CONTENT.md §3 (test signals on
+  hundreds of seeds; compare relative drops across segments with different base rates).
+- Tests: 28 (engine units + every case on 4 seeds + 13 mutations proving the validator catches
+  each fault class). Typecheck clean.
+- "Brindlemart" searched: no such company; kept.
 
 ### Chunk 1: product + design spec (2026-12-13, Fable 5.2 writer, Opus review)
 - Yaksh decided: name **Case Atlas**; **mobile and desktop, every page and the whole flow** (replaces

@@ -192,13 +192,14 @@ Each case lists its hypotheses (4–6: the true causes and the plausible wrong o
 weight, and for every cut how strongly it speaks to each hypothesis: 0 silent, 1 partial,
 2 decisive (`CONTENT.md` §3). Then:
 
-- A hypothesis's **resolution** = min(2, sum of strengths over your opened cuts) / 2.
+- A hypothesis's **resolution** = the strongest single opened cut on it, / 2 (2 → 1, 1 → 0.5, none → 0).
+  Partial cuts do **not** add up (Yaksh, 2026-12-13): two partials still leave it half resolved.
 - **Information** = Σ weight × resolution over all hypotheses.
 - **Investigation score** = 20 × your information / the best information any set of cuts within
   the budget could reach (found by brute force at build time).
 
-Consequences: several different sets can earn full marks; two partial cuts equal one decisive
-one; a rule-out cut earns something (it does rule a hypothesis out) but less than a cut that
+Consequences: several different sets can earn full marks, but every one of them opens the cuts that
+are decisive on the heavy hypotheses; stacking weak cuts can't stand in for them; a rule-out cut earns something (it does rule a hypothesis out) but less than a cut that
 separates the heavy hypotheses; order doesn't matter; unspent tokens earn nothing. Nothing about
 this is shown before Review.
 
@@ -343,23 +344,13 @@ notice anywhere.
 - Cuts with different costs, and buying extra tokens.
 - Real companies, "asked at" labels, interview-round framing, employer data (never, not only v1).
 
-## Open questions for Yaksh
+## Decided questions (2026-12-13)
 
-1. **Simulator hides the net value until you lock in** (you see each outcome in money, and add
-   them up yourself). Showing the net live turns the slider into "drag until the number peaks".
-   *Default: hidden, revealed as the curve after Lock in.*
-2. **Exhibits**: a question shows the cut it needs even if you didn't open it. The alternative
-   (no cut, no way to answer) punishes one miss twice. *Default: show it, marked "Not opened by you".*
-3. **Feedback after each question** rather than all at the end. Later questions are then written
-   to stand on the earlier answer. *Default: check each on Lock in.*
-4. **The self-graded 30 points count in the headline score**, drawn hatched so it's visibly yours.
-   The alternative is a checked score out of 70 plus a separate self-grade. *Default: one score
-   out of 100.*
-5. **Same numbers on retry** in v1; reseeded variants later. *Default: one seed per case; chunk 2
-   keeps every prose number a placeholder so variants stay possible.*
-6. **Do partial cuts stack?** (added by the lead's review.) As written, two partial cuts (strength 1
-   each) resolve a hypothesis like one decisive cut. On the worked example that gives full marks to
-   {1, 4, 5, 7}, which never opens payment data. If a hypothesis's resolution is instead the
-   *strongest* single cut on it (2 → 1, 1 → 0.5), the full-mark sets are exactly {1, 3, 6}, {1, 3, 7}
-   and {1, 2, 3, 6 or 7}: the platform cut plus the gateway logs. *Recommended: don't stack (max, not
-   sum); chunk 2 applies the answer and re-checks the §3 rules in `CONTENT.md`.*
+Yaksh accepted every default ("go ahead with defaults"):
+
+1. The simulator hides the net value until Lock in; the net curve and the optimum are the reveal.
+2. A question shows its exhibits even if you didn't open them, marked "Not opened by you".
+3. Feedback after each question, on Lock in.
+4. The self-graded 30 points count in the headline score out of 100, drawn hatched.
+5. One seed per case in v1; every prose number stays a placeholder so variants remain possible.
+6. Partial cuts don't stack (see *Investigation* above).

@@ -1,0 +1,23 @@
+{
+	"name": "case-atlas",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"build:cases": "tsx tools/build-cases.ts",
+		"typecheck": "tsc --noEmit",
+		"test:unit": "vitest",
+		"test": "vitest --run"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.12",
+		"tsx": "^4.23.16",
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2",
+		"yaml": "^2.9.1"
+	}
+}

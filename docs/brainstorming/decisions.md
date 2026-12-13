@@ -32,9 +32,9 @@
    tables, run in the browser with PGlite (SQL Atlas's engine). Ties the two Atlases together.
 7. Cases are original and use fictional companies; no "asked at <company>".
 
-## Open (chunk 1 spec, 2026-12-13): defaults apply unless Yaksh says otherwise
+## Decided (chunk 1 spec, 2026-12-13): Yaksh, "go ahead with defaults"
 
-The six questions at the end of `docs/PRODUCT.md` (simulator hides the net until Lock in; exhibits
-shown even if unopened; feedback per question; self-graded 30 points count in the score; one seed
-in v1; partial cuts don't stack). The fictional name "Brindlemart" in `CONTENT.md` needs a name
-search before any case using it ships.
+All six defaults at the end of `docs/PRODUCT.md` (*Decided questions*): simulator hides the net
+until Lock in; exhibits shown even if unopened; feedback per question; self-graded 30 points count
+in the score; one seed in v1; partial cuts don't stack. "Brindlemart" searched 2026-12-13: no
+company of that name (nearest: Brindle Group, an Australian supermarket operator); kept.

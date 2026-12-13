@@ -1,0 +1,23 @@
+# Case types and industries (CONTENT.md §8). The build fails on a slug not listed here.
+types:
+  - { code: RCA, name: Metric diagnosis, skill: Separate mix from rate, isolate the funnel step, rule things out }
+  - { code: EXP, name: Experiment readout and design, skill: Sample ratio, novelty, interference, guardrails, power }
+  - { code: POL, name: Policy and threshold tuning, skill: Asymmetric costs, precision and recall, carve-outs }
+  - { code: PRC, name: Pricing and promotion, skill: Elasticity, cannibalisation, incrementality }
+  - { code: MET, name: Metric design, skill: North star, inputs, guardrails, Goodhart }
+  - { code: SIZ, name: Sizing and estimation, skill: Top-down against bottom-up, sanity bounds }
+industries:
+  - { slug: ecommerce, name: E-commerce and marketplaces }
+  - { slug: logistics, name: Logistics and delivery }
+  - { slug: lending, name: Lending }
+  - { slug: payments, name: Payments }
+  - { slug: ride-food, name: Ride-hailing and food delivery }
+  - { slug: saas, name: SaaS }
+  - { slug: ads, name: Advertising }
+  - { slug: media, name: Media and streaming }
+  - { slug: insurance, name: Insurance }
+  - { slug: retail, name: Retail }
+  - { slug: travel, name: Travel }
+  - { slug: gaming, name: Gaming }
+  - { slug: health-ops, name: Health operations }
+  - { slug: telecom, name: Telecom }

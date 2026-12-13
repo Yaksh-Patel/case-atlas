@@ -75,26 +75,32 @@ best-in-budget information). The best-in-budget set must not be unique in spirit
 different sets reach ≥ 90 %. Titles never hint at usefulness ("Gateway logs by app build", not
 "The 3-D Secure regression"). Tables: ≤ 8 rows, ≤ 3 metric groups (`DESIGN.md` §5).
 
-Worked example, evidence matrix (strengths are the design intent; chunk 2 proves each signal):
+Worked example, evidence matrix, **as built in chunk 2** (every strength is backed by a signal the
+build checks; see `cases/0001-checkout-conversion-drop/case.yaml`):
 
-| Cut | View | `mix` | `android-pay` | `sitewide` | `low-intent` | `supply` | `season` |
-|---|---|---|---|---|---|---|---|
-| 1 Sessions and conversion by platform | table | 2 | | 2 | 1 | | |
-| 2 Checkout funnel by step | funnel | | 1 | 1 | 2 | | |
-| 3 Payment-gateway logs by app build | table | | 2 | | | | |
-| 4 New vs repeat buyers | bars | | 1 | | 1 | | |
-| 5 Conversion by order-value tier | bars | | 1 | | | | |
-| 6 Seller stock and shipping promise | tiles | | | | | 2 | |
-| 7 Category demand index and competitor promotions | trend | | | | | | 2 |
+| Cut | View | `mix` | `android-pay` | `sitewide` | `low-intent` | `supply` | `season` | Role |
+|---|---|---|---|---|---|---|---|---|
+| `platform` Sessions and conversion by platform | table | 2 | | 2 | 1 | | | decisive |
+| `funnel` Checkout funnel by step and platform | funnel | | 1 | 2 | 2 | | | partial |
+| `gateway` Payment gateway logs by app build | table | | 2 | | | | | decisive |
+| `buyers` New against repeat buyers | bars | | 1 | | 1 | | | partial |
+| `tiers` Conversion by basket value | bars | | 1 | | | | | partial |
+| `supply` Seller stock and delivery promises | tiles | | | | | 2 | | rule-out |
+| `demand` Category demand and competitor promotions | trend | | | | | | 2 | rule-out |
 
-Total weight 12. With budget 4 the best reachable is 11, by several sets (1, 2, 3 plus either
-rule-out; also 1, 2, 4 plus a rule-out), each 20 / 20; {1, 2, 4, 5} reaches 10 (18 / 20);
-{4, 5, 6, 7} reaches 6 (11 / 20); {1, 2, 6, 7}, both rule-outs instead of a payment cut, reaches
-10.5 (19 / 20). Cut 1 alone reaches 6, under the 60 % single-cut limit. Cut 1 is 0 on `android-pay`:
-Android's falling rate fits low intent just as well, so it is partial evidence on `low-intent`
-instead. (An earlier draft gave it 1 on `android-pay`; then cuts 1 + 2 resolved the payment
-hypothesis without any payment data and {1, 2, 6, 7} beat the intended sets with a perfect 12.
-Check every matrix for this: two partials add up to decisive.)
+Total weight 12; partials don't stack. With budget 4 the best reachable is 11, by exactly three
+sets, all containing `platform` + `gateway`: {platform, funnel, gateway, supply or demand} and
+{platform, gateway, supply, demand}. {platform, funnel, supply, demand} (no payment data) reaches
+10.5 (19.1 / 20); {platform, funnel, gateway, buyers} 10 (18.2); the worst set, {buyers, tiers,
+supply, demand}, 4.5 (8.2). `platform` alone reaches 6 (55 %, under the 60 % limit). The funnel is
+by platform (a switcher), so it is decisive on `sitewide` too. `npm run build:cases -- --check`
+prints this table and the best sets for every case.
+
+**Lesson from building it:** signals are tested on hundreds of seeds, not one. The first draft's
+"baskets over $150 drop the most" compared basis points across tiers that convert at different levels
+and failed on ~5 % of seeds; comparing relative drops holds on all 300 tried. Thresholds for
+"flat" are in noise units (4 standard errors; draws are capped at ±2.5 sd so a true zero can't
+fail), and an effect must be big enough that its signal clears noise with a margin.
 The scoring rule is in `PRODUCT.md` → Scoring.
 
 ## 4. Questions
@@ -170,7 +176,14 @@ answer can't be worked out from the brief alone).
 
 ## 5. The seeded model and the case folder
 
-Chunk 2 owns the final format. This is the proposal it should start from.
+**As built (chunk 2):** the format below is live. Shared code is in `src/lib/case-kit/` (rng,
+formats, decomposition, information, scoring, text, validate, build); `tools/build-cases.ts` builds
+and checks every case and writes `generated/cases/` (gitignored). Differences from the proposal:
+`model.ts` default-exports `{ build(seed) }`, which returns `{ cuts, facts, signals, methods,
+checks, cells, report }` (types in `case-kit/types.ts`); `methods[questionId]` holds each numeric
+question's working *from displayed figures* and its named wrong methods as functions; evidence in
+`case.yaml` is `hypothesis: [strength, signal, …]`; KPIs name `before`, `after` and `change` facts;
+facts can be text (`release.day`). Extra check seeds are `seed + 1000/2000/3000`.
 
 ```
 cases/0001-checkout-conversion-drop/

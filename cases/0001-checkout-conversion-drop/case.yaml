@@ -1,0 +1,181 @@
+# Case 0001. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0001'
+slug: checkout-conversion-drop
+version: 1
+title: Checkout conversion slipped while orders grew
+type: RCA
+industry: ecommerce
+difficulty: medium
+minutes: 15
+skills: [mix-vs-rate, funnel-isolation, rule-outs]
+seed: 1207
+currency: USD
+company:
+  name: Brindlemart
+  blurb: A general-merchandise marketplace with a desktop site and iOS and Android apps.
+budget: 4
+
+kpis:
+  - { id: cvr, label: Checkout conversion, before: cvr.before, after: cvr.after, change: cvr.changeBps, goodWhen: up }
+  - { id: sessions, label: Checkout sessions, before: sessions.before, after: sessions.after, change: sessions.growth, goodWhen: up }
+  - { id: orders, label: Orders, before: orders.before, after: orders.after, change: orders.growth, goodWhen: up }
+  - { id: gmv, label: Gross merchandise value, before: gmv.before, after: gmv.after, change: gmv.growth, goodWhen: up }
+
+definitions:
+  - term: Checkout conversion
+    text: Orders confirmed divided by checkout sessions started, in the same week, all platforms.
+  - term: This week, last week
+    text: This week is the Monday-to-Sunday week just ended; last week is the seven days before it.
+  - term: Checkout session
+    text: A visit that reaches the first checkout page. A shopper who leaves and comes back later starts a new session.
+  - term: 3-D Secure
+    text: An extra check by the card issuer before a payment is approved, sometimes a code sent to the shopper's phone. It is required on every basket over {{tier.high}} and asked for on many payments from cards the shopper hasn't used here before.
+
+hypotheses:
+  - { id: mix, text: Traffic shifted toward a platform that converts lower (the Android campaign), so the blended rate fell without any platform getting worse., truth: true, weight: 3 }
+  - { id: android-pay, text: Something broke in payment on Android after the release (3-D Secure challenges failing)., truth: true, weight: 3 }
+  - { id: sitewide, text: Checkout got worse on every platform., truth: false, weight: 2 }
+  - { id: low-intent, text: The campaign brought shoppers who were never going to finish checkout., truth: false, weight: 2 }
+  - { id: supply, text: Sellers ran short of stock or delivery promises slipped., truth: false, weight: 1 }
+  - { id: season, text: The week was seasonally weak, or a competitor ran a big sale., truth: false, weight: 1 }
+
+cuts:
+  - id: platform
+    title: Sessions and conversion by platform
+    breaksDown: Checkout sessions, orders and conversion for desktop web, the iOS app and the Android app, this week against last.
+    view: table
+    caption: Checkout sessions and confirmed orders by platform. Shares are of all checkout sessions in the week.
+    evidence:
+      mix: [2, androidShareUp, androidConvertsLowest]
+      sitewide: [2, desktopIosRatesFlat]
+      low-intent: [1, androidRateDown]
+    takeaway: Android's share of checkout sessions jumped and Android converts lowest, so the blend fell even where nothing changed. Desktop and iOS held steady. Android's own rate also fell, which mix alone can't explain.
+
+  - id: funnel
+    title: Checkout funnel by step and platform
+    breaksDown: How many sessions pass each checkout step, from address to confirmed order, for each platform.
+    view: funnel
+    caption: Sessions reaching each step, this week against last. Switch platform to compare.
+    evidence:
+      android-pay: [1, androidAuthStepDrops]
+      sitewide: [2, otherPlatformsFunnelFlat]
+      low-intent: [2, androidEarlyStepsFlat, androidAuthStepDrops]
+    takeaway: Android shoppers reach the payment step as often as before, so they are not low intent. They fail at authorisation. Desktop and iOS are flat at every step.
+
+  - id: gateway
+    title: Payment gateway logs by app build
+    breaksDown: Payments submitted, 3-D Secure challenges and challenge timeouts for each client and app version.
+    view: table
+    caption: From the payment gateway's logs. The newer Android build began rolling out on {{release.day}}.
+    evidence:
+      android-pay: [2, newBuildTimeoutSpike, otherBuildsTimeoutsFlat]
+    takeaway: On the new Android build {{gateway.rateNew}} of 3-D Secure challenges time out, against {{gateway.rateOld}} on the old build the same week. The other clients are unchanged. This is the regression.
+
+  - id: buyers
+    title: New against repeat buyers
+    breaksDown: Checkout conversion for shoppers buying for the first time (or the first time in a year) and for repeat buyers.
+    view: bars
+    caption: Checkout conversion by buyer type, this week against last, all platforms.
+    evidence:
+      android-pay: [1, newBuyerDropLarger]
+      low-intent: [1, newBuyerDropLarger]
+    takeaway: New buyers fell further than repeat buyers. That fits two stories (new buyers have no saved card, so they meet 3-D Secure more often; or the campaign brought weaker shoppers), so this cut can't separate them.
+
+  - id: tiers
+    title: Conversion by basket value
+    breaksDown: Checkout conversion for baskets under {{tier.low}}, from {{tier.low}} to {{tier.high}}, and over {{tier.high}}.
+    view: bars
+    caption: Checkout conversion by basket value at checkout, this week against last, all platforms.
+    evidence:
+      android-pay: [1, highTierDropLargest]
+    takeaway: The largest relative drop is in baskets over {{tier.high}}, where 3-D Secure is always required. It points at payment but doesn't say which platform.
+
+  - id: supply
+    title: Seller stock and delivery promises
+    breaksDown: In-stock rate of viewed listings, on-time dispatch, promised delivery time and active sellers.
+    view: tiles
+    caption: Marketplace supply measures, this week against last.
+    evidence:
+      supply: [2, supplyFlat]
+    takeaway: Nothing moved beyond normal weekly noise. Supply is ruled out.
+
+  - id: demand
+    title: Category demand and competitor promotions
+    breaksDown: A daily index of category searches and the number of competitor promotions running, over both weeks.
+    view: trend
+    caption: Daily values over the two weeks. The index is searches against the same day last year.
+    evidence:
+      season: [2, demandFlat, promosFlat]
+    takeaway: Demand followed its usual weekly shape and competitor promotions were as busy as the week before. Seasonality and a rival sale are ruled out.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: Holding each platform's conversion at last week's level, how much of the change in blended checkout conversion comes from the shift in platform mix? Answer in basis points, negative for a drop, to the nearest whole number.
+    unit: bps
+    key: decomp.mixBps
+    tolerance: { kind: abs, full: 3, half: 8 }
+    exhibits: [platform]
+    wrongMethods:
+      new-rates: { label: Weighted the share change by this week's rates instead of last week's. A valid convention that differs only slightly, so it is accepted., acceptable: true }
+      whole-drop: { label: Gave the whole change in blended conversion, as if mix explained all of it. }
+      rate-effect: { label: Gave the within-platform (rate) part instead of the mix part. }
+    why: Mix is the change in each platform's share times its old rate, summed. It is {{decomp.mixBps}} of the {{decomp.totalBps}} change; the rest, {{decomp.rateBps}}, is platforms converting worse, almost all of it Android.
+
+  - id: q2
+    type: choice
+    prompt: Set the mix shift aside. Which statement about the rest of the drop does the data support?
+    exhibits: [funnel]
+    options:
+      - id: a
+        text: Android payments began failing at authorisation once the new app build rolled out
+        correct: true
+      - id: b
+        text: Android shoppers now drop out more at every checkout step, from address to payment
+        mistake: blames-segment
+        explain: The Android funnel is flat until payment; only authorisation fell. Blaming the whole segment hides where it broke.
+      - id: c
+        text: The campaign brought low-intent visitors who give up before reaching payment
+        mistake: low-intent
+        explain: Android shoppers reach the payment step at the same rate as last week. Low-intent visitors would leave earlier.
+      - id: d
+        text: Conversion slipped by a similar amount everywhere, which is ordinary weekly noise
+        mistake: sitewide-noise
+        explain: Desktop and iOS are flat at every step; the change is on one platform and one step.
+    why: Within Android, every step holds except payment authorisation, and the timing matches the release.
+
+  - id: q3
+    type: numeric
+    prompt: On the new Android build, 3-D Secure challenges time out far more often than on the old build in the same week. If every extra timeout would otherwise have become an order, about how many orders did the extra timeouts cost this week? Use the old build's timeout rate this week as the baseline.
+    unit: orders
+    key: gateway.excessTimeouts
+    tolerance: { kind: rel, full: 0.015, half: 0.03 }
+    exhibits: [gateway]
+    wrongMethods:
+      last-week-baseline: { label: Used the old build's timeout rate from last week. Close to this week's, so it is accepted., acceptable: true }
+      all-timeouts: { label: Counted every timeout on the new build, including the ones that happen at the normal rate. }
+      per-payment: { label: Applied the extra timeout rate to all payments submitted, not to the challenged ones. }
+    why: Extra timeouts = challenges on the new build × (its timeout rate − the old build's). The true loss is a little lower, {{regression.ordersLost}} orders, because some of those payments would have been declined anyway.
+
+  - id: q4
+    type: ranking
+    prompt: Rank these actions by the orders they would have added this week, most first.
+    quantity: Orders added this week
+    direction: desc
+    items:
+      - { id: hotfix, text: Ship a hotfix that restores the old build's 3-D Secure handling, value: action.hotfix }
+      - { id: route, text: Send big Android baskets to web checkout until a fix ships, value: action.route }
+      - { id: nothing, text: Change nothing and keep watching the dashboard, value: action.nothing }
+      - { id: pause, text: Pause the Android campaign until conversion recovers, value: action.pause }
+    why: The hotfix recovers every lost order ({{action.hotfix}}). Routing big baskets recovers {{action.route}}, since some shoppers drop at the handoff and smaller baskets stay broken. Pausing the campaign lifts the conversion rate but loses {{campaign.incrementalOrders}} orders the campaign was bringing in.
+
+synthesis:
+  prompt: Give the VP of Product your read, as you would say it out loud in half a minute. What happened, why, and what should the team do this week?
+  rubric:
+    - { id: split, text: Separated the mix shift from the real drop in conversion., weight: 3 }
+    - { id: sized, text: Put a number on each part (in basis points, orders or money)., weight: 2 }
+    - { id: mechanism, text: Named the mechanism (3-D Secure failing on the new Android build), not only the segment., weight: 2 }
+    - { id: fix-first, text: Recommended fixing the regression first., weight: 2 }
+    - { id: keep-campaign, text: Did not propose pausing the campaign to lift the ratio., weight: 1 }
+
+allowNumerals: ['3-D Secure', 'In 30 seconds']
