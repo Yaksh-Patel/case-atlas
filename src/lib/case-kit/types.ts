@@ -116,6 +116,8 @@ export interface CaseSpec {
 	currency: string;
 	company: { name: string; blurb: string };
 	budget: number;
+	/** What the two compared periods are called in this case. */
+	periods?: { before: string; after: string };
 	kpis: { id: string; label: string; before: string; after: string; change: string; goodWhen: 'up' | 'down' }[];
 	definitions: { term: string; text: string }[];
 	hypotheses: { id: string; text: string; truth: boolean; weight: 1 | 2 | 3 }[];

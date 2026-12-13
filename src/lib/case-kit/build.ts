@@ -24,6 +24,14 @@ export type CaseSummary = ReturnType<typeof caseJson>['summary'];
 /** Markdown to HTML, at build time, so the site ships no markdown parser. */
 const html = (md: string) => marked.parse(md, { async: false, gfm: true });
 
+/** The brief's "**The ask:** …" paragraph, as inline HTML (the Desk repeats it beside Start). */
+export function extractAsk(brief: string): string | null {
+	const m = brief.match(/\*\*The ask:\*\*\s*([\s\S]*?)(?:\n\s*\n|$)/);
+	if (!m) return null;
+	const text = m[1].trim().replace(/\s+/g, ' ');
+	return marked.parseInline(text.charAt(0).toUpperCase() + text.slice(1), { async: false });
+}
+
 export function buildCase(lc: LoadedCase, tax: Taxonomy, seed: number): Built {
 	const build = lc.model.build(seed);
 	const validation = validate(lc, build, tax);
@@ -75,6 +83,9 @@ function caseJson(lc: LoadedCase, build: ModelBuild, validation: Validation, see
 		budget: spec.budget,
 		kpis: spec.kpis.map((k) => ({ id: k.id, label: r(k.label), goodWhen: k.goodWhen, before: fact(k.before), after: fact(k.after), change: fact(k.change) })),
 		definitions: spec.definitions.map((d) => ({ term: r(d.term), text: r(d.text) })),
+		/** Labels for the two periods every cut compares ("Last week" / "This week"). */
+		periods: spec.periods ?? { before: 'Before', after: 'After' },
+		ask: extractAsk(validation.rendered.brief),
 		brief: validation.rendered.brief,
 		briefHtml: html(validation.rendered.brief),
 		cuts: spec.cuts.map(cut),

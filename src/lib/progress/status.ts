@@ -137,12 +137,8 @@ export function readRecords(
 	return Object.fromEntries(cases.map((c) => [c.slug, caseRecord(c.slug, c.budget, { version: c.version, store, progress })]));
 }
 
-export type Tier = 'Sharp' | 'Solid' | 'Another pass';
-
-/** PRODUCT.md → Scoring: 85–100 Sharp · 65–84 Solid · under 65 Another pass. */
-export function tier(total: number): Tier {
-	return total >= 85 ? 'Sharp' : total >= 65 ? 'Solid' : 'Another pass';
-}
+// PRODUCT.md → Scoring tiers; the score maths owns them, re-exported for the list.
+export { tier, type Tier } from '#lib/scoring/score.ts';
 
 export const STEP_LABEL: Record<Step, string> = {
 	brief: 'Brief',

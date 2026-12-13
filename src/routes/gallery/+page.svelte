@@ -41,32 +41,32 @@
 			<h3>Opened</h3>
 			<div class="cards" data-mode="open">
 				{#each c.cuts as cut, i (cut.id)}
-					<SliceCard {cut} order={i + 1} animate level={4} />
+					<SliceCard {cut} order={i + 1} animate periods={c.periods} level={4} />
 				{/each}
 			</div>
 
 			<h3>Review</h3>
 			<div class="cards" data-mode="review">
 				{#each byRole(c.cuts) as cut, i (cut.id)}
-					<SliceCard {cut} order={i + 1} mode="review" notOpened={i === 2} level={4} idPrefix="review-" />
+					<SliceCard {cut} order={i + 1} mode="review" notOpened={i === 2} periods={c.periods} level={4} idPrefix="review-" />
 				{/each}
 			</div>
 
 			<h3>Exhibit, not opened</h3>
 			<div class="cards" data-mode="exhibit">
-				<SliceCard cut={firstOf(c.cuts, 'funnel')} mode="exhibit" notOpened level={4} idPrefix="exhibit-" />
+				<SliceCard cut={firstOf(c.cuts, 'funnel')} mode="exhibit" notOpened periods={c.periods} level={4} idPrefix="exhibit-" />
 			</div>
 
 			<h3>Accordion</h3>
 			<div class="cards" data-mode="collapsible">
-				<SliceCard cut={firstOf(c.cuts, 'table')} order={1} collapsible expanded={false} level={4} idPrefix="acc-" />
-				<SliceCard cut={firstOf(c.cuts, 'bars')} order={2} collapsible level={4} idPrefix="acc-" />
+				<SliceCard cut={firstOf(c.cuts, 'table')} order={1} collapsible expanded={false} periods={c.periods} level={4} idPrefix="acc-" />
+				<SliceCard cut={firstOf(c.cuts, 'bars')} order={2} collapsible periods={c.periods} level={4} idPrefix="acc-" />
 			</div>
 
 			<h3>In a 480 px pane</h3>
 			<div class="cards pane" data-mode="pane">
-				<SliceCard cut={firstOf(c.cuts, 'table')} order={1} level={4} idPrefix="pane-" />
-				<SliceCard cut={firstOf(c.cuts, 'trend')} order={2} level={4} idPrefix="pane-" />
+				<SliceCard cut={firstOf(c.cuts, 'table')} order={1} periods={c.periods} level={4} idPrefix="pane-" />
+				<SliceCard cut={firstOf(c.cuts, 'trend')} order={2} periods={c.periods} level={4} idPrefix="pane-" />
 			</div>
 		</section>
 	{/each}

@@ -230,6 +230,8 @@ export function validate(lc: LoadedCase, build: ModelBuild, tax: Taxonomy): Vali
 	for (const [where, text] of [['brief.md', lc.brief], ['answer.md', lc.answer]] as const)
 		for (const hit of bareNumerals(text, allow)) fail(`numeral in ${where}: "…${hit}…"`);
 	for (const m of new Set(missing)) fail(`unresolved placeholder {{${m}}}`);
+	// The Desk repeats the ask beside Start (build.ts extractAsk); every brief must state one.
+	if (!/\*\*The ask:\*\*\s*\S/.test(lc.brief)) fail('brief.md has no "**The ask:** …" paragraph');
 
 	// ── the model's own identity checks
 	for (const c of build.checks) if (!c.ok) fail(`model check failed: ${c.name}${c.detail ? ` (${c.detail})` : ''}`);

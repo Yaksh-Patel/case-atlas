@@ -67,10 +67,8 @@
 	const unopened = $derived(c.cuts.filter((x) => !attempt?.cuts.includes(x.id)));
 	const type = $derived(typeInfo(c.type));
 	const difficulty = $derived(c.difficulty.charAt(0).toUpperCase() + c.difficulty.slice(1));
-	// The brief's last paragraph is the ask; the Desk repeats it beside Start (DESIGN.md §3).
-	const ask = $derived(
-		c.briefHtml.match(/<p><strong>The ask:<\/strong>\s*([\s\S]*?)<\/p>/)?.[1]?.replace(/^([a-z])/, (m) => m.toUpperCase()) ?? null
-	);
+	// The brief's ask, extracted at build time (case-kit/build.ts); the Desk repeats it beside Start.
+	const ask = $derived(c.ask);
 	const tokens = (n: number) => `${n} token${n === 1 ? '' : 's'}`;
 	const lookingBack = $derived(STEPS.indexOf(view) < STEPS.indexOf(current));
 
@@ -440,7 +438,7 @@
 				{#if opened.length}
 					<div class="slices">
 						{#each opened as cut, i (cut.id)}
-							<SliceCard {cut} order={i + 1} mode="open" collapsible animate={cut.id === justOpened} bind:expanded={expanded[cut.id]} />
+							<SliceCard {cut} order={i + 1} periods={c.periods} mode="open" collapsible animate={cut.id === justOpened} bind:expanded={expanded[cut.id]} />
 						{/each}
 					</div>
 				{:else}
