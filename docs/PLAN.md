@@ -23,7 +23,7 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
 | # | Chunk | Model | Needs Yaksh |
 |---|---|---|---|
 | 0 | Scaffold, review of the prototype, decisions draft ✅ | Opus | name, open questions |
-| 1 | Product + design spec | **Fable** | ✅ approve spec |
+| 1 | Product + design spec (written, awaiting approval) | **Fable** | ✅ approve spec |
 | 2 | Case model spike: format, generator, identity checks, 1 case end to end (no UI) | Opus | |
 | 3 | App skeleton, theme copied from SQL Atlas, deploy to Pages | Opus | ✅ repo link, enable Pages |
 | 4 | Case list + filters (industry, case type, difficulty, status) | Opus | |

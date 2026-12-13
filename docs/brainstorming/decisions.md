@@ -7,7 +7,16 @@
 - **Design and system layout by Fable 5.2; building by Opus 5.5.**
 - Follow ML Atlas / SQL Atlas conventions: layout, UX flow, colour scheme, chunked plan, STATUS handoff.
 
-## Proposed by Claude, waiting on Yaksh
+## Decided (2026-12-13, Yaksh: "Name: Case Atlas; go ahead with chunk 1. also make it mobile and desktop both compatible")
+
+- **Name: Case Atlas**, at `yaksh-patel.github.io/case-atlas`.
+- **Mobile and desktop both, every page.** Not desktop-first with phone-readable reading pages:
+  the whole flow (case list, workspace, data cuts, answering, simulator, progress) must work on a
+  phone as well as on desktop. This differs from SQL Atlas (desktop only), so layouts are not a
+  straight copy.
+- Proposals 2, 3, 4 and 7 below accepted as defaults ("go ahead"). 6 (SQL mode) stays Phase 2.
+
+## Proposed by Claude (2026-12-13); resolved above
 
 1. **Name: "Case Atlas"** (`yaksh-patel.github.io/case-atlas`). Alternatives: Metric Atlas,
    Insight Atlas, Analytics Case Atlas, Product Sense Atlas. Case Atlas is short and says what it is.
@@ -22,3 +31,10 @@
 6. **SQL mode (later, Phase 2)**: let a "data cut" be a real query against the case's generated
    tables, run in the browser with PGlite (SQL Atlas's engine). Ties the two Atlases together.
 7. Cases are original and use fictional companies; no "asked at <company>".
+
+## Open (chunk 1 spec, 2026-12-13): defaults apply unless Yaksh says otherwise
+
+The six questions at the end of `docs/PRODUCT.md` (simulator hides the net until Lock in; exhibits
+shown even if unopened; feedback per question; self-graded 30 points count in the score; one seed
+in v1; partial cuts don't stack). The fictional name "Brindlemart" in `CONTENT.md` needs a name
+search before any case using it ships.

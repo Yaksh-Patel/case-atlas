@@ -1,7 +1,7 @@
 # Case Atlas: project context
 
-> Working name (2026-12-13), pending Yaksh's confirmation in `docs/brainstorming/decisions.md`.
-> Under git on `main`. GitHub repo not created yet: Yaksh will share the link. Siblings: ML Atlas
+> Name confirmed 2026-12-13. Mobile and desktop both, on every page (Yaksh, 2026-12-13).
+> Under git on `main`, remote `Yaksh-Patel/case-atlas`. Siblings: ML Atlas
 > (`Yaksh-Patel/ml-guide`), SQL Atlas (`Yaksh-Patel/sql-atlas`). Stage explicit paths, never `git add -A`.
 
 A free, public site for practising business / analytics **cases** across industries: diagnose a
@@ -38,7 +38,9 @@ tokens, components and CI can be copied. Theme from the personal site / ML Atlas
 - `docs/brainstorming/`: `prototype-review.md` (what to keep / change from the starting file),
   `prototype-cases.md` (its three cases as content; numbers known-inconsistent, regenerate them),
   `industries.md` (industries × case types), `decisions.md` (decided + open questions).
-- Later: `docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/CONTENT.md` (chunk 1), `cases/` (chunk 2).
+- `docs/PRODUCT.md` (pages, flow, scoring, storage), `docs/DESIGN.md` (tokens, layouts per breakpoint,
+  components, motion, test viewports), `docs/CONTENT.md` (case anatomy, model contract, identity checks).
+- Later: `cases/` (chunk 2).
 
 ## Session ritual
 

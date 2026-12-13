@@ -2,24 +2,28 @@
 
 ## Start here (handoff written 2026-12-13)
 
-**Chunk 0 done** (scaffold). **Next: chunk 1, product + design spec, on Fable 5.2** (PLAN → Chunk 1).
+**Chunk 1 written, waiting on Yaksh's approval** (product + design spec, Fable 5.2):
+`docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/CONTENT.md`. Six open questions end PRODUCT.md, each with
+a default; chunk 2 starts with the defaults if he says "go ahead". **Next: chunk 2, case model spike
+(Opus 5.5)** (PLAN → Chunk 2).
 
-Before chunk 1 starts, Yaksh should answer the open items in `docs/brainstorming/decisions.md`:
-the name (Case Atlas proposed), desktop-first vs. phone-readable reading pages, and whether the
-seeded-model approach and question types are approved. Chunk 1 can start with the proposals as
-defaults if he says "go ahead".
-
-**Everything from the 2026-12-13 chat is in the repo**: the plan (`docs/PLAN.md`), decisions and
-open questions (`docs/brainstorming/decisions.md`), what to keep/change from the prototype
-(`prototype-review.md`), the prototype's three cases as content (`prototype-cases.md`, the
-source for porting case 1 in chunk 2), and industries × case types (`industries.md`). The original
-prototype HTML is not committed (real company name). If Yaksh wants it kept locally, it goes in
-`private/` (gitignored).
-
-GitHub repo: not created yet. When Yaksh shares the link: `git remote add origin <url>`, push
-`main` (personal identity applies automatically under `~/Documents/Personal/`).
+GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`). Pages not enabled yet (chunk 3).
 
 ## Done
+
+### Chunk 1: product + design spec (2026-12-13, Fable 5.2 writer, Opus review)
+- Yaksh decided: name **Case Atlas**; **mobile and desktop, every page and the whole flow** (replaces
+  "desktop-first with phone-readable reading pages"); other proposals accepted (decisions.md).
+- Spec highlights: flow Brief → Investigate → Answer → Review; score /100 = investigation 20 (by
+  information over the best in-budget set, brute-forced at build) + checked answers 50 + self-graded
+  synthesis 30; workspace three panes ≥1280, two at 1024, stack with a Brief · Data · Answer bottom
+  dock under 1024; seven Playwright viewports (1440 → 360 + phone landscape) asserting no sideways
+  scroll and 44 px targets; one cell table per case with every cut a roll-up; fixed mix/rate
+  convention (mix = ΣΔshare × old rate, rate = Σ new share × Δrate).
+- Review fix: the worked example's evidence matrix claimed best = 11 but {1, 2, 6, 7} reached 12
+  (partial cuts stacking). Matrix corrected and brute-force checked; the stacking rule itself is
+  open question 6 (recommend: don't stack).
+- Out of v1 per spec: FCT cases, a metric-tree widget, reseeded variants, hints/notes/bookmarks.
 
 ### Chunk 0: scaffold (2026-12-13)
 - Folder + `git init` on `main`; CLAUDE.md, STATUS.md, docs/PLAN.md, docs/brainstorming/.
