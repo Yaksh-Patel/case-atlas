@@ -29,13 +29,14 @@ tokens, components and CI can be copied. Theme from the personal site / ML Atlas
 2. No employer data, schemas, names or methods. The repo is public. Lending/credit cases stay generic.
 3. Local storage keys are namespaced `case-atlas:v1:…` (github.io origin is shared with the other sites).
 4. No auto-grading of free text: prose answers are self-graded against a rubric beside the model answer.
-5. No secrets in this folder.
+5. No secrets in this folder. `private/` is gitignored (local-only material such as the original prototype).
 
 ## Where things are
 
 - `STATUS.md`: handoff log. **Read first**; it names the current chunk.
 - `docs/PLAN.md`: the chunked plan. **Read only the current chunk.**
 - `docs/brainstorming/`: `prototype-review.md` (what to keep / change from the starting file),
+  `prototype-cases.md` (its three cases as content; numbers known-inconsistent, regenerate them),
   `industries.md` (industries × case types), `decisions.md` (decided + open questions).
 - Later: `docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/CONTENT.md` (chunk 1), `cases/` (chunk 2).
 

@@ -9,6 +9,13 @@ the name (Case Atlas proposed), desktop-first vs. phone-readable reading pages, 
 seeded-model approach and question types are approved. Chunk 1 can start with the proposals as
 defaults if he says "go ahead".
 
+**Everything from the 2026-12-13 chat is in the repo**: the plan (`docs/PLAN.md`), decisions and
+open questions (`docs/brainstorming/decisions.md`), what to keep/change from the prototype
+(`prototype-review.md`), the prototype's three cases as content (`prototype-cases.md`, the
+source for porting case 1 in chunk 2), and industries × case types (`industries.md`). The original
+prototype HTML is not committed (real company name). If Yaksh wants it kept locally, it goes in
+`private/` (gitignored).
+
 GitHub repo: not created yet. When Yaksh shares the link: `git remote add origin <url>`, push
 `main` (personal identity applies automatically under `~/Documents/Personal/`).
 
