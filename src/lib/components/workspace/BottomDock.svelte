@@ -26,11 +26,12 @@
 
 <nav class="dock" aria-label="Case sections" data-dock>
 	{#each items as it (it.label)}
-		{@const reached = STEPS.indexOf(it.step) <= at}
+		{@const on = isOn(it.step)}
+		<!-- The tab on screen is reachable by definition, even in the frame where `current` hasn't caught up. -->
+		{@const reached = on || STEPS.indexOf(it.step) <= at}
 		<button
 			type="button"
-			class:on={isOn(it.step)}
-			aria-current={isOn(it.step) ? 'true' : undefined}
+			aria-current={on ? 'true' : undefined}
 			aria-disabled={reached ? undefined : 'true'}
 			onclick={() => reached && ongo(it.step)}
 		>
@@ -85,11 +86,12 @@
 		opacity: 0.55;
 		cursor: default;
 	}
-	button.on {
+	/* Styled from aria-current itself, so the look can never disagree with what is announced. */
+	button[aria-current='true'] {
 		color: var(--accent);
 	}
 	/* The current tab's marker: a short bar on the dock's top edge. */
-	button.on::before {
+	button[aria-current='true']::before {
 		content: '';
 		position: absolute;
 		top: -1px;
