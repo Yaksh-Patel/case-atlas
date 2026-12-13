@@ -6,7 +6,7 @@
 //   npm run build:cases -- --case <slug> --seed <n>   one case, another seed (variants hook)
 
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { readFileSync } from 'node:fs';
 import { buildCase, extraSeeds } from '../src/lib/case-kit/build.ts';
@@ -31,6 +31,9 @@ const index = [];
 mkdirSync(out, { recursive: true });
 
 for (const dir of caseDirs(root)) {
+	// Filter by folder name before importing the model, so another case's broken model.ts can't stop this one.
+	const name = basename(dir);
+	if (only && !name.startsWith(`${only}-`) && name.slice(5) !== only) continue;
 	const lc = await loadCase(dir);
 	if (only && lc.spec.slug !== only && lc.spec.id !== only) continue;
 	const seed = seedOverride ?? lc.spec.seed;

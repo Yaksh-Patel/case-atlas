@@ -9,3 +9,4 @@ export * from './text.ts';
 export * from './types.ts';
 export * from './validate.ts';
 export * from './policy.ts';
+export * from './typechecks.ts';

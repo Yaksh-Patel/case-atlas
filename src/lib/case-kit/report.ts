@@ -42,6 +42,36 @@ export function printReport(lc: LoadedCase, b: Built) {
 			line(`  ${on(c).padEnd(22)} best stop ${String(p.stops[b.stop]).padStart(4)}  net ${money(b.net).padStart(8)}  regret ${(100 * r).toFixed(0)}%`);
 		});
 	}
+	for (const [id, e] of Object.entries(build.experiments ?? {})) {
+		line(`Experiment ${id} (unit: ${e.unit}; ${e.arms.control.units} control, ${e.arms.treatment.units} treatment; SRM chi² ${e.srm.chi2.toFixed(2)}, p ${e.srm.p.toFixed(4)})`);
+		for (const m of e.metrics) {
+			const r = m.result;
+			const pct = (x: number) => (m.kind === 'proportion' ? `${(100 * x).toFixed(2)}%` : x.toFixed(3));
+			line(`  ${m.id.padEnd(18)} ${pct(r.control).padStart(9)} → ${pct(r.treatment).padStart(9)}  lift ${(100 * r.lift).toFixed(2)}%  CI [${pct(r.ci[0])}, ${pct(r.ci[1])}]  p ${r.p.toFixed(4)}${r.significant ? ' *' : ''}`);
+			for (const sg of m.segments ?? []) {
+				const c = m.kind === 'proportion' ? (sg.control.x ?? 0) / sg.control.n : (sg.control.sum ?? 0) / sg.control.n;
+				const t = m.kind === 'proportion' ? (sg.treatment.x ?? 0) / sg.treatment.n : (sg.treatment.sum ?? 0) / sg.treatment.n;
+				line(`      ${sg.id.padEnd(14)} ${pct(c).padStart(9)} → ${pct(t).padStart(9)}  (n ${sg.control.n} / ${sg.treatment.n})`);
+			}
+		}
+	}
+	if (build.metrics) {
+		const m = build.metrics;
+		line(`Metric tree (goal ${m.goal}, good when ${m.goalGoodWhen})`);
+		for (const n of m.tree)
+			line(`  ${n.id.padEnd(20)} ${Object.entries(n.values).map(([k, x]) => `${k} ${display(x, n.format)}`).join('  ')}${n.combine ? `   = ${n.combine}(${(n.children ?? []).join(', ')})` : ''}`);
+		line('  candidates: ' + m.candidates.map((c) => `${c.id} [${c.role}]`).join(', '));
+		for (const sc of m.scenarios) line(`  scenario ${sc.id}: ${sc.candidate} ${sc.candidateBefore} → ${sc.candidateAfter} while ${sc.goal} ${sc.goalBefore} → ${sc.goalAfter}`);
+	}
+	if (build.sizing) {
+		const z = build.sizing;
+		line(`Sizing (answer ${fact(z.answer)})`);
+		for (const r of z.routes) {
+			const terms = r.terms.map((t) => t.map((f) => `${f.id} ${display(f.value, f.format)}`).join(' × ')).join('  +  ');
+			line(`  ${r.kind.padEnd(10)} ${r.id.padEnd(14)} ${String(Math.round(r.value)).padStart(14)}  = ${terms}`);
+		}
+		for (const b of z.bounds) line(`  bound ${b.id}: ${b.lo} – ${b.hi} (${b.label})`);
+	}
 	line('Signals');
 	line('  ' + Object.entries(build.signals).map(([k, x]) => `${x ? '✓' : '✗'} ${k}`).join('  '));
 	if (build.report?.length) {

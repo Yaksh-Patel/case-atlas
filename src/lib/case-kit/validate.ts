@@ -4,6 +4,7 @@ import { analyseBudget, type BudgetAnalysis, type EvidenceMatrix, type Strength 
 import { analysePolicy, type PolicyAnalysis } from './policy.ts';
 import { numericCredit, type Tolerance } from './scoring.ts';
 import { bareNumerals, render } from './text.ts';
+import { experimentChecks, metricChecks, requiredExports, sizingChecks } from './typechecks.ts';
 import type { CaseSpec, LoadedCase, ModelBuild, PolicyExport, PolicyQuestion, TableData } from './types.ts';
 
 export interface Taxonomy {
@@ -258,6 +259,12 @@ export function validate(lc: LoadedCase, build: ModelBuild, tax: Taxonomy): Vali
 	for (const path of nullPaths(spec)) fail(`case.yaml: ${path} is null (an unquoted comma inside { }? quote the string)`);
 	// The Desk repeats the ask beside Start (build.ts extractAsk); every brief must state one.
 	if (!/\*\*The ask:\*\*\s*\S/.test(lc.brief)) fail('brief.md has no "**The ask:** …" paragraph');
+
+	// ── identities by case type (EXP, MET, SIZ; POL is checked with its policy question above)
+	requiredExports(spec, build, fail);
+	for (const [id, e] of Object.entries(build.experiments ?? {})) experimentChecks(id, e, facts, fail);
+	if (build.metrics) metricChecks(build.metrics, fail);
+	if (build.sizing) sizingChecks(build.sizing, spec, facts, fail);
 
 	// ── the model's own identity checks
 	for (const c of build.checks) if (!c.ok) fail(`model check failed: ${c.name}${c.detail ? ` (${c.detail})` : ''}`);

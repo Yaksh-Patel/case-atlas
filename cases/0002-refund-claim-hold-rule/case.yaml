@@ -1,7 +1,7 @@
 # Case 0002. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0002'
 slug: refund-claim-hold-rule
-version: 1
+version: 2
 title: Refund claims jumped; set the hold rule
 type: POL
 industry: ecommerce

@@ -61,7 +61,7 @@ describe('the validator catches faults (case 0001 mutated)', () => {
 		).toMatch(/wrong method rate-effect .* earns credit/);
 	});
 	it('a key the displayed figures cannot reach', () => {
-		expect(mutate((_, b) => (b.facts['decomp.mixBps'] = { value: -60, format: 'bps' }))).toMatch(/outside the full tolerance/);
+		expect(mutate((_, b) => (b.facts['decomp.mixBps'] = { value: (b.facts['decomp.mixBps'].value as number) - 20, format: 'bps' }))).toMatch(/outside the full tolerance/);
 	});
 	it('a give-away option length', () => {
 		expect(

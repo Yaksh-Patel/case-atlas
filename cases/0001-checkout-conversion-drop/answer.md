@@ -6,8 +6,8 @@ it ({{decomp.mixBps}}) is mix: the Android campaign grew Android's share of chec
 are extra orders, not lost ones. The real problem is the rest, {{decomp.rateBps}}: on the new
 Android build, 3-D Secure challenges time out {{gateway.rateNew}} of the time against
 {{gateway.rateOld}} on the old build. That cost about {{regression.ordersLost}} orders and
-{{regression.gmvLost}} of GMV this week, about half of it on baskets over {{tier.high}}. Ship a hotfix
-now. Don't pause the campaign: it would lift the rate but lose {{campaign.incrementalOrders}} orders
+{{regression.gmvLost}} of GMV this week; {{regression.highTierShare}} of those orders were baskets
+over {{tier.high}}. Ship a hotfix now. Don't pause the campaign: it would lift the rate but lose {{campaign.incrementalOrders}} orders
 a week.
 
 ## The working

@@ -206,6 +206,14 @@ cases/0001-checkout-conversion-drop/
 | `signals` | named booleans | evidence claims and the story's assertions |
 | `checks` | the identities of §6 for this case | run in Vitest and in the build |
 | `policy` (POL / PRC) | the outcome table per stop × toggles, the objective, the current policy | simulator and regret |
+| `experiments` (EXP) | per experiment: arm units and planned split, the SRM test, each metric's arm counts, its `compareArms` result, optional segments / daily rows and fact links | EXP identities (§6) |
+| `metrics` (MET) | the metric tree (values per period, combine rule), candidate metrics with a role, scenarios that break each `bad` one | MET identities (§6) |
+| `sizing` (SIZ) | routes (top-down, bottom-up) as sums of factor products, the answer fact, sanity bounds | SIZ identities (§6) |
+
+**As built (chunk 9):** the three type exports above are typed in `case-kit/types.ts` and checked
+by `case-kit/typechecks.ts`; all statistics come from `case-kit/stats.ts` (`compareArms`,
+`srmTest`), never typed. MET and SIZ cases still carry cuts in v1 (facts you can buy), because the
+workspace has no no-cuts flow yet. `npm run probe:cases` builds every case on 300 seeds.
 
 Seeded randomness gives base volumes and rates realistic, non-round values and sampling noise;
 the story comes from the declared effects, not from luck. The same seed always builds the same

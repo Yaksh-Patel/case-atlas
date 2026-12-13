@@ -1,6 +1,7 @@
 import type { Fmt } from './format.ts';
 import type { Strength } from './information.ts';
 import type { Tolerance } from './scoring.ts';
+import type { ArmComparison, ArmStats } from './stats.ts';
 
 // ───────────────────────── Cut data (what the view components draw) ─────────────────────────
 
@@ -93,6 +94,121 @@ export interface ModelBuild {
 	report?: string[];
 	/** POL / PRC: the simulator's outcome table, by policy question id. */
 	policy?: Record<string, PolicyExport>;
+	/** EXP: each experiment the case reads, by id (at least one). */
+	experiments?: Record<string, ExperimentExport>;
+	/** MET: the metric tree, the candidate metrics and the scenarios that break the bad ones. */
+	metrics?: MetricExport;
+	/** SIZ: the estimate's routes (top-down and bottom-up) and its sanity bounds. */
+	sizing?: SizingExport;
+}
+
+// ───────────────────────── Experiments (EXP): CONTENT.md §6 ─────────────────────────
+
+/** Names of facts that must equal a computed result (so prose quotes the computed value). */
+export type ExperimentFactLinks = Partial<Record<'control' | 'treatment' | 'diff' | 'lift' | 'ciLow' | 'ciHigh' | 'p', string>>;
+
+export interface ExperimentMetric {
+	id: string;
+	label: string;
+	kind: 'proportion' | 'mean';
+	/** Counted once per randomised unit, so each arm's n equals the arm's enrolled units. Default true. */
+	perUnit?: boolean;
+	control: ArmStats;
+	treatment: ArmStats;
+	/** The model's result, from the shared stats module (`compareArms`); the validator recomputes it. */
+	result: ArmComparison;
+	/** Segments that partition the units: their counts sum to the arm totals. */
+	segments?: { id: string; label: string; control: ArmStats; treatment: ArmStats }[];
+	/** A daily (or weekly) series: its counts sum to the arm totals. */
+	daily?: { x: string; control: ArmStats; treatment: ArmStats }[];
+	facts?: ExperimentFactLinks;
+}
+
+export interface ExperimentExport {
+	/** What was randomised ("listing", "rider", "city × hour block"). */
+	unit: string;
+	/** Significance level for the intervals and the `significant` flag. Default 0.05. */
+	alpha?: number;
+	arms: { control: { units: number; expectedShare: number }; treatment: { units: number; expectedShare: number } };
+	/** Units enrolled = control + treatment units. */
+	enrolled: number;
+	/** The sample-ratio test (`srmTest`), recomputed by the validator. */
+	srm: { chi2: number; p: number; fact?: string };
+	metrics: ExperimentMetric[];
+}
+
+// ───────────────────────── Metric design (MET): CONTENT.md §6 ─────────────────────────
+
+export interface MetricNode {
+	id: string;
+	label: string;
+	format: Fmt;
+	/** The node's value in each period or scenario ("before", "after"); a parent must hold in every key. */
+	values: Record<string, number>;
+	/** How a parent is computed from its children, in order: sum, product, ratio (c0 ÷ c1) or difference (c0 − c1). */
+	combine?: 'sum' | 'product' | 'ratio' | 'difference';
+	children?: string[];
+}
+
+export interface MetricCandidate {
+	id: string;
+	label: string;
+	/** `bad`: improves under some computed scenario while the goal gets worse (needs a scenario). */
+	role: 'north-star' | 'input' | 'guardrail' | 'bad';
+	goodWhen: 'up' | 'down';
+}
+
+export interface MetricScenario {
+	id: string;
+	label: string;
+	/** The candidate metric that moves the "good" way… */
+	candidate: string;
+	candidateBefore: number;
+	candidateAfter: number;
+	/** …while this goal (a tree node) moves the bad way. */
+	goal: string;
+	goalBefore: number;
+	goalAfter: number;
+}
+
+export interface MetricExport {
+	/** The north-star node of the tree. */
+	goal: string;
+	goalGoodWhen: 'up' | 'down';
+	tree: MetricNode[];
+	candidates: MetricCandidate[];
+	scenarios: MetricScenario[];
+}
+
+// ───────────────────────── Sizing (SIZ): CONTENT.md §6 ─────────────────────────
+
+export interface SizingFactor {
+	id: string;
+	label: string;
+	value: number;
+	format: Fmt;
+	/** A fact that must hold the same value (so the brief or a cut quotes the factor used). */
+	fact?: string;
+}
+
+export interface SizingRoute {
+	id: string;
+	label: string;
+	kind: 'top-down' | 'bottom-up';
+	/** value = Σ over terms of Π over the term's factors (one term = a plain product). */
+	terms: SizingFactor[][];
+	value: number;
+	fact?: string;
+}
+
+export interface SizingExport {
+	/** The fact holding the estimate a numeric question asks for. */
+	answer: string;
+	routes: SizingRoute[];
+	/** Largest allowed ratio between any two routes. Default 1.5. */
+	maxDisagreement?: number;
+	/** Sanity bounds quoted in the answer: each must contain the estimate. */
+	bounds: { id: string; label: string; lo: number; hi: number }[];
 }
 
 // ───────────────────────── Policy (POL / PRC): the simulator's table ─────────────────────────

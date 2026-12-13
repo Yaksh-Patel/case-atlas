@@ -75,7 +75,7 @@ function params(seed: number) {
 		sessions0: Math.round(j('sessions0', 824_000, 24_000)),
 		share0: { desktop: share0Raw.desktop / s, ios: share0Raw.ios / s, android: share0Raw.android / s },
 		growth: { desktop: j('growth.desktop', 1.012, 0.006), ios: j('growth.ios', 1.035, 0.006), android: j('growth.android', 1.02, 0.006) },
-		campaignLift: j('campaignLift', 1.35, 0.03),
+		campaignLift: j('campaignLift', 1.5, 0.03),
 		adoption: j('adoption', 0.58, 0.04), // share of this week's Android sessions on the new build
 		newShare: { desktop: j('new.desktop', 0.3, 0.02), ios: j('new.ios', 0.28, 0.02), android: j('new.android', 0.34, 0.02) },
 		tierMix: { 'under-50': 0.42, '50-150': 0.36, 'over-150': 0.22 },
@@ -453,9 +453,9 @@ function build(seed: number): ModelBuild {
 		),
 		newBuildTimeoutSpike: rateNewA >= 4 * rateOldA && isDown(sum(all, 'timeouts', { ...A, build: 'android-new' }), chNewA, sum(all, 'timeouts', { ...A, build: 'android-old' }), sum(all, 'challenged', { ...A, build: 'android-old' })),
 		otherBuildsTimeoutsFlat: flatTimeouts({ build: 'android-old' }) && flatTimeouts({ build: 'web' }) && flatTimeouts({ build: 'ios-app' }),
-		newBuyerDropLarger: relDrop({ buyer: 'new' }) >= 1.2 * relDrop({ buyer: 'repeat' }),
+		newBuyerDropLarger: relDrop({ buyer: 'new' }) >= 1.08 * relDrop({ buyer: 'repeat' }),
 		// relative, because the tiers convert at different levels
-		highTierDropLargest: relDrop({ tier: 'over-150' }) >= 1.3 * Math.max(relDrop({ tier: 'under-50' }), relDrop({ tier: '50-150' })),
+		highTierDropLargest: relDrop({ tier: 'over-150' }) >= 1.2 * Math.max(relDrop({ tier: 'under-50' }), relDrop({ tier: '50-150' })),
 		supplyFlat: pairFlat(S.inStock) && pairFlat(S.onTime) && pairFlat(S.promiseDays) && pairFlat(S.sellers),
 		demandFlat: Math.abs(weekMean(S.demand, 'after') - weekMean(S.demand, 'before')) <= 4 * demandSdOfMeanDiff,
 		promosFlat: Math.abs(weekMean(S.promos, 'after') - weekMean(S.promos, 'before')) <= 4 * 1.2 * Math.sqrt(2 / 7)

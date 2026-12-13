@@ -1,7 +1,7 @@
 # Case 0001. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0001'
 slug: checkout-conversion-drop
-version: 1
+version: 2
 title: Checkout conversion slipped while orders grew
 type: RCA
 industry: ecommerce

@@ -38,11 +38,14 @@ describe('question shapes', () => {
 
 describe('questionCredit (case 0001)', () => {
 	it('numeric: full inside the full band, half inside the half band, 0 outside or with the wrong sign', () => {
+		// Points are placed from the key and its tolerance, so a regenerated case keeps the test.
 		const key = q1 as NumericQ;
-		expect(questionCredit(key, -47)).toBe(1);
-		expect(questionCredit(key, -40)).toBe(0.5);
-		expect(questionCredit(key, -76)).toBe(0);
-		expect(questionCredit(key, 47)).toBe(0);
+		const k = key.key as number;
+		const t = key.tolerance;
+		expect(questionCredit(key, Math.round(k))).toBe(1);
+		expect(questionCredit(key, k + (t.full + t.half) / 2)).toBe(0.5);
+		expect(questionCredit(key, k - t.half - 10)).toBe(0);
+		expect(questionCredit(key, -k)).toBe(0);
 		expect(questionCredit(key, 'x')).toBeNull();
 		expect(questionCredit(key, Number.NaN)).toBeNull();
 		// The key text, as the e2e run types it, lands inside the full band.
@@ -70,8 +73,9 @@ describe('verdicts and numeric feedback', () => {
 	});
 	it('spots a wrong sign, and whether the size alone was right', () => {
 		const q = q1 as NumericQ;
-		expect(wrongSign(q, -47)).toBeNull();
-		expect(wrongSign(q, 47)).toEqual({ nearMiss: true });
+		const k = Math.round(q.key as number);
+		expect(wrongSign(q, k)).toBeNull();
+		expect(wrongSign(q, -k)).toEqual({ nearMiss: true });
 		expect(wrongSign(q, 300)).toEqual({ nearMiss: false });
 		expect(wrongSign(q, 0)).toBeNull();
 	});
@@ -145,8 +149,8 @@ describe('display helpers', () => {
 		expect(fmtPoints(12.5)).toBe('12.5');
 		expect(fmtPoints(10)).toBe('10');
 		expect(fmtPoints(8.333)).toBe('8.3');
-		expect(keyWithUnit(q1 as NumericQ)).toBe('−47 bps');
-		expect(keyWithUnit(q3 as NumericQ)).toBe('3,366 orders');
+		expect(keyWithUnit(q1 as NumericQ)).toBe(`${(q1 as NumericQ).keyText}`);
+		expect(keyWithUnit(q3 as NumericQ)).toMatch(/^\d{1,2},\d{3} orders$/);
 		expect(fmtNumber(-3366)).toBe('−3,366');
 		expect(fmtNumber(12.5)).toBe('12.5');
 	});

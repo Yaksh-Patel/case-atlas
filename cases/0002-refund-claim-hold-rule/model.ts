@@ -77,7 +77,7 @@ function params(seed: number) {
 		orders0: { electronics: Math.round(j('orders.e', 412_000, 12_000)), sneakers: Math.round(j('orders.s', 268_000, 9_000)), other: Math.round(j('orders.o', 1_310_000, 30_000)) },
 		growth: { electronics: j('growth.e', 1.05, 0.01), sneakers: j('growth.s', 1.07, 0.01), other: j('growth.o', 1.02, 0.008) },
 		// The new seller cohort: share of orders on listings with fewer than three photos.
-		fewShare: { before: { focus: 0.12, other: 0.1 }, after: { focus: j('fewShare', 0.21, 0.01), other: 0.105 } },
+		fewShare: { before: { focus: 0.12, other: 0.1 }, after: { focus: j('fewShare', 0.21, 0.01), other: 0.1 } },
 		genuineRate: {
 			few: { electronics: 0.021, sneakers: 0.018, other: 0.0065 },
 			many: { electronics: 0.0062, sneakers: 0.0058, other: 0.0019 }
