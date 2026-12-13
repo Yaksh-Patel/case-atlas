@@ -3,7 +3,7 @@
 // storage-unavailable banners, and the layout of each state in every project.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { isTouch, layoutFaults, THEMES, useTheme } from './helpers.ts';
+import { isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
 import { ATTEMPT_KEY, CASE, CUT_TITLES, CUTS, dockFaults, expectView, isStack, meter, openCut, start, workspace } from './workspace-helpers.ts';
 
 test.use({ reducedMotion: 'reduce' });
@@ -285,6 +285,7 @@ for (const theme of THEMES) {
 		test.skip(!['desktop-1280', 'phone-390'].includes(info.project.name), 'axe runs at 1280 and 390');
 		await useTheme(page, theme);
 		const scan = async (state: string) => {
+			await settle(page);
 			const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 			const found = violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}\n    ${n.failureSummary?.replace(/\n/g, '\n    ')}`));
 			expect.soft(found, `axe violations on ${state} (${theme})`).toEqual([]);

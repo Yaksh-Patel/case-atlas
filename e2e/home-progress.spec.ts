@@ -4,7 +4,7 @@
 // workspace can finish a case.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { isTouch, layoutFaults, THEMES, useTheme } from './helpers.ts';
+import { isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
 import { completedSeed, inProgressSeed, seed, SLUG, type Seed } from './progress-fixtures.ts';
 
 test.use({ reducedMotion: 'reduce' });
@@ -273,6 +273,7 @@ for (const theme of THEMES) {
 				}, completedSeed());
 			for (const path of ['', 'progress/'] as const) {
 				await open(page, path);
+				await settle(page);
 				const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 				const found = violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} ${n.failureSummary ?? ''}`));
 				expect.soft(found, `/${path} ${state} (${theme})`).toEqual([]);

@@ -1,7 +1,7 @@
 // axe (WCAG 2.1 A/AA) on every page, in both themes, at 1280 and on the 390 phone (DESIGN.md §9).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { PAGES, THEMES, useTheme } from './helpers.ts';
+import { PAGES, THEMES, useTheme, settle } from './helpers.ts';
 
 // Rows and panels fade in; reduced motion makes the scan see the settled page.
 test.use({ reducedMotion: 'reduce' });
@@ -11,6 +11,7 @@ test.beforeEach(({}, info) => {
 });
 
 async function scan(page: Page, state: string) {
+	await settle(page);
 	const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 	const found = violations.flatMap((v) =>
 		v.nodes.map((n) => `${v.id} (${v.impact}): ${n.target.join(' ')}\n    ${n.failureSummary?.replace(/\n/g, '\n    ')}`)

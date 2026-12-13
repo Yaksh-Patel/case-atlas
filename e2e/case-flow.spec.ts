@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { isTouch, layoutFaults, THEMES, useTheme } from './helpers.ts';
+import { isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
 import { ATTEMPT_KEY, CASE, dockFaults, expectView, isStack, meter, openCut, start, workspace } from './workspace-helpers.ts';
 
 interface Q {
@@ -366,6 +366,7 @@ for (const theme of THEMES) {
 		await useTheme(page, theme);
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		const scan = async (state: string) => {
+			await settle(page);
 			const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 			const found = violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}\n    ${n.failureSummary?.replace(/\n/g, '\n    ')}`));
 			expect.soft(found, `axe violations on ${state} (${theme})`).toEqual([]);

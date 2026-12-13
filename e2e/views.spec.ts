@@ -4,7 +4,7 @@
 // and axe at 1280 and 390 in both themes.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { isPhone, isTouch, layoutFaults, THEMES, useTheme } from './helpers.ts';
+import { isPhone, isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
 
 const GALLERY = 'gallery/';
 
@@ -206,6 +206,7 @@ test.describe('axe', () => {
 	});
 
 	async function scan(page: Page, state: string) {
+		await settle(page);
 		const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 		const found = violations.flatMap((v) =>
 			v.nodes.map((n) => `${v.id} (${v.impact}): ${n.target.join(' ')}\n    ${n.failureSummary?.replace(/\n/g, '\n    ')}`)

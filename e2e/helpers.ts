@@ -73,3 +73,16 @@ export async function layoutFaults(page: Page, touch: boolean): Promise<string[]
 		return faults;
 	}, touch);
 }
+
+/**
+ * Waits for running animations and transitions to finish (at most 2 s). Call before axe: on a slow
+ * runner it can read a colour halfway through a fade (CI caught the dock's current label at 2.95:1).
+ */
+export async function settle(page: Page) {
+	await page.evaluate(() =>
+		Promise.race([
+			Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+			new Promise((r) => setTimeout(r, 2000))
+		])
+	);
+}
