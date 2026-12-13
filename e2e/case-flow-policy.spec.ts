@@ -13,6 +13,7 @@ import { dockFaults, expectView, isStack, openCut, start } from './workspace-hel
 const SLUG = 'refund-claim-hold-rule';
 const CASE = `cases/${SLUG}/`;
 const ATTEMPT_KEY = `case-atlas:v1:attempt:${SLUG}`;
+const INDEX: { type: string }[] = JSON.parse(readFileSync(new URL('../generated/cases/index.json', import.meta.url), 'utf8'));
 
 interface Q {
 	id: string;
@@ -237,8 +238,8 @@ test('case 0002: set the hold rule, reload, lock in at the optimum, review, comp
 	await expect(page.locator(`[data-case="${SLUG}"] [data-status="completed"]`)).toContainText(String(total));
 	await page.goto('progress/');
 	await expect(page.locator('[data-ready="true"]')).toBeVisible();
-	await expect(page.locator('[data-sub]')).toHaveText('1 of 2 cases completed');
-	await expect(page.locator('[data-groups="By case type"] [data-group="POL"]')).toContainText('1/1');
+	await expect(page.locator('[data-sub]')).toHaveText(`1 of ${INDEX.length} cases completed`);
+	await expect(page.locator('[data-groups="By case type"] [data-group="POL"]')).toContainText(`1/${INDEX.filter((c) => c.type === 'POL').length}`);
 	await expect(page.locator('[data-attempts] li')).toHaveCount(1);
 	await expect(page.locator('[data-attempts] li').first().getByRole('link')).toHaveAttribute('href', `/case-atlas/${CASE}#review`);
 });

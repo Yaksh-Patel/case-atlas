@@ -1,0 +1,166 @@
+# Case 0012. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0012'
+slug: checkout-test-sample-ratio
+version: 1
+title: A checkout test with a big win
+type: EXP
+industry: payments
+difficulty: easy
+minutes: 10
+skills: [sample-ratio, experiment-readout]
+seed: 12207
+currency: USD
+company:
+  name: Corvelle
+  blurb: A payment processor for online merchants. Payers check out on its hosted payment page or inside merchants' apps.
+budget: 3
+periods: { before: Control, after: Treatment }
+
+kpis:
+  - { id: conv, label: Checkout conversion, before: conv.control, after: conv.treatment, change: conv.lift, goodWhen: up }
+  - { id: sessions, label: Sessions logged, before: sessions.control, after: sessions.treatment, change: sessions.gapRel, goodWhen: up }
+  - { id: payments, label: Payments completed, before: payments.control, after: payments.treatment, change: payments.gapRel, goodWhen: up }
+
+definitions:
+  - term: Control, treatment
+    text: "Control sessions get the old payment page; treatment sessions get the new one. Each checkout session was meant to be assigned at random, half and half, for the {{days.planned}} days of the test."
+  - term: Checkout conversion
+    text: Payments completed divided by checkout sessions logged, in each arm, over the whole test.
+  - term: Session logged
+    text: "A checkout session counted in analytics. The page sends an assignment event from the payer's device; a session whose event never arrives is not counted."
+  - term: Pages served
+    text: "The server's own count of payment pages it sent in each arm. The server picks the arm, so this count doesn't depend on the payer's device."
+  - term: In-app checkout
+    text: "Corvelle's payment page shown inside a merchant's own app. Merchants update it when they release new versions of their apps, so some run older versions."
+
+hypotheses:
+  - { id: srm, text: "Treatment's logs are missing a group of sessions, so the two arms no longer hold the same kind of payers.", truth: true, weight: 3 }
+  - { id: real, text: The new page genuinely converts better than the old one., truth: false, weight: 2 }
+  - { id: novelty, text: Payers are trying the new page out of curiosity; the lift will fade., truth: false, weight: 2 }
+  - { id: bots, text: Card-testing bots landed mostly in control and dragged its conversion down., truth: false, weight: 2 }
+  - { id: mix, text: "Randomisation happened to send more payers from large merchants, who convert higher, into treatment.", truth: false, weight: 1 }
+
+cuts:
+  - id: readout
+    title: Sessions and payments by arm
+    breaksDown: "Sessions logged, payments completed and checkout conversion in each arm, as the test dashboard shows them."
+    view: table
+    caption: From analytics, over the whole test.
+    evidence:
+      srm: [1, treatmentShort]
+    takeaway: "Treatment logged only {{srm.treatmentShare}} of all sessions against a planned half. A gap that size is not chance (sample-ratio test p {{srm.pText}}), but this cut doesn't say where the sessions went."
+
+  - id: clients
+    title: Sessions and conversion by device and app version
+    breaksDown: "Sessions logged, payments and checkout conversion in each arm, for desktop web, phone web and in-app checkout on current and older versions."
+    view: table
+    caption: Device and version as reported by the payment page.
+    evidence:
+      srm: [2, olderAppMissing]
+      real: [2, loggedSegmentsFlat]
+    takeaway: "Treatment logged no sessions at all from older in-app versions, which convert lowest ({{old.convControl}} in control). Everywhere both arms logged, they convert the same. The lift is the missing low converters, not the page."
+
+  - id: events
+    title: Pages served against sessions logged
+    breaksDown: "Payment pages the server sent in each arm, the sessions analytics logged, and the share of pages logged."
+    view: table
+    caption: The server log counts every page sent; analytics counts sessions whose assignment event arrived.
+    evidence:
+      srm: [2, servedBalanced, treatmentLoggingShort]
+    takeaway: "The server split pages evenly. Analytics logged {{logged.shareControl}} of control's pages but only {{logged.shareTreatment}} of treatment's. The imbalance is in the logging, not the assignment."
+
+  - id: days
+    title: Conversion by day of the test
+    breaksDown: Checkout conversion in each arm for each two-day block of the test.
+    view: bars
+    caption: Sessions logged in each two-day block.
+    evidence:
+      novelty: [2, liftNoFade]
+      bots: [1, noOddDays]
+    takeaway: "The gap between the arms is as large in the last days of the test as in the first. A novelty effect would shrink. No block stands out either."
+
+  - id: quality
+    title: Traffic quality by arm
+    breaksDown: "Sessions flagged as automated, payments retried after a decline, and the average payment, in each arm."
+    view: tiles
+    caption: From Corvelle's risk checks on every logged session and payment.
+    evidence:
+      bots: [2, qualityEven]
+    takeaway: Both arms saw the same share of automated traffic and retries. Bots don't explain the gap.
+
+  - id: merchants
+    title: Sessions by merchant size
+    breaksDown: Sessions logged in each arm from large, mid-size and small merchants.
+    view: table
+    caption: Merchant size by monthly payment volume.
+    evidence:
+      mix: [2, merchantSharesEven]
+    takeaway: Each arm holds the same mix of merchant sizes. Randomisation didn't favour one arm.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "The server split pages evenly. Taking control's share of pages logged as normal, how many treatment sessions are missing from analytics? Answer as a whole number of sessions."
+    unit: sessions
+    key: srm.missing
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [events]
+    wrongMethods:
+      control-gap: { label: "Took control's sessions logged minus treatment's. Close, because the pages served are nearly even, so it is accepted.", acceptable: true }
+      all-unlogged: { label: "Counted every treatment page not logged, including the normal share that never logs in any arm." }
+      half-total: { label: "Compared treatment with half of all sessions logged, a total that already lacks the missing sessions." }
+    why: "Treatment should have logged {{logged.shareControl}} of its {{served.treatment}} pages. It logged {{sessions.treatment}}, so about {{srm.missing}} sessions, {{srm.missingShare}} of what it should have logged, are missing."
+
+  - id: q2
+    type: choice
+    prompt: What does the data say about the reported lift?
+    exhibits: [clients]
+    options:
+      - id: a
+        text: Treatment lost its older in-app sessions from the logs, so the arms hold different payers
+        correct: true
+      - id: b
+        text: The new page really converts better, since p is tiny and the gap shows on every day
+        mistake: trusts-p
+        explain: "A p-value from unbalanced arms means nothing. Where both arms logged sessions, they convert the same."
+      - id: c
+        text: It is a novelty effect, as payers try the new page early on and the gain will fade
+        mistake: novelty
+        explain: The gap is as large in the last days as in the first. A novelty effect would shrink.
+      - id: d
+        text: Randomisation sent more payers from large merchants, who convert higher, into treatment
+        mistake: merchant-mix
+        explain: Both arms hold the same mix of merchant sizes. The difference is a missing device group.
+    why: "Treatment logged no older in-app sessions, which convert at {{old.convControl}}. On desktop web, phone web and current app versions, the arms convert alike ({{desktop.convControl}} against {{desktop.convTreatment}} on desktop)."
+
+  - id: q3
+    type: choice
+    prompt: What should the team do next?
+    options:
+      - id: a
+        text: Fix the assignment event on older app versions, then rerun the test from the start
+        correct: true
+      - id: b
+        text: Ship the new page now, since the lift was significant on every day of the test
+        mistake: ships-on-srm
+        explain: "The lift comes from the missing sessions. Shipping on it bets every merchant's checkout on a logging bug."
+      - id: c
+        text: Reweight treatment to an even split of sessions and report the adjusted lift instead
+        mistake: reweights
+        explain: Reweighting can't bring back sessions that were never logged. Their treatment results are unknown.
+      - id: d
+        text: Keep the test running until the sample-ratio test stops flagging the imbalance
+        mistake: waits-it-out
+        explain: The bug drops the same sessions every day. More data makes the imbalance clearer, not smaller.
+    why: "With a sample-ratio mismatch the arms aren't comparable, so no lift from this test can be trusted. Fix the event, check the split is even, and rerun."
+
+synthesis:
+  prompt: "Give the head of the checkout team your read in half a minute: can Corvelle ship the new page, and what should happen next?"
+  rubric:
+    - { id: srm, text: Checked the split of sessions before reading the lift and named the sample-ratio mismatch., weight: 3 }
+    - { id: where, text: "Found where the missing sessions are (older in-app versions) and why that inflates conversion.", weight: 2 }
+    - { id: no-trust, text: "Said the lift can't be trusted, however small the p-value.", weight: 2 }
+    - { id: rerun, text: Recommended fixing the logging and rerunning the test., weight: 2 }
+    - { id: no-patch, text: "Did not propose shipping, or patching the numbers by reweighting or dropping a segment.", weight: 1 }
+
+allowNumerals: ['In 30 seconds']

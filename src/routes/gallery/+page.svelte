@@ -42,24 +42,24 @@
 			<h3>Opened</h3>
 			<div class="cards" data-mode="open">
 				{#each c.cuts as cut, i (cut.id)}
-					<SliceCard {cut} order={i + 1} animate periods={c.periods} level={4} />
+					<SliceCard {cut} order={i + 1} animate periods={c.periods} level={4} idPrefix="c{c.id}-" />
 				{/each}
 			</div>
 
 			<h3>Review</h3>
 			<div class="cards" data-mode="review">
 				{#each byRole(c.cuts) as cut, i (cut.id)}
-					<SliceCard {cut} order={i + 1} mode="review" notOpened={i === 2} periods={c.periods} level={4} idPrefix="review-" />
+					<SliceCard {cut} order={i + 1} mode="review" notOpened={i === 2} periods={c.periods} level={4} idPrefix="c{c.id}-review-" />
 				{/each}
 			</div>
 
 			<h3>Exhibit, not opened</h3>
 			<div class="cards" data-mode="exhibit">
 				{#each firstOf(c.cuts, 'funnel') as cut (cut.id)}
-					<SliceCard {cut} mode="exhibit" notOpened periods={c.periods} level={4} idPrefix="exhibit-" />
+					<SliceCard {cut} mode="exhibit" notOpened periods={c.periods} level={4} idPrefix="c{c.id}-exhibit-" />
 				{:else}
 					{#each byRole(c.cuts).slice(0, 1) as cut (cut.id)}
-						<SliceCard {cut} mode="exhibit" notOpened periods={c.periods} level={4} idPrefix="exhibit-" />
+						<SliceCard {cut} mode="exhibit" notOpened periods={c.periods} level={4} idPrefix="c{c.id}-exhibit-" />
 					{/each}
 				{/each}
 			</div>
@@ -67,20 +67,20 @@
 			<h3>Accordion</h3>
 			<div class="cards" data-mode="collapsible">
 				{#each firstOf(c.cuts, 'table') as cut (cut.id)}
-					<SliceCard {cut} order={1} collapsible expanded={false} periods={c.periods} level={4} idPrefix="acc-" />
+					<SliceCard {cut} order={1} collapsible expanded={false} periods={c.periods} level={4} idPrefix="c{c.id}-acc-" />
 				{/each}
 				{#each firstOf(c.cuts, 'bars') as cut (cut.id)}
-					<SliceCard {cut} order={2} collapsible periods={c.periods} level={4} idPrefix="acc-" />
+					<SliceCard {cut} order={2} collapsible periods={c.periods} level={4} idPrefix="c{c.id}-acc-" />
 				{/each}
 			</div>
 
 			<h3>In a 480 px pane</h3>
 			<div class="cards pane" data-mode="pane">
 				{#each firstOf(c.cuts, 'table') as cut (cut.id)}
-					<SliceCard {cut} order={1} periods={c.periods} level={4} idPrefix="pane-" />
+					<SliceCard {cut} order={1} periods={c.periods} level={4} idPrefix="c{c.id}-pane-" />
 				{/each}
 				{#each firstOf(c.cuts, 'trend') as cut (cut.id)}
-					<SliceCard {cut} order={2} periods={c.periods} level={4} idPrefix="pane-" />
+					<SliceCard {cut} order={2} periods={c.periods} level={4} idPrefix="c{c.id}-pane-" />
 				{/each}
 			</div>
 		</section>

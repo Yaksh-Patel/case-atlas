@@ -1,0 +1,156 @@
+# Case 0006. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0006'
+slug: locker-pickups-sizing
+version: 1
+title: How many parcels will the new city's lockers take?
+type: SIZ
+industry: logistics
+difficulty: easy
+minutes: 10
+skills: [top-down-bottom-up, sanity-bounds]
+seed: 6207
+currency: USD
+company:
+  name: Fernhollow Parcel
+  blurb: A regional parcel carrier doing last-mile delivery for online retailers, with a few parcel lockers.
+budget: 3
+periods: { before: Pilot city, after: New city }
+
+kpis:
+  - { id: households, label: Households, before: households.pilot, after: households.new, change: households.change, goodWhen: up }
+  - { id: fhParcels, label: Fernhollow parcels a year, before: fhParcels.pilot, after: fhParcels.new, change: fhParcels.change, goodWhen: up }
+  - { id: stated, label: Stated locker share, before: stated.pilot, after: stated.new, change: stated.changePp, goodWhen: up }
+  - { id: banks, label: Locker banks, before: banks.pilot, after: banks.new, change: banks.change, goodWhen: up }
+
+definitions:
+  - term: Pilot city, new city
+    text: "Every exhibit compares the city where Fernhollow ran its year-long locker pilot with the new city where it plans banks. Pilot figures are for the pilot year."
+  - term: Locker pickup
+    text: One parcel collected by a customer from a locker compartment.
+  - term: Stated locker share
+    text: "The share of their parcels households said, in a survey before any lockers opened, they would collect from a locker. Averaged over households, weighted by their parcels."
+  - term: Actual locker share
+    text: Parcels collected from a locker divided by all Fernhollow parcels delivered to the city's households in the year.
+  - term: Pickups per compartment per day
+    text: Parcels collected divided by compartment-days open (compartments times days). Planners call it turns.
+
+hypotheses:
+  - { id: intent, text: The survey's stated intent overstates how many parcels households will really collect from a locker., truth: true, weight: 3 }
+  - { id: fit, text: "The pilot city is a fair guide to the new city: similar households, shopping habits and sites.", truth: true, weight: 3 }
+  - { id: promo, text: "The pilot's pickups were propped up by its launch offer, so a normal year will be lower.", truth: false, weight: 2 }
+  - { id: extra, text: "Lockers create extra parcels, so pickups come on top of today's parcel volume.", truth: false, weight: 2 }
+
+cuts:
+  - id: city
+    title: Households and parcels in both cities
+    breaksDown: "Households, the share shopping online every month, parcels per online household, Fernhollow's share of parcels and the stated locker share, in each city."
+    view: table
+    caption: "Households and shopping from the cities' household surveys; Fernhollow's share from its own volumes against market estimates."
+    evidence:
+      fit: [2, citiesAlike]
+    takeaway: "The new city is bigger, but per household it looks like the pilot city: online shopping, parcels, Fernhollow's share and stated intent are all close. The pilot is a fair guide."
+
+  - id: survey
+    title: Locker survey by home type
+    breaksDown: The stated locker share for flats, terraced and semi-detached homes and detached houses in each city.
+    view: bars
+    caption: Pilot city surveyed before its lockers opened; new city surveyed last month.
+    evidence:
+      fit: [1, statedAlike]
+    takeaway: "Households in both cities say much the same, home type by home type, and flats are keenest. A survey can't say whether they will follow through."
+
+  - id: pilot
+    title: "Pilot year: stated against actual locker use"
+    breaksDown: "Households, Fernhollow parcels, parcels collected from a locker, and the actual and stated locker share, by home type in the pilot city."
+    view: table
+    caption: Pilot year. Stated shares are from the survey before launch.
+    evidence:
+      intent: [2, actualFarBelowStated]
+    takeaway: "Pilot households collected {{actual.pilot}} of their parcels from lockers, against the {{stated.pilot}} they said before launch: a follow-through of {{follow}}, and it held in every home type. Stated intent overstates real use."
+
+  - id: quarters
+    title: Pilot pickups by quarter
+    breaksDown: "Compartment-days open, parcels collected and pickups per compartment per day in each quarter of the pilot year."
+    view: table
+    caption: The launch offer (free delivery to a locker) ran for the first quarter only.
+    evidence:
+      promo: [2, useHeldAfterOffer]
+    takeaway: "Use was lowest in the launch-offer quarter ({{turns.q1}} pickups per compartment per day) and grew after the offer ended, to {{turns.q4}}. The offer didn't prop the pilot up."
+
+  - id: volume
+    title: Parcels per household with and without lockers
+    breaksDown: "Parcels a year per online household in the pilot city and in a similar city without lockers, the year before the pilot and the pilot year."
+    view: table
+    caption: All carriers. The comparison city was chosen for its similar size and shopping habits.
+    evidence:
+      extra: [2, noExtraParcels]
+    takeaway: "Parcels per online household grew {{vol.pilotChange}} in the pilot city and {{vol.compChange}} in the city without lockers. Lockers moved parcels; they didn't add them."
+
+  - id: sites
+    title: Locker sites by type
+    breaksDown: "Locker banks at supermarkets, stations and high streets in the pilot city, against the new city's plan."
+    view: table
+    caption: Every bank has the same number of compartments.
+    evidence:
+      fit: [1, siteMixAlike]
+    takeaway: "The new plan uses the same kinds of site in about the same mix as the pilot, so the pilot's pickups per compartment are a fair guide for the new banks."
+
+questions:
+  - id: q1
+    type: choice
+    prompt: "The new city's survey says households would collect {{stated.new}} of their parcels from a locker. How should the estimate use that figure?"
+    exhibits: [pilot]
+    options:
+      - id: a
+        text: Scale it down by how far pilot households fell short of what they said
+        correct: true
+      - id: b
+        text: "Use it as it stands, since households know their own shopping habits best"
+        mistake: trusts-stated-intent
+        explain: "Pilot households said {{stated.pilot}} and did {{actual.pilot}}. People overstate what they will do, and the pilot measured by how much."
+      - id: c
+        text: "Scale it down further, because the pilot's launch offer inflated real use"
+        mistake: imagined-promo
+        explain: "Pilot use was lowest in the offer quarter and rose after it ended. There is nothing to take out."
+      - id: d
+        text: "Apply it to every parcel in the city, not only to the parcels Fernhollow carries"
+        mistake: forgets-carrier-share
+        explain: "Fernhollow's lockers take Fernhollow's parcels. It carries {{fh.new}} of the city's parcels."
+    why: "Pilot households collected {{follow}} of what they said they would ({{actual.pilot}} against {{stated.pilot}}), in every home type. Applied to the new city's {{stated.new}}, that gives a real locker share of about {{locker.shareNew}}."
+
+  - id: q2
+    type: numeric
+    prompt: About how many parcels a year will customers collect from the new city's lockers once the planned banks are open? Answer as a number of pickups a year.
+    unit: pickups a year
+    key: answer
+    tolerance: { kind: factor, full: 1.25, half: 2 }
+    exhibits: [city, pilot]
+    wrongMethods:
+      bottom-up: { label: "Used the throughput route (banks × compartments × the pilot's pickups per compartment per day × days). A valid route that lands close, so it is accepted.", acceptable: true }
+      stated: { label: "Took the survey's stated share at face value." }
+      all-parcels: { label: "Applied the locker share to every parcel in the city, not only Fernhollow's." }
+      per-day: { label: Gave pickups a day instead of a year. }
+    why: "Households route: {{households.new}} households × {{online.new}} online × {{perHh.new}} parcels × {{fh.new}} Fernhollow × {{stated.new}} stated × {{follow}} follow-through = {{topDown}}. The throughput route, {{banks.new}} banks × {{compartments}} compartments × {{turns.pilot}} pickups a day × {{days}} days, gives {{bottomUp}}: the two agree within ×{{routes.ratio}}."
+
+  - id: q3
+    type: ranking
+    prompt: "Rank these slips by how far each would throw the yearly estimate off, furthest first. Measure each as a multiple of the right answer, whichever way it errs."
+    quantity: Times off the right answer
+    direction: desc
+    items:
+      - { id: perBank, text: "On the throughput route, read pickups per compartment per day as pickups per bank", value: rank.perBank }
+      - { id: carrier, text: "Forget that Fernhollow carries only part of the city's parcels", value: rank.carrier }
+      - { id: stated, text: "Take the survey's stated locker share at face value", value: rank.stated }
+      - { id: households, text: "Count every household, not only those that shop online", value: rank.households }
+    why: "Reading turns per bank divides by the {{compartments}} compartments, ×{{rank.perBank}} too low. Dropping Fernhollow's share is ×{{rank.carrier}} too high and stated intent ×{{rank.stated}}. Counting every household is only ×{{rank.households}}: the factors that are far from one matter most."
+
+synthesis:
+  prompt: "Give the Head of Network Planning your estimate as you would say it in half a minute: the number, how you got it, and how sure you are."
+  rubric:
+    - { id: number, text: Gave one yearly figure close to the households route's., weight: 2 }
+    - { id: discount, text: "Scaled the stated intent down by the pilot's follow-through, rather than taking it at face value.", weight: 3 }
+    - { id: two-routes, text: "Checked it with a second route (pilot throughput on the planned banks) and said how close they are.", weight: 2 }
+    - { id: bounds, text: Named a sanity bound the estimate sits inside., weight: 2 }
+    - { id: no-promo, text: Did not cut the estimate for a launch-offer effect that the pilot data rules out., weight: 1 }
+
+allowNumerals: ['In 30 seconds']

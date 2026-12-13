@@ -1,0 +1,215 @@
+# Case 0003. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0003'
+slug: promoted-listing-bid-test
+version: 1
+title: A bidding test that looks too good
+type: EXP
+industry: ecommerce
+difficulty: hard
+minutes: 22
+skills: [interference, cannibalisation, experiment-design]
+seed: 3207
+currency: USD
+company:
+  name: Brindlemart
+  blurb: A general-merchandise marketplace. Sellers can pay to promote their listings in sponsored search slots.
+budget: 4
+periods: { before: Pre-period, after: Test period }
+
+kpis:
+  - { id: sponsored, label: Sponsored clicks, before: sponsored.before, after: sponsored.after, change: sponsored.change, goodWhen: up }
+  - { id: organic, label: Organic clicks, before: organic.before, after: organic.after, change: organic.change, goodWhen: up }
+  - { id: orders, label: Orders, before: orders.before, after: orders.after, change: orders.change, goodWhen: up }
+  - { id: gmv, label: Gross merchandise value, before: gmv.before, after: gmv.after, change: gmv.change, goodWhen: up }
+
+definitions:
+  - term: Pre-period, test period
+    text: The test period is the fortnight the test ran. The pre-period is the fortnight before it, when every listing used the old rules.
+  - term: Enrolled listing
+    text: "Every promoted listing in the home and kitchen categories when the test began. A hash of the listing's id put each one in treatment or control. Clicks, orders, GMV and ad revenue in this case count enrolled listings only."
+  - term: Sponsored and organic clicks
+    text: "A sponsored click is a click on a listing's ad in a sponsored slot, and the seller pays for it. An organic click is a click on the same listing in the ordinary results, which is free."
+  - term: Head and broad queries
+    text: "A head query is a frequent, specific search, often a brand and product name. A broad query is a general one, such as a type of item."
+  - term: Ad revenue
+    text: "What sellers pay Brindlemart for sponsored clicks. Each click costs the clearing price of its auction, never less than the reserve price."
+
+hypotheses:
+  - { id: interference, text: "Treated and control listings bid in the same auctions, so part of treatment's gain is control's loss and the gap overstates the effect.", truth: true, weight: 3 }
+  - { id: cannibal, text: "Treated listings' extra sponsored clicks replace organic clicks they would have had for free, so little GMV is added.", truth: true, weight: 3 }
+  - { id: srm, text: "The random split broke (a sample-ratio mismatch), so the two arms are not comparable.", truth: false, weight: 2 }
+  - { id: novelty, text: The lift is a novelty spike that is already fading., truth: false, weight: 1 }
+  - { id: buyer-harm, text: "Pricier, pushier ads put buyers off, so they bought less and cancelled out the gain.", truth: false, weight: 2 }
+  - { id: season, text: The spring banner or seasonal demand moved the test fortnight., truth: false, weight: 1 }
+
+cuts:
+  - id: readout
+    title: Test readout by arm
+    breaksDown: Listings in each arm, and their ad revenue and GMV in the test period, in total and per listing.
+    view: table
+    caption: "Test period only. If assignment worked as planned, a split at least this uneven would turn up {{srm.p}} of the time."
+    evidence:
+      srm: [2, srmPasses]
+      cannibal: [1, gmvLiftSmall]
+    takeaway: "The split is clean ({{srm.controlShare}} against {{srm.treatmentShare}}) and treated listings earn {{naive.adrevLift|pct1}} more ad revenue each. Read alone, it looks like a win. But their GMV per listing is only {{naive.gmvLift}} against control's, so the extra ad spend bought little extra in sales. And the gap compares two groups that bid against each other."
+
+  - id: trend
+    title: Daily ad revenue per listing by arm
+    breaksDown: Ad revenue per listing each day for control and treatment listings, over the pre-period and the test.
+    view: trend
+    caption: "Each day's ad revenue per listing, as an index of the pre-period's daily average for all enrolled listings."
+    evidence:
+      novelty: [2, liftSteady]
+      interference: [1, controlDropsAtLaunch]
+    takeaway: "The arms track each other through the pre-period. From the first day of the test, treatment sits higher and control sits lower than before, and both gaps hold for the whole fortnight: no novelty fade. Control's fall ({{control.adrevDrop}} against its own pre-period) fits interference, but on its own a seasonal dip could look the same."
+
+  - id: auctions
+    title: Sponsored clicks and cost per click by arm
+    breaksDown: "Sponsored clicks, ad revenue and average cost per click for each arm, in the pre-period and the test period."
+    view: table
+    caption: Cost per click is ad revenue divided by sponsored clicks, in cents.
+    evidence:
+      interference: [2, controlClicksDown, controlCpcUp, controlLossLarge]
+    takeaway: "Nothing changed for control listings, yet their sponsored clicks fell {{control.clicksDrop}} and their cost per click rose {{control.cpcChange|pct1}}. Control's lost clicks equal {{control.lossShare}} of treatment's gain: treatment won slots from control in the same auctions and pushed up the price. Both arms together earned only {{market.adrevChange|pct1}} more than in the pre-period."
+
+  - id: queries
+    title: Clicks and orders by query type and arm
+    breaksDown: "Sponsored clicks, organic clicks and orders on head and broad queries, for each arm, in both periods."
+    view: table
+    caption: Orders are counted against the query type of the click that led to them.
+    evidence:
+      cannibal: [2, headOrganicOffsets, broadIncremental]
+    takeaway: "On head queries, treated listings lost {{cannibal.headPer100}} organic clicks for every hundred extra sponsored clicks: buyers who would have clicked the listing for free now click its ad. On broad queries they lost only {{cannibal.broadPer100}}, so those clicks are new traffic, and treated listings' broad-query orders rose."
+
+  - id: sellers
+    title: Ad spend against GMV by seller size
+    breaksDown: "Ad spend and GMV for small and large sellers in each arm, and ad spend as a share of GMV."
+    view: table
+    caption: Small sellers have fewer than fifty live listings. Ad spend is the ad revenue Brindlemart earns from them.
+    evidence:
+      cannibal: [1, treatedSpendOutpacesGmv]
+      interference: [1, controlSpendDown]
+    takeaway: "Treated listings' ad spend grew far faster than their GMV, so most of the extra clicks bought no extra sales. Small treated sellers now spend {{small.shareTreatAfter}} of their GMV on ads, up from {{small.shareTreatBefore}}. Control sellers spent less, which fits losing slots to treatment but doesn't prove it."
+
+  - id: buyers
+    title: Buyer searches, clicks and orders
+    breaksDown: "Search sessions in the test categories, sessions with a click on an enrolled listing, and orders."
+    view: funnel
+    caption: Buyers are not randomised. These count every buyer session in the test categories.
+    evidence:
+      buyer-harm: [2, buyerConversionHeld, clickRateHeld]
+      season: [1, sessionsFlat]
+    takeaway: "Buyers searched, clicked and bought at much the same rates in both periods. The ads did not put buyers off, so that is not why GMV stayed flat. Searches held steady too."
+
+  - id: demand
+    title: Category demand and prices
+    breaksDown: "Home and kitchen searches against last year, active buyers, average listed price and new listings, pre-period against test."
+    view: tiles
+    caption: The spring-cleaning banner ran for the whole test period.
+    evidence:
+      season: [2, demandFlat]
+    takeaway: Nothing moved beyond normal noise. The banner and the season did not shift demand.
+
+questions:
+  - id: q1
+    type: choice
+    prompt: "The readout compares treated listings with control listings in the test period. Why does that gap overstate what the algorithm would add if every listing had it?"
+    exhibits: [readout, auctions]
+    options:
+      - id: a
+        text: "Treatment and control bid in the same auctions, so part of treatment's gain is control's loss"
+        correct: true
+      - id: b
+        text: The split came out uneven, so the treatment arm happened to get more of the busy listings
+        mistake: blames-srm
+        explain: "The split is {{srm.controlShare}} against {{srm.treatmentShare}}; a split this uneven turns up {{srm.p}} of the time by chance. A clean split says nothing about interference."
+      - id: c
+        text: "Sellers and buyers reacted to something new, and the gap will shrink once the novelty wears off"
+        mistake: novelty
+        explain: The daily gap is as wide in the second week as in the first. There is no fade to wait for.
+      - id: d
+        text: "The spring banner lifted demand in the test fortnight, and treated listings caught most of it"
+        mistake: seasonality
+        explain: "Demand, searches and buyers were flat. And a seasonal lift would raise both arms, not push control below its own pre-period."
+    why: "Control's sponsored clicks fell {{control.clicksDrop}} and its cost per click rose, though nothing changed for it. The gap adds control's loss to treatment's gain, which a full rollout would never produce: there would be no untreated listings to take slots from."
+
+  - id: q2
+    type: numeric
+    prompt: "Treat the two arms as one market: add them together and compare the test period with the pre-period. By how much did ad revenue on enrolled listings change? Answer in percent, positive for a rise, to one decimal place."
+    unit: '%'
+    key: market.adrevChangePct
+    tolerance: { kind: abs, full: 0.2, half: 0.5 }
+    exhibits: [auctions]
+    wrongMethods:
+      naive-gap: { label: "Gave the readout's gap between treatment and control per listing, which counts control's loss as a gain." }
+      treatment-only: { label: Compared the treatment arm alone with its own pre-period. }
+      diff-in-diff: { label: "Took treatment's change minus control's change, which still counts control's loss as a gain." }
+      control-only: { label: Compared the control arm alone with its own pre-period. }
+    why: "Both arms together earned {{market.adrevChange|pct1}} more, with half the listings treated, against a readout gap of {{naive.adrevLift|pct1}}. In the model, treating every listing would add {{world.adrevLift|pct1}}: the readout overstates the real effect by a factor of {{naive.overstate}}."
+
+  - id: q3
+    type: numeric
+    prompt: "Compare treated listings on head queries with their own pre-period. For every hundred extra sponsored clicks they won, how many organic clicks did they lose? Answer in organic clicks, to the nearest whole click."
+    unit: clicks
+    key: cannibal.headPer100
+    tolerance: { kind: abs, full: 2, half: 5 }
+    exhibits: [queries]
+    wrongMethods:
+      all-queries: { label: "Pooled head and broad queries, which hides how differently they behave." }
+      relative: { label: "Divided the percentage drop in organic clicks by the percentage rise in sponsored clicks, so the much larger organic base shrinks the answer." }
+      broad-only: { label: Read the broad-query rows instead of the head-query rows. }
+    why: "On head queries {{cannibal.headPer100}} of every hundred extra sponsored clicks replace an organic click the listing had for free; on broad queries only {{cannibal.broadPer100}} do. Head-query ads mostly make sellers pay for traffic they already had."
+
+  - id: q4
+    type: choice
+    prompt: The team will re-test before deciding. Which design measures what a full rollout would do?
+    options:
+      - id: a
+        text: "Randomise whole category-and-region clusters, or switch it on and off by time, and judge on total GMV"
+        correct: true
+      - id: b
+        text: "Keep the listing split but treat only a tenth of listings, so the control arm is barely disturbed"
+        mistake: smaller-share
+        explain: "Treated and control listings would still meet in the same auctions. Control would be disturbed less, but the gap would still count slots taken from control as gains."
+      - id: c
+        text: "Randomise buyers instead of listings, and judge the test on ad revenue per buyer over a fortnight"
+        mistake: ad-revenue-goal
+        explain: "Sellers' budgets are still shared across both arms, and ad revenue rewards exactly the clicks that replaced free organic ones. The goal is total GMV, with ad revenue beside it."
+      - id: d
+        text: "Switch it on for every listing, and compare the next fortnight with the fortnight before it"
+        mistake: pre-post
+        explain: A before-and-after comparison has no control at all. Any change in demand would be read as the algorithm.
+    why: "Interference stays inside a cluster when whole markets are treated or not (or when time blocks alternate, a switchback). Comparing treated with untreated markets measures the world-diff, and total GMV catches cannibalisation that ad revenue hides."
+
+  - id: q5
+    type: choice
+    prompt: What should Brindlemart do with the algorithm now?
+    exhibits: [queries, sellers]
+    options:
+      - id: a
+        text: "Turn it on for broad queries only, confirm with a cluster re-test, and watch small sellers' ad costs"
+        correct: true
+      - id: b
+        text: "Ship it to every listing now: the lift is large, significant and the split was clean"
+        mistake: trusts-biased-readout
+        explain: "The lift is inflated by interference. A full rollout adds {{world.adrevLift|pct1}} in ad revenue in the model, not {{naive.adrevLift|pct1}}, and the {{world.adrevHeadShare}} of it from head queries brings no extra GMV at all."
+      - id: c
+        text: "Drop it entirely: GMV did not move in the test, so it adds nothing worth keeping"
+        mistake: ignores-broad-gain
+        explain: "On broad queries the extra sponsored clicks are new traffic and bring real sales. Dropping it throws that away with the head-query problem."
+      - id: d
+        text: "Ship it to small sellers first, since they gain the most from extra sponsored clicks"
+        mistake: wrong-segment
+        explain: "Small sellers take the steepest rise in ad cost: at full rollout their ad spend goes from {{world.smallShareNone}} to {{world.smallShareAll}} of their GMV, against {{world.largeShareNone}} to {{world.largeShareAll}} for large sellers."
+    why: "Broad queries add real GMV ({{world.gmvBroad}} a fortnight at full rollout in the model). Head queries add ad revenue only by charging sellers for clicks they had for free, which falls hardest on small sellers."
+
+synthesis:
+  prompt: "Give the head of the ads team your read, as you would say it out loud in half a minute: what did the algorithm really add, and what should happen next?"
+  rubric:
+    - { id: interference, text: "Explained that treated and control listings share auctions, so the readout's gap counts control's losses as gains.", weight: 3 }
+    - { id: sized, text: Put numbers on the readout's lift and on the market-level or corrected effect., weight: 2 }
+    - { id: cannibal, text: "Said head-query ads mostly replaced free organic clicks, while broad queries added real sales.", weight: 2 }
+    - { id: redesign, text: "Proposed a re-test randomised by cluster or by time, judged on total GMV.", weight: 2 }
+    - { id: no-ship, text: Did not recommend shipping to every listing on the strength of the readout., weight: 1 }
+
+allowNumerals: ['In 30 seconds']

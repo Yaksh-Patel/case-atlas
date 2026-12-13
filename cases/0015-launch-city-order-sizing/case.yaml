@@ -1,0 +1,167 @@
+# Case 0015. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0015'
+slug: launch-city-order-sizing
+version: 1
+title: How many food orders will the launch city do?
+type: SIZ
+industry: ride-food
+difficulty: medium
+minutes: 15
+skills: [top-down-bottom-up, sanity-bounds]
+seed: 15207
+currency: USD
+company:
+  name: Hustlebee
+  blurb: A two-sided app for rides and restaurant food delivery in mid-sized cities. It opens one new city at a time.
+budget: 4
+periods: { before: Pilot city, after: Launch city }
+
+kpis:
+  - { id: adults, label: Adults, before: adults.pilot, after: adults.launch, change: adults.change, goodWhen: up }
+  - { id: phone, label: Adults with a smartphone, before: phone.pilot, after: phone.launch, change: phone.changePp, goodWhen: up }
+  - { id: rest, label: Restaurants, before: rest.pilot, after: rest.launch, change: rest.change, goodWhen: up }
+
+definitions:
+  - term: Weekly orders
+    text: Completed food orders in an average week of the twelfth month after launch.
+  - term: Monthly customer
+    text: An adult who orders food on Hustlebee at least once a month.
+  - term: Survey intent
+    text: "The share of adults with a smartphone who say they would order food delivery at least monthly. The pilot city ran the same survey a year before its launch."
+  - term: Partner restaurant
+    text: "A restaurant live on Hustlebee. Orders a week per partner is the pilot's average in its twelfth month."
+  - term: Pilot city, launch city
+    text: "The pilot launched a year ago in the same region. The launch city goes live next quarter."
+
+hypotheses:
+  - { id: intent, text: "Survey answers overstate real ordering, so the launch survey needs scaling by what pilot residents actually did.", truth: true, weight: 3 }
+  - { id: join, text: "Only a minority of restaurants will join, at rates that differ by type, so counting every restaurant overstates it.", truth: true, weight: 3 }
+  - { id: slow-ramp, text: "A year in is too early: the pilot kept growing well past its first year, so the launch city will be far from mature.", truth: false, weight: 2 }
+  - { id: richer, text: "Launch-city residents are better off and will order more often than the pilot's.", truth: false, weight: 1 }
+
+cuts:
+  - id: census
+    title: Census profile of the two cities
+    breaksDown: "Adults, smartphone ownership, median household income and median adult age, pilot city against launch city."
+    view: tiles
+    caption: From the national census and a telecoms survey. Income is an index with the pilot city at a hundred.
+    evidence:
+      richer: [2, incomeSimilar]
+    takeaway: "Incomes are within a few points of each other ({{income.launch}} against a hundred). The launch city is younger and has more adults, but it is not richer. That decoy is ruled out."
+
+  - id: spend
+    title: Eating out in the two cities
+    breaksDown: "Household spend on eating out, the average restaurant bill and the share of households eating out weekly."
+    view: tiles
+    caption: From a household spending survey run in both cities last year.
+    evidence:
+      richer: [2, spendSimilar]
+    takeaway: People in the two cities spend about the same on eating out and eat out about as often. Nothing here says launch-city residents will order more.
+
+  - id: survey
+    title: Ordering-intent survey by age
+    breaksDown: "Each city's adults by age band, and the share in each band who say they would order at least monthly."
+    view: table
+    caption: Adults with a smartphone. The pilot city's survey ran a year before its launch; the launch city's ran last month.
+    evidence:
+      intent: [1, launchIntentHigh]
+    takeaway: "{{said.launch}} of the launch city's smartphone adults say they would order monthly, more than the pilot's {{said.pilot}} because the city is younger. That is far above what mature cities see, which hints at overstatement but can't measure it."
+
+  - id: pilot
+    title: "Pilot city: said against did"
+    breaksDown: "For each age band, the share who said they would order monthly before launch, the share who did a year in, and how often they order."
+    view: table
+    caption: Adults with a smartphone. Behaviour is from Hustlebee's own orders in the pilot's twelfth month.
+    evidence:
+      intent: [2, intentOverstates]
+    takeaway: "A year in, {{did.pilot}} of pilot adults order monthly against the {{said.pilot}} who said they would: a ratio of {{ratio.all}}. Survey answers roughly double real ordering, so the launch survey must be scaled down."
+
+  - id: restaurants
+    title: Restaurants by type
+    breaksDown: "Restaurants in each city by type, the pilot's share of each type on Hustlebee a year in, and the pilot's orders a week per partner restaurant."
+    view: table
+    caption: Restaurant counts from the business register. Partner orders are the pilot's twelfth-month weekly average.
+    evidence:
+      join: [2, joinMinority]
+    takeaway: "Only {{pilot.joinRate}} of the pilot's restaurants joined, from most quick-service places to almost no fine dining. Each partner does about {{pilot.opw}} orders a week. A bottom-up route must apply these by type."
+
+  - id: ramp
+    title: "Pilot city: weekly orders over its first year"
+    breaksDown: Average weekly orders in each month since the pilot launched.
+    view: trend
+    caption: Completed orders, averaged over the weeks of each month.
+    evidence:
+      slow-ramp: [2, plateau]
+    takeaway: "The pilot was at {{ramp.month6}} of its twelfth-month level by month six and {{ramp.month9}} by month nine. It levelled off inside the year, so a year-one figure is close to mature. The slow-ramp worry is ruled out."
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "A year after launch, what share of the launch city's adults with a smartphone will order at least monthly? Scale the launch survey's all-adults figure by the pilot's ratio of adults who ordered a year in to adults who said they would. Answer in percent, to one decimal place."
+    unit: '%'
+    key: mature.sharePct
+    tolerance: { kind: abs, full: 0.3, half: 0.8 }
+    exhibits: [survey, pilot]
+    wrongMethods:
+      face-value: { label: Took the launch survey at face value. }
+      pilot-as-is: { label: "Used the pilot's share as it is, ignoring that launch-city adults said yes more often." }
+      subtract-gap: { label: "Subtracted the pilot's gap in percentage points instead of scaling by its ratio." }
+    why: "{{said.launch}} said yes; the pilot's ratio is {{did.pilot}} ÷ {{said.pilot}} = {{ratio.all}}. So about {{mature.share}} will really order monthly."
+
+  - id: q2
+    type: numeric
+    prompt: "Estimate the launch city's weekly food orders a year after launch. Any sound route works, and sizing answers are scored on how close they are as a ratio. Answer in orders a week, as a whole number."
+    unit: orders a week
+    key: size.answer
+    tolerance: { kind: factor, full: 1.25, half: 1.6 }
+    exhibits: [census, survey, pilot, restaurants]
+    wrongMethods:
+      face-value: { label: Took the survey at face value instead of scaling it by the pilot's said-against-did ratio. }
+      all-restaurants: { label: "Counted every restaurant, as if all of them would join." }
+      monthly: { label: Forgot to turn orders a month into orders a week. }
+    why: "Top-down gives {{size.topDown}} and bottom-up {{size.bottomUp}}; the estimate is their geometric mean, {{size.answer}}. Either route alone earns full credit."
+
+  - id: q3
+    type: choice
+    prompt: "The general manager says new cities take years to mature, so the year-one figure should be about half the mature one. What does the pilot data say?"
+    exhibits: [ramp]
+    options:
+      - id: a
+        text: The pilot levelled off within a year, so a year-one figure is close to mature
+        correct: true
+      - id: b
+        text: "Halve the estimate anyway: new cities take years to mature, whatever one pilot shows"
+        mistake: ignores-evidence
+        explain: "The pilot is the best evidence there is for this region, and it was at {{ramp.month9}} of its year-one level by month nine."
+      - id: c
+        text: "Raise the estimate: launch-city adults are better off and will order more"
+        mistake: richer-decoy
+        explain: Incomes and eating-out spend are within a few percent of the pilot's. Being younger raises survey intent, which the estimate already uses.
+      - id: d
+        text: "Raise the estimate: the pilot grew fast all year, so carry that growth on"
+        mistake: extrapolates-early-growth
+        explain: The fast growth was in the first few months. From month nine the pilot was nearly flat.
+    why: "The pilot reached {{ramp.month6}} of its twelfth-month level by month six. Year one is close to mature, so no haircut for a slow ramp."
+
+  - id: q4
+    type: ranking
+    prompt: Rank these slips by how much each would inflate a weekly estimate, largest first.
+    quantity: Factor by which the slip inflates the estimate
+    direction: desc
+    items:
+      - { id: weekly, text: Forgetting to turn orders a month into orders a week, value: slip.weekly }
+      - { id: restaurants, text: Counting every restaurant as a partner, value: slip.allRestaurants }
+      - { id: survey, text: Taking the survey answers at face value, value: slip.faceValue }
+      - { id: phones, text: Counting every adult instead of those with a smartphone, value: slip.noPhones }
+    why: "Monthly to weekly is ×{{slip.weekly}}. Counting every restaurant inflates the bottom-up route ×{{slip.allRestaurants}}, because only {{pilot.joinRate}} join. Face-value intent inflates the top-down route ×{{slip.faceValue}}. Ignoring smartphones costs only ×{{slip.noPhones}}, since most adults have one."
+
+synthesis:
+  prompt: Give the finance lead your estimate in half a minute. What number, how you got it, and why you trust it?
+  rubric:
+    - { id: two-routes, text: "Built two independent routes (people, and restaurants) and compared them.", weight: 2 }
+    - { id: scaled, text: "Scaled the survey down by the pilot's said-against-did ratio instead of taking it at face value.", weight: 3 }
+    - { id: joined, text: "Counted only the restaurants likely to join, by type.", weight: 2 }
+    - { id: bounds, text: Checked the answer against at least one sanity bound., weight: 1 }
+    - { id: no-haircut, text: "Did not halve the estimate for a slow ramp; the pilot levelled off within the year.", weight: 2 }
+
+allowNumerals: ['In 30 seconds']

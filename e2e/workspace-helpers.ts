@@ -1,9 +1,12 @@
 // Helpers for the case workspace specs (chunk 5). The shared ones (layoutFaults, isTouch,
 // useTheme) stay in helpers.ts.
+import { readFileSync } from 'node:fs';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 
 export const CASE = 'cases/checkout-conversion-drop/';
 export const ATTEMPT_KEY = 'case-atlas:v1:attempt:checkout-conversion-drop';
+/** Case 0001's current version, from the built JSON (bumped whenever its figures change). */
+export const CASE_VERSION: number = JSON.parse(readFileSync(new URL('../generated/cases/checkout-conversion-drop.json', import.meta.url), 'utf8')).version;
 /** Case 0001's cuts, in the order the specs open them. */
 export const CUTS = ['platform', 'funnel', 'gateway', 'buyers', 'tiers', 'supply', 'demand'] as const;
 export const CUT_TITLES: Record<string, string> = {

@@ -1,0 +1,186 @@
+# Case 0010. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0010'
+slug: authorisation-rate-drop
+version: 1
+title: The authorisation rate fell week on week
+type: RCA
+industry: payments
+difficulty: medium
+minutes: 15
+skills: [mix-vs-rate, rule-outs]
+seed: 10207
+currency: USD
+company:
+  name: Corvelle
+  blurb: A payment processor for online merchants, routing card payments to the networks and issuing banks.
+budget: 4
+periods: { before: Last week, after: This week }
+
+kpis:
+  - { id: auth, label: Authorisation rate, before: auth.before, after: auth.after, change: auth.changeBps, goodWhen: up }
+  - { id: attempts, label: First attempts, before: attempts.before, after: attempts.after, change: attempts.growth, goodWhen: up }
+  - { id: approved, label: Approved payments, before: approved.before, after: approved.after, change: approved.growth, goodWhen: up }
+  - { id: value, label: Approved payment value, before: value.before, after: value.after, change: value.growth, goodWhen: up }
+
+definitions:
+  - term: Authorisation rate
+    text: "Approved first attempts divided by first attempts, all merchants, in the same week. A retry of a declined payment is not a new attempt."
+  - term: This week, last week
+    text: This week is the Monday-to-Sunday week just ended; last week is the seven days before it.
+  - term: Cross-border
+    text: "A card issued in a different country from the merchant's. Domestic cards are issued in the merchant's own country."
+  - term: Do not honour
+    text: A generic decline code. The issuer refuses the payment without giving a reason.
+  - term: Acquiring connection
+    text: "The route a payment takes from Corvelle to the card network. Corvelle has two, North and South, and chooses one for each card by rules it sets."
+
+hypotheses:
+  - { id: mix, text: "More of the week's payments were cross-border, which have always authorised lower, so the blended rate fell without any segment getting worse.", truth: true, weight: 3 }
+  - { id: routing, text: Issuer C began declining its cards once Corvelle routed them through the South connection., truth: true, weight: 3 }
+  - { id: everywhere, text: Issuers across the board tightened their approvals this week., truth: false, weight: 2 }
+  - { id: issuer-rules, text: "Issuer C tightened its own risk rules, so it declines more of its cards whatever route they take.", truth: false, weight: 2 }
+  - { id: fraud-attack, text: A card-testing attack flooded Corvelle with payments that issuers declined as suspected fraud., truth: false, weight: 2 }
+  - { id: outage, text: A network or gateway outage caused a wave of technical declines., truth: false, weight: 1 }
+
+cuts:
+  - id: region
+    title: Attempts and approvals by card origin
+    breaksDown: First attempts, approvals and authorisation rate for domestic and cross-border cards, this week against last.
+    view: table
+    caption: Shares are of all first attempts in the week.
+    evidence:
+      mix: [2, crossShareUp, crossAuthLower]
+      everywhere: [1, crossRateFlat]
+    takeaway: "Cross-border cards rose from {{cross.shareBefore}} to {{cross.shareAfter}} of attempts, and they authorise far lower than domestic cards. Their own rate held. The domestic rate fell, which mix alone can't explain."
+
+  - id: issuer
+    title: Authorisation rate by issuer
+    breaksDown: First attempts, approvals and authorisation rate for the three largest domestic issuers, the other domestic issuers and issuers abroad.
+    view: table
+    caption: Issuers are the cardholders' banks. Issuers abroad are every bank outside the merchant's country.
+    evidence:
+      routing: [1, issuerCDown]
+      issuer-rules: [1, issuerCDown]
+      everywhere: [2, otherIssuersFlat]
+      mix: [1, abroadAttemptsUp]
+    takeaway: "Issuer C fell from {{issuerC.rateBefore}} to {{issuerC.rateAfter}}; every other issuer held steady. Something changed for Issuer C's cards, but this cut can't say whether Issuer C or Corvelle changed it."
+
+  - id: routing
+    title: Authorisation rate by acquiring connection
+    breaksDown: First attempts, approvals and authorisation rate on the North and South connections, for Issuer C, other domestic cards and cross-border cards.
+    view: table
+    caption: "Issuer C's cards went through North until the routing change on {{routing.day}}."
+    evidence:
+      routing: [2, southCLow, northCFlat]
+      issuer-rules: [2, northCFlat, southOthersFlat]
+    takeaway: "Issuer C's cards on South approve at {{route.southC}}, against {{route.northC}} on North in the same week. Its North rate is unchanged and other cards are fine on South. The route is the problem, not Issuer C's rules."
+
+  - id: declines
+    title: Authorisation outcomes by decline code
+    breaksDown: The share of first attempts approved or declined for each reason, for domestic and cross-border cards.
+    view: table
+    caption: Each column sums to all first attempts in its group.
+    evidence:
+      fraud-attack: [2, fraudFlatByRegion]
+      outage: [1, technicalFlatByRegion]
+      routing: [1, domesticDnhUp]
+    takeaway: "Suspected-fraud declines are flat for both groups, so there was no card-testing wave. Technical declines are flat too. The only change is more do-not-honour declines on domestic cards, from {{dnh.domBefore}} to {{dnh.domAfter}}."
+
+  - id: merchant
+    title: The outdoor-gear merchant against all others
+    breaksDown: First attempts, cross-border attempts and authorisation rate for the outdoor-gear merchant and for every other merchant.
+    view: table
+    caption: The outdoor-gear merchant is Corvelle's largest merchant by attempts this week.
+    evidence:
+      mix: [1, outdoorCrossUp]
+    takeaway: "The merchant's new sales abroad made most of its attempts cross-border this week, so its blended rate fell. That is where the mix shift came from, but this cut alone doesn't show how cross-border cards authorise elsewhere."
+
+  - id: health
+    title: Gateway and network health
+    breaksDown: Gateway uptime, median network response time, gateway errors and network timeouts, this week against last.
+    view: tiles
+    caption: From Corvelle's gateway monitoring, all connections.
+    evidence:
+      outage: [2, healthFlat]
+    takeaway: Nothing moved beyond normal weekly noise. There was no outage.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "Holding each group's authorisation rate at last week's level, how much of the change in the blended rate comes from the shift between domestic and cross-border cards? Answer in basis points, negative for a drop, to the nearest whole number."
+    unit: bps
+    key: decomp.mixBps
+    tolerance: { kind: abs, full: 3, half: 8 }
+    exhibits: [region]
+    wrongMethods:
+      new-rates: { label: "Weighted the share change by this week's rates instead of last week's. A valid convention that differs only slightly, so it is accepted.", acceptable: true }
+      whole-drop: { label: "Gave the whole change in the blended rate, as if mix explained all of it." }
+      rate-effect: { label: Gave the within-group (rate) part instead of the mix part. }
+    why: "Mix is each group's change in share times its old rate, summed. It is {{decomp.mixBps}} of the {{decomp.totalBps}} change; the rest, {{decomp.rateBps}}, is domestic cards authorising worse."
+
+  - id: q2
+    type: choice
+    prompt: Set the mix shift aside. Which statement about the rest of the fall does the data support?
+    exhibits: [issuer, routing]
+    options:
+      - id: a
+        text: Issuer C declines its cards sent through South, coded as do not honour
+        correct: true
+      - id: b
+        text: Issuers across the board have tightened their approvals this week
+        mistake: blames-everyone
+        explain: Every issuer except Issuer C held its rate. A broad tightening would show everywhere.
+      - id: c
+        text: Issuer C has tightened its own risk rules for every one of its cards
+        mistake: blames-issuer
+        explain: "Issuer C's cards still on North approve at {{route.northC}}, as before. Only the South route fails."
+      - id: d
+        text: A card-testing attack sent a wave of payments that got declined
+        mistake: chases-decoy
+        explain: Suspected-fraud declines are flat for domestic and cross-border cards. An attack would show there first.
+    why: "Issuer C's cards fail only on the South connection: {{route.southC}} against {{route.northC}} on North in the same week, with the extra declines coded do not honour."
+
+  - id: q3
+    type: numeric
+    prompt: "Issuer C's cards on North this week show what they would have done without the change. Using that rate as the baseline, about how many approvals did the South connection lose on Issuer C's cards this week? Answer as a whole number of approvals."
+    unit: approvals
+    key: route.excessDeclines
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [routing]
+    wrongMethods:
+      last-week-baseline: { label: "Used Issuer C's North rate from last week. It is close to this week's, so it is accepted.", acceptable: true }
+      all-declines: { label: "Counted every decline on South, including the ones that happen at the normal rate." }
+      all-issuer-c: { label: "Applied the gap to all of Issuer C's attempts, including those still on North." }
+    why: "Lost approvals = Issuer C's attempts on South × (North rate − South rate). The world with and without the change gives {{routing.approvalsLost}}, worth {{routing.valueLost}} of payments."
+
+  - id: q4
+    type: choice
+    prompt: What should Corvelle do first?
+    options:
+      - id: a
+        text: Send Issuer C back through North, then find what South sends wrongly
+        correct: true
+      - id: b
+        text: Ask the outdoor merchant to slow its sales abroad until the rate recovers
+        mistake: cuts-good-volume
+        explain: "Its cross-border payments added {{outdoor.incrementalApprovals}} approvals this week. Slowing them lifts the ratio and loses real sales."
+      - id: c
+        text: Retry every do-not-honour decline at once through the South route
+        mistake: retries-blindly
+        explain: Retrying through the route that causes the declines mostly fails again and floods the issuer with repeats.
+      - id: d
+        text: Tighten the fraud rules on every card to fend off the card attack
+        mistake: chases-decoy
+        explain: There is no attack in the data. Tighter rules would block genuine payments on top of the routing loss.
+    why: "Reverting the routing recovers about {{routing.approvalsLost}} approvals a week at once. The cross-border mix is extra business, not a fault."
+
+synthesis:
+  prompt: "Give the Head of Payments your read as you would say it out loud in half a minute. What happened, why, and what should Corvelle do this week?"
+  rubric:
+    - { id: split, text: Separated the cross-border mix shift from the real drop at Issuer C., weight: 3 }
+    - { id: sized, text: "Put a number on each part (in basis points, approvals or money).", weight: 2 }
+    - { id: mechanism, text: "Named the mechanism (the South routing for Issuer C's cards), not only the issuer.", weight: 2 }
+    - { id: revert, text: Recommended reverting the routing first and fixing the South connection before trying again., weight: 2 }
+    - { id: keep-volume, text: Did not propose slowing the merchant's cross-border sales to lift the ratio., weight: 1 }
+
+allowNumerals: ['In 30 seconds']

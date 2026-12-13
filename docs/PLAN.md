@@ -31,7 +31,7 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
 | 6 | Question types + scoring, model answer, self-grade rubric ✅ | Opus | |
 | 7 | Policy simulator component (POL/PRC cases) ✅ | Opus | |
 | 8 | Progress store (localStorage), home, progress page ✅ | Opus | |
-| 9 | Content batch 1: ~15 cases, industries 1–5 (parallel writers) | Opus write | ✅ review |
+| 9 | Content batch 1: 15 cases, industries 1–5 (parallel writers) ✅ | Opus write | ✅ review |
 | 10 | Hostile content review: numbers, realism, gameable questions | **Fable** | ✅ approve fixes |
 | 11 | UI critique + fixes (as done for the other Atlases) | **Fable** critique, Opus fixes | ✅ final look |
 | 12 | Launch: Resources band on the personal site, sitemap, README | Opus | ✅ go-live |
@@ -163,5 +163,54 @@ and one real POL case.
 - **Done when:** case 0002 builds clean on four seeds; the second "full case run" of DESIGN §9
   (slider by keyboard at 1280, by touch-drag and ± buttons at 390) passes in every project; layout +
   axe on the simulator before and after Lock in.
+
+## Chunk 9: Content batch 1, thirteen new cases (Opus, five parallel writers)
+
+**Goal:** 15 playable cases across industries 1–5 (CONTENT.md §8 "First release"), each built from
+a seeded model that holds on hundreds of seeds. Yaksh reviews all 15 before chunk 10.
+
+**Slate** (types 5 RCA / 3 EXP / 3 POL / 2 MET / 2 SIZ; difficulty 5 easy / 7 medium / 3 hard):
+
+| id | Industry | Type | Diff. | Company | Story (one line) |
+|---|---|---|---|---|---|
+| 0001 | ecommerce | RCA | medium | Brindlemart | ✅ checkout conversion: Android campaign mix + 3-D Secure regression |
+| 0002 | ecommerce | POL | medium | Brindlemart | ✅ refund claim hold rule |
+| 0003 | ecommerce | EXP | hard | Brindlemart | promoted-listing reserve price test, listing-level split: auction interference inflates the lift (prototype case 3) |
+| 0004 | logistics | RCA | medium | Fernhollow Parcel | on-time rate fell: volume mix toward a slow zone + a real problem at one depot |
+| 0005 | logistics | MET | easy | Fernhollow Parcel | stops per hour rose while first-attempt delivery fell: pick the north star and the guardrail |
+| 0006 | logistics | SIZ | easy | Fernhollow Parcel | size yearly parcel-locker pickups for a new city (households route vs pilot throughput route) |
+| 0007 | lending | RCA | hard | Brackwater Lending | early delinquency rose on new loans: channel mix (Simpson's) + one real underwriting change |
+| 0008 | lending | POL | medium | Brackwater Lending | set the approval score cut-off, with two carve-out toggles |
+| 0009 | lending | MET | medium | Brackwater Lending | approval rate and volume look great while risk-adjusted margin falls: design the growth metric |
+| 0010 | payments | RCA | medium | Corvelle | authorisation rate fell: cross-border mix + one issuer declining after a routing change |
+| 0011 | payments | POL | easy | Corvelle | fraud-block threshold on a model score, with a step-up toggle |
+| 0012 | payments | EXP | easy | Corvelle | checkout test with a sample-ratio mismatch: the readout can't be trusted |
+| 0013 | ride-food | RCA | easy | Hustlebee | food order cancellations rose in one city: one cause, plainly flat rule-outs |
+| 0014 | ride-food | EXP | hard | Hustlebee | switchback test of order batching: carry-over between blocks and a peak-hour guardrail |
+| 0015 | ride-food | SIZ | medium | Hustlebee | size weekly food-delivery orders for a launch city (population route vs restaurant route) |
+
+**Steps**
+1. **Lead, engine:** typed exports and validator checks for EXP, MET and SIZ (CONTENT.md §6 "By
+   type"): `experiments` (arm counts, SRM, lift / interval / p recomputed from counts by
+   `stats.ts`, `significant` agrees with p, segments and daily series sum to the totals, linked
+   facts equal the computed values), `metrics` (every parent = its children combined, the goal is
+   the root, every `bad` candidate has a computed scenario where it improves while the goal worsens),
+   `sizing` (route = Σ Π factors, a top-down and a bottom-up route within ×1.5, the answer between
+   them and inside every sanity bound, a factor-tolerance numeric question asks for it). Mutation
+   tests for each (`tests/typechecks.test.ts`). `npm run probe:cases` builds each case on 300 seeds
+   and groups the failures.
+2. **Lead:** house-style notes `cases/_industries/<slug>.md` for the five industries (vocabulary,
+   metric ranges, companies, what to avoid), so each industry reads as one world.
+3. **Writers:** one agent per industry, in the main checkout (each writes only its own case
+   folders, so nothing to merge). MET and SIZ cases keep cuts (facts you can buy): the workspace
+   has no no-cuts flow yet (Investigate needs a cut opened to commit).
+4. **Every case passes** `npm run build:cases` on its four seeds **and** `npm run probe:cases` on
+   300 consecutive seeds with zero failures. The lead also brings 0001 (31 of 300 failed: q1's
+   rate-effect method lands in half credit) and 0002 (1 of 300) to zero.
+5. **Lead, merge and verify:** full build, unit tests, `npm run check`, e2e (gallery renders every
+   cut of every case), read every brief and answer once for voice and the non-negotiables.
+6. Push; Yaksh reviews all 15. His notes feed chunk 10 (the hostile review).
+
+**Done when:** 15 cases build clean, probe clean on 300 seeds each, all suites green, pushed.
 
 Later chunks get their detail when they become current (written at the end of the chunk before).

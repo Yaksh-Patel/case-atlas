@@ -1,0 +1,181 @@
+# Case 0004. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0004'
+slug: on-time-rate-drop
+version: 1
+title: The on-time rate fell in a record week
+type: RCA
+industry: logistics
+difficulty: medium
+minutes: 15
+skills: [mix-vs-rate, rule-outs]
+seed: 4207
+currency: USD
+company:
+  name: Fernhollow Parcel
+  blurb: A regional parcel carrier doing last-mile delivery for online retailers from four depots.
+budget: 4
+periods: { before: Last week, after: This week }
+
+kpis:
+  - { id: ontime, label: On-time rate, before: ontime.before, after: ontime.after, change: ontime.changeBps, goodWhen: up }
+  - { id: parcels, label: Parcels due, before: parcels.before, after: parcels.after, change: parcels.growth, goodWhen: up }
+  - { id: ontimeParcels, label: Parcels delivered on time, before: onTimeParcels.before, after: onTimeParcels.after, change: onTimeParcels.growth, goodWhen: up }
+  - { id: late, label: Parcels late, before: late.before, after: late.after, change: late.growth, goodWhen: down }
+
+definitions:
+  - term: On-time rate
+    text: Parcels delivered by their promised date divided by parcels due, summed over the week, all depots. A parcel that misses its date for any reason counts as late, including one that needed a second attempt.
+  - term: This week, last week
+    text: This week is the Monday-to-Sunday week just ended; last week is the seven days before it.
+  - term: Zone
+    text: "Urban, suburban or rural, by the delivery address. Every depot delivers to all three."
+  - term: Missort
+    text: A parcel loaded onto the wrong route at the depot's sort. It usually comes back to the depot and goes out a day late.
+
+hypotheses:
+  - { id: mix, text: "The new client's parcels shifted volume toward rural routes, which have always been the least on time.", truth: true, weight: 3 }
+  - { id: sort, text: "Something at the Eastern depot's sort is sending parcels to the wrong route, so they miss their day.", truth: true, weight: 3 }
+  - { id: weather, text: The storm slowed couriers across the network., truth: false, weight: 2 }
+  - { id: client, text: "The new client's bulky parcels are late in themselves, wherever they go.", truth: false, weight: 2 }
+  - { id: couriers, text: "Too many couriers were off, so routes ran short-handed.", truth: false, weight: 1 }
+
+cuts:
+  - id: zone
+    title: Parcels and on-time rate by zone
+    breaksDown: "Parcels due, parcels delivered on time and the on-time rate for urban, suburban and rural addresses, this week against last."
+    view: table
+    caption: Parcels due in each week by the zone of the delivery address. Shares are of all parcels due in the week.
+    evidence:
+      mix: [2, ruralShareUp, ruralLowest]
+      sort: [1, ratesDownInEveryZone]
+    takeaway: "Rural's share of parcels rose from {{rural.shareBefore}} to {{rural.shareAfter}}, and rural has always been the least on time ({{rural.rateBefore}} last week, against {{urban.rateBefore}} for urban). That alone pulls the network rate down. But every zone also fell, which a mix shift can't explain."
+
+  - id: depot
+    title: On-time rate by depot
+    breaksDown: "Parcels due, parcels delivered on time and the on-time rate at each of the four depots, this week against last."
+    view: table
+    caption: Parcels counted at the depot that sorted them.
+    evidence:
+      sort: [1, eastDropDominates]
+      weather: [1, eastDropDominates]
+    takeaway: "The Eastern depot moved {{east.changeBps}}; the worst of the other three moved {{others.worstChangeBps}}. A storm across the region would have hit every depot. This points at Eastern, but not at why."
+
+  - id: sort
+    title: Sort scans by depot
+    breaksDown: "Parcels sorted, parcels loaded to the wrong route and the missort rate at each depot, this week against last."
+    view: table
+    caption: From the depots' sort scans. A missort is found when the courier scans a parcel that isn't on the route's manifest.
+    evidence:
+      sort: [2, eastMissortSpike, otherMissortsFlat]
+    takeaway: "At the Eastern depot {{sort.missAfter}} of parcels went to the wrong route this week, against {{sort.missBefore}} last week. The other depots held at about {{sort.missOthers}}. This is the real drop: the new sort plan is misrouting parcels."
+
+  - id: clients
+    title: On-time rate by client and zone
+    breaksDown: "This week's parcels and on-time rate for the new client and for existing clients, in each zone."
+    view: table
+    caption: This week only; the new client began shipping on Monday.
+    evidence:
+      client: [2, newClientMatchesWithinZone]
+      mix: [1, newClientMostlyRural]
+    takeaway: "{{client.ruralShare}} of the new client's parcels go to rural addresses, but within each zone they arrive on time as often as everyone else's. The client isn't slow; it ships to where delivery is hardest."
+
+  - id: sizes
+    title: On-time rate by parcel size
+    breaksDown: "The on-time rate for small, medium and bulky parcels, this week against last."
+    view: bars
+    caption: Size band recorded at the depot's sort.
+    evidence:
+      client: [1, bulkyDropLargest]
+      mix: [1, bulkyDropLargest]
+    takeaway: "Bulky parcels fell furthest. That fits a slow client with bulky parcels, and it also fits bulky parcels now going mostly to rural addresses. This cut can't tell the two apart."
+
+  - id: couriers
+    title: Courier shifts and routes
+    breaksDown: "Shifts lost to absence, routes run, parcels per route and routes finished by the planned time, this week against last."
+    view: tiles
+    caption: Daily averages over each week, all depots.
+    evidence:
+      couriers: [2, couriersFlat]
+      weather: [1, routesBackFlat]
+    takeaway: "Absence, parcels per route and routes finished on time held within normal noise; routes run rose with volume. Staffing is ruled out, and routes didn't run late."
+
+  - id: weather
+    title: Daily rainfall and time per stop
+    breaksDown: Rainfall across the region and the average minutes a courier spends per stop, each day of both weeks.
+    view: trend
+    caption: "Rainfall from the regional weather service; minutes per stop from courier handhelds, all routes."
+    evidence:
+      weather: [2, stormNoSlowdown]
+    takeaway: "The storm dropped {{storm.mm}} mm of rain on {{storm.day}}, yet minutes per stop that day and across the week stayed within normal noise. The storm didn't slow couriers down."
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: Holding each zone's on-time rate at last week's level, how much of the change in the network on-time rate comes from the shift in zone mix? Answer in basis points, negative for a drop, to the nearest whole number.
+    unit: bps
+    key: decomp.mixBps
+    tolerance: { kind: abs, full: 3, half: 8 }
+    exhibits: [zone]
+    wrongMethods:
+      new-rates: { label: "Weighted the share change by this week's rates instead of last week's. A valid convention that differs only slightly, so it is accepted.", acceptable: true }
+      whole-drop: { label: "Gave the whole change in the network rate, as if mix explained all of it." }
+      rate-effect: { label: Gave the within-zone (rate) part instead of the mix part. }
+    why: "Mix is the change in each zone's share times its old rate, summed. It is {{decomp.mixBps}} of the {{decomp.totalBps}} change; the rest, {{decomp.rateBps}}, is zones getting worse, and the depot cuts put all of that at Eastern."
+
+  - id: q2
+    type: choice
+    prompt: Set the zone mix aside. Which statement about the rest of the drop does the data support?
+    exhibits: [depot, sort]
+    options:
+      - id: a
+        text: The Eastern depot's new sort plan is loading parcels onto the wrong routes
+        correct: true
+      - id: b
+        text: The storm slowed couriers on every route, so more parcels missed the day
+        mistake: blames-weather
+        explain: "Only the Eastern depot fell far; the others moved by about the mix effect. A regional storm would show at every depot."
+      - id: c
+        text: "The new client's bulky parcels are late wherever in the network they go"
+        mistake: blames-client
+        explain: "Within each zone the new client's parcels are as on time as anyone's. Their low blended rate is where they go, not what they are."
+      - id: d
+        text: Every depot slipped by a similar amount, which is normal weekly noise
+        mistake: sitewide-noise
+        explain: "Eastern moved {{east.changeBps}}, several times any other depot, and its missort rate jumped. That is one depot, not noise."
+    why: "Only Eastern fell beyond the mix effect, and its missort rate went from {{sort.missBefore}} to {{sort.missAfter}} in the week its new sort plan went live."
+
+  - id: q3
+    type: numeric
+    prompt: "At the Eastern depot, far more parcels were loaded to the wrong route this week. Using the depot's own missort rate last week as the baseline, about how many extra parcels were missorted there this week? Answer as a number of parcels."
+    unit: parcels
+    key: sort.excess
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [sort]
+    wrongMethods:
+      other-depots: { label: "Used the other depots' missort rate this week as the baseline. Close to Eastern's own last week, so it is accepted.", acceptable: true }
+      all-missorts: { label: "Counted every missort at Eastern, including the ones that happen at the normal rate." }
+      network: { label: "Applied the jump in Eastern's missort rate to every parcel in the network, not only Eastern's." }
+    why: "Extra missorts = parcels sorted at Eastern × (this week's missort rate − last week's). The on-time parcels actually lost are a little fewer, {{sort.lateLost}}, because some missorted parcels are re-sorted in time to make their day."
+
+  - id: q4
+    type: ranking
+    prompt: Rank these actions by the extra parcels they would have delivered on time this week, most first.
+    quantity: Parcels delivered on time this week, against what happened
+    direction: desc
+    items:
+      - { id: rollback, text: Switch the Eastern depot back to its old sort plan, value: action.rollback }
+      - { id: recheck, text: "Add a scan check at Eastern's loading bays that catches {{recheck.catch}} of missorts", value: action.recheck }
+      - { id: nothing, text: Change nothing and keep watching the dashboard, value: action.nothing }
+      - { id: drop, text: "Hand the new client's rural parcels to another carrier", value: action.dropRural }
+    why: "The rollback recovers every parcel the missorts cost ({{action.rollback}}). The scan check recovers {{action.recheck}}, since it misses some. Handing off the rural parcels lifts the rate to {{drop.rateAfter}}, but Fernhollow would deliver {{drop.onTimeLost}} fewer parcels on time: the late ones go, and so do all the on-time ones."
+
+synthesis:
+  prompt: Give the Head of Operations your read, as you would say it out loud in half a minute. What happened, why, and what should operations do this week?
+  rubric:
+    - { id: split, text: Separated the rural mix shift from the real drop at the Eastern depot., weight: 3 }
+    - { id: sized, text: "Put a number on each part (in basis points or parcels).", weight: 2 }
+    - { id: mechanism, text: "Named the mechanism (parcels loaded to the wrong route since the new sort plan), not only the depot.", weight: 2 }
+    - { id: fix-first, text: Recommended fixing the Eastern sort first., weight: 2 }
+    - { id: keep-client, text: "Did not propose turning away or handing off the new client's rural parcels to lift the rate.", weight: 1 }
+
+allowNumerals: ['In 30 seconds']

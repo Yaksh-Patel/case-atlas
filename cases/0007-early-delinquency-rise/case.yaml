@@ -1,0 +1,213 @@
+# Case 0007. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0007'
+slug: early-delinquency-rise
+version: 1
+title: Early arrears rose on new loans
+type: RCA
+industry: lending
+difficulty: hard
+minutes: 22
+skills: [mix-vs-rate, simpsons-paradox, rule-outs]
+seed: 7207
+currency: USD
+company:
+  name: Brackwater Lending
+  blurb: "An online lender of unsecured personal loans, with applications from its own website, a partner app and loan-comparison sites."
+budget: 4
+periods: { before: Earlier vintages, after: Recent vintages }
+
+kpis:
+  - { id: dpd, label: 30+ DPD at month 3, before: dpd.before, after: dpd.after, change: dpd.changeBps, goodWhen: down }
+  - { id: loans, label: Loans funded, before: loans.before, after: loans.after, change: loans.growth, goodWhen: up }
+  - { id: late, label: Loans 30+ days late at month 3, before: late.before, after: late.after, change: late.growth, goodWhen: down }
+  - { id: principal, label: Principal funded, before: principal.before, after: principal.after, change: principal.growth, goodWhen: up }
+
+definitions:
+  - term: 30+ DPD at month 3
+    text: "The share of a vintage's loans that are thirty or more days past due three months after funding. Late loans divided by loans funded."
+  - term: Vintage
+    text: "All loans funded in the same month. Earlier vintages are January to March; recent vintages are April to June."
+  - term: Score band
+    text: "Each applicant's credit score puts them in a band, from A (strongest history) to E (weakest). Prices and limits are set by band."
+  - term: Income verification
+    text: "Asking an applicant to upload payslips so the stated income can be checked before the loan is approved."
+  - term: Comparison site
+    text: "A website that lists offers from many lenders side by side. Its users shop around and are more often in the weaker bands."
+
+hypotheses:
+  - { id: band-mix, text: "The book shifted toward weaker score bands as comparison-site loans grew, so the blended rate rose without any band getting worse.", truth: true, weight: 3 }
+  - { id: waiver, text: Dropping the payslip check for small band C loans let in borrowers who could not afford the repayments., truth: true, weight: 3 }
+  - { id: channel-quality, text: Comparison-site borrowers repay worse than other borrowers with the same score., truth: false, weight: 2 }
+  - { id: macro, text: Rising living costs are pushing borrowers everywhere behind on their payments., truth: false, weight: 2 }
+  - { id: collections, text: "The new collections dialler reaches fewer late borrowers, so fewer catch up before thirty days.", truth: false, weight: 1 }
+
+cuts:
+  - id: channel
+    title: Loans and arrears by channel
+    breaksDown: "Loans funded, their share and the late rate at month three for the website, the partner app and comparison sites, recent vintages against earlier ones."
+    view: table
+    caption: Loans by the channel the application came through. Shares are of all loans funded in each vintage group.
+    evidence:
+      band-mix: [1, comparisonShareUp, comparisonRateHighest]
+      channel-quality: [1, comparisonRateHighest]
+    takeaway: "Comparison sites grew from {{comparison.shareBefore}} to {{comparison.shareAfter}} of loans and have the highest late rate, so they look like the problem. This cut cannot say whether comparison-site borrowers are worse or just in weaker bands."
+
+  - id: bands
+    title: Loans and arrears by score band
+    breaksDown: "Loans funded, their share and the late rate at month three for each score band, recent vintages against earlier ones."
+    view: table
+    caption: Score band at the time of application. Shares are of all loans funded in each vintage group.
+    evidence:
+      band-mix: [2, weakBandShareUp, bandsABDEFlat]
+      waiver: [1, bandCRateUp]
+      macro: [1, strongBandsFlat]
+    takeaway: "Bands D and E grew from {{weak.shareBefore}} to {{weak.shareAfter}} of loans, and four of the five bands kept their late rate. That is a mix shift. Band C alone got worse, from {{bandC.rateBefore}} to {{bandC.rateAfter}}, which mix cannot explain."
+
+  - id: cross
+    title: Arrears by score band and channel
+    breaksDown: "For recent vintages, loans funded and the late rate at month three in each score band, split by channel."
+    view: table
+    caption: Recent vintages only. Each row is one score band; each column one channel.
+    evidence:
+      channel-quality: [2, channelsEqualWithinBand]
+      band-mix: [1, comparisonSkewsWeak]
+    takeaway: "Within each band, comparison-site loans go late about as often as loans from the website or the app. The channel's higher rate comes from its mix: {{comparison.weakShare}} of its loans are in bands D and E, against {{other.weakShare}} elsewhere."
+
+  - id: route
+    title: Loans by income verification route
+    breaksDown: "Loans funded and the late rate at month three, grouped by whether applicants had to upload payslips."
+    view: table
+    caption: "Bands A and B have never been asked for payslips. From April, band C applicants asking for {{waiver.limit}} or less were not asked either."
+    evidence:
+      waiver: [2, waivedRateUp, bandCLargeFlat]
+    takeaway: "Small band C loans without a payslip check go late {{waiver.rate}} of the time, against {{waiver.verifiedRate}} for checked band C loans in the same months and {{waiver.rateBefore}} for small band C loans before the change. This is the real deterioration."
+
+  - id: speed
+    title: Decision speed and payslip checks
+    breaksDown: "The share of applications decided within a minute, the median time to a decision, and the share of funded loans that went through a payslip check."
+    view: tiles
+    caption: Earlier vintages against recent ones.
+    evidence:
+      waiver: [1, instantShareUp]
+    takeaway: "Decisions got faster and fewer funded loans went through a payslip check, so the change did what it was meant to. This cut shows it happened, not what it cost."
+
+  - id: seasoned
+    title: Arrears on older loans
+    breaksDown: "The share of loans funded more than a year earlier that are thirty or more days late, month by month."
+    view: trend
+    caption: "Measured in the months when each vintage group reached month three: April to June for earlier vintages, July to September for recent ones."
+    evidence:
+      macro: [2, seasonedFlat]
+    takeaway: "Older loans are no more often late than before ({{seasoned.before}} against {{seasoned.after}} on average). A squeeze on living costs would hit these borrowers too. Ruled out."
+
+  - id: collections
+    title: Collections activity
+    breaksDown: "Late loans brought up to date before thirty days, borrowers reached quickly, promises to pay kept, and collectors on shift."
+    view: tiles
+    caption: Averages over the months each vintage group spent in its first three months.
+    evidence:
+      collections: [2, collectionsFlat]
+    takeaway: Nothing moved beyond normal monthly noise. The new dialler is not behind the rise.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "Holding each score band's late rate at the earlier vintages' level, how much of the change in blended 30+ DPD at month 3 comes from the shift in band mix? Answer in basis points, positive for a rise, to the nearest whole number."
+    unit: bps
+    key: decomp.mixBps
+    tolerance: { kind: abs, full: 3, half: 8 }
+    exhibits: [bands]
+    wrongMethods:
+      new-rates: { label: "Weighted the share change by the recent rates instead of the earlier ones. A valid convention that differs only slightly, so it is accepted.", acceptable: true }
+      whole-rise: { label: "Gave the whole rise in the blended rate, as if mix explained all of it." }
+      rate-effect: { label: Gave the within-band (rate) part instead of the mix part. }
+    why: "Mix is each band's change in share times its earlier rate, summed: {{decomp.mixBps}} of the {{decomp.totalBps}} rise. The other {{decomp.rateBps}} is bands going late more often, and band C alone gives {{decomp.bandCRateBps}} of it."
+
+  - id: q2
+    type: choice
+    prompt: "Comparison-site loans have the highest late rate of any channel. Read the cross-tab: which statement does it support?"
+    exhibits: [cross]
+    options:
+      - id: a
+        text: They repay like other loans in the same band; they are just more often in weak bands
+        correct: true
+      - id: b
+        text: They go late more often than other loans in every band, so the channel itself adds risk
+        mistake: blames-channel
+        explain: "Within each band the three channels' late rates sit within noise of each other. The channel's higher blended rate is its band mix."
+      - id: c
+        text: They go late less often than other loans in each band, so growing the channel lowers risk
+        mistake: over-reads-noise
+        explain: "Within each band the gaps between channels are small and go both ways: noise. And overall the channel's loans go late most often, because of their band mix."
+      - id: d
+        text: Their rate is high because so few of them are in band C, where the problem sits
+        mistake: misreads-mix
+        explain: "Band C's share is similar in every channel. Comparison sites stand out for bands D and E, not for band C."
+    why: "Within a band, the channel makes no difference to how often loans go late. Comparison sites look worse only because {{comparison.weakShare}} of their loans are in bands D and E. That is the mix shift, not a worse kind of borrower."
+
+  - id: q3
+    type: numeric
+    prompt: "Small band C loans in recent vintages had no payslip check. If they had gone late at the same rate as band C loans over the limit in the same months, how many fewer loans would have been 30+ days late at month 3? Answer as a whole number of loans."
+    unit: loans
+    key: waiver.excessLate
+    tolerance: { kind: rel, full: 0.03, half: 0.08 }
+    exhibits: [route]
+    wrongMethods:
+      earlier-baseline: { label: "Used small band C loans' rate from the earlier vintages as the baseline. Also a fair baseline, so it is accepted.", acceptable: true }
+      all-late: { label: "Counted every late small band C loan, including those that would have gone late anyway." }
+      all-band-c: { label: "Applied the gap to every band C loan, including the checked ones over the limit." }
+    why: "Extra late loans = small band C loans × (their late rate − the checked band C rate). The model with and without the waiver gives {{waiver.lateWorld}}; the gap is ordinary noise in the baseline rate."
+
+  - id: q4
+    type: choice
+    prompt: A board member says rising living costs explain the rise. Which observation answers that best?
+    exhibits: [seasoned, bands]
+    options:
+      - id: a
+        text: Older loans and four of the five score bands show no rise, which a squeeze would not spare
+        correct: true
+      - id: b
+        text: The blended late rate rose on recent vintages, which is exactly what a squeeze would look like
+        mistake: aggregate-as-evidence
+        explain: "The blended rise is mostly mix. Older loans and bands A, B, D and E are flat, which a squeeze on every borrower would not leave."
+      - id: c
+        text: Recent vintages are too young to show a squeeze, so the question cannot be settled yet
+        mistake: defers
+        explain: "Older loans are measured in the same months and their arrears are flat. The data can settle it now."
+      - id: d
+        text: Comparison-site borrowers are the ones being squeezed, since their late rate is highest
+        mistake: blames-channel
+        explain: "Comparison-site loans go late as often as other loans in the same band. Their rate is high because of their band mix."
+    why: "A squeeze on living costs would lift arrears on older loans and in strong bands. Older loans held at about {{seasoned.after}} and four bands are flat. The rise is in one band and one route."
+
+  - id: q5
+    type: choice
+    prompt: What should Brackwater do first?
+    options:
+      - id: a
+        text: Bring back the payslip check for small band C loans and keep growing comparison sites
+        correct: true
+      - id: b
+        text: Cut comparison-site volume back to its earlier share until the late rate comes down
+        mistake: fixes-ratio-by-cutting-volume
+        explain: "Comparison-site loans repay like other loans in the same band and are priced for it. Cutting them lowers the ratio by losing sound loans."
+      - id: c
+        text: Raise the score cut-off for every applicant until the blended late rate recovers
+        mistake: blanket-fix
+        explain: "Four bands are unchanged. A blanket tightening turns away good borrowers to fix a problem in one band and one route."
+      - id: d
+        text: Wait a quarter before acting, since the pressure from living costs should ease
+        mistake: macro
+        explain: "Living costs are ruled out. Waiting leaves the waiver running, at about {{waiver.excessLate}} extra late loans a quarter."
+    why: "The only real deterioration is the waiver, about {{waiver.excessLate}} extra late loans a quarter. The mix shift needs no fix: it is more loans in bands priced for their risk."
+
+synthesis:
+  prompt: "Give the Head of Credit Risk your read, as you would say it out loud in half a minute. What happened, why, and what should Brackwater do?"
+  rubric:
+    - { id: split, text: Separated the band mix shift from the real rise within a band., weight: 3 }
+    - { id: sized, text: "Put a number on each part (in basis points or late loans).", weight: 2 }
+    - { id: mechanism, text: "Named the mechanism: the payslip check dropped for small band C loans.", weight: 2 }
+    - { id: channel, text: Did not blame comparison sites or propose cutting them back., weight: 2 }
+    - { id: macro, text: Ruled out living costs with data (older loans or strong bands flat)., weight: 1 }
+
+allowNumerals: ['30+ DPD at month 3', '30+ days late at month 3', 'In 30 seconds']

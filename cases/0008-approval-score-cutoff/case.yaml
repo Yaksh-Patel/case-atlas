@@ -1,0 +1,169 @@
+# Case 0008. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0008'
+slug: approval-score-cutoff
+version: 1
+title: Set the approval score cut-off
+type: POL
+industry: lending
+difficulty: medium
+minutes: 15
+skills: [asymmetric-costs, break-even, carve-outs]
+seed: 8207
+currency: USD
+company:
+  name: Brackwater Lending
+  blurb: "An online lender of unsecured personal loans. Every applicant gets a credit score, and applicants at or above a cut-off are approved."
+budget: 4
+periods: { before: Last month, after: This month }
+
+kpis:
+  - { id: apps, label: Applications completed, before: apps.before, after: apps.after, change: apps.growth, goodWhen: up }
+  - { id: approval, label: Approval rate, before: approval.before, after: approval.after, change: approval.changePp, goodWhen: up }
+  - { id: bad, label: Bad rate of approved applicants, before: badRate.before, after: badRate.after, change: badRate.changePp, goodWhen: down }
+  - { id: net, label: Net value of the month's approvals, before: net.before, after: net.after, change: net.growth, goodWhen: up }
+
+definitions:
+  - term: Credit score
+    text: "A number from zero to {{score.max}} that a generic scoring model gives every applicant. Higher means a stronger credit history."
+  - term: Good and bad
+    text: "A good loan is repaid in full. A bad loan is charged off: written off after the borrower stops paying. Bad rate is bad loans divided by all loans in the group."
+  - term: Thin file
+    text: "An applicant with little credit history, such as few past loans or cards. The score has less to go on."
+  - term: The month's applicants
+    text: "The risk team rebuilt this month's completed applications with an outcome for each. Outcomes below today's cut-off come from a small test group that was approved anyway."
+  - term: Net value
+    text: "Margin earned on good loans, minus losses on bad loans, minus the cost of any manual reviews."
+
+hypotheses:
+  - { id: marginal, text: Loans just above today's cut-off go bad too often to pay for themselves., truth: true, weight: 3 }
+  - { id: thin-file, text: "The score understates thin-file applicants, so many good ones are declined.", truth: true, weight: 3 }
+  - { id: drift, text: "The score has stopped working: bad rates have crept up in every band.", truth: false, weight: 2 }
+  - { id: small-loans, text: "Smaller loans go bad less often, so offering them instead of declining would cut losses.", truth: false, weight: 2 }
+  - { id: fraud, text: Fraud is behind the losses on new loans., truth: false, weight: 1 }
+
+cuts:
+  - id: bands
+    title: Applicants and outcomes by score band
+    breaksDown: "This month's applicants in seven score bands, with how many would repay and how many would be charged off."
+    view: table
+    caption: All completed applications this month, approved or not. Outcomes as rebuilt by the risk team.
+    evidence:
+      marginal: [2, lowBandAboveBreakEven]
+    takeaway: "Applicants in today's lowest approved band go bad {{band.lowRate}} of the time, above the {{breakEven.pct}}% break-even, so that band loses money. The band above it goes bad {{band.nextRate}} of the time and pays."
+
+  - id: thin
+    title: Thin and thick files by score
+    breaksDown: "Applicants and bad rates in four score bands, split by whether the applicant has a thin or a thick credit file."
+    view: table
+    caption: This month's applicants. A thin file has little credit history.
+    evidence:
+      thin-file: [2, thinBetterAtLowScores]
+      marginal: [1, thickLowBandAboveBreakEven]
+    takeaway: "At the same score, thin-file applicants go bad far less often: {{thin.rateLow}} against {{thick.rateLow}} in the band just under the cut-off. The score understates them, so a cut-off alone turns most of them away."
+
+  - id: vintages
+    title: Bad rates by band across last year
+    breaksDown: "Loans funded in each quarter of last year and the share that went bad within twelve months, by score band."
+    view: table
+    caption: Approved bands only. Twelve months is too early for every bad loan to show, so these rates sit below lifetime bad rates.
+    evidence:
+      drift: [2, vintagesStable]
+    takeaway: Each band's bad rate held steady quarter to quarter. The score still ranks risk as it did. Ruled out.
+
+  - id: sizes
+    title: Bad rates by loan size
+    breaksDown: "Loans funded last year and the share that went bad within twelve months, by loan size, within three score bands."
+    view: table
+    caption: Loan amount as funded. Twelve-month bad rates.
+    evidence:
+      small-loans: [2, sizeFlatWithinBand]
+    takeaway: "Within a score band, small loans go bad as often as large ones. A smaller loan earns less but carries the same risk of default."
+
+  - id: fraud
+    title: Fraud indicators
+    breaksDown: "First payments missed, identity check failures, fraud referrals and the share of charge-offs confirmed as fraud."
+    view: tiles
+    caption: Last month against this month.
+    evidence:
+      fraud: [2, fraudFlat]
+    takeaway: Nothing moved beyond normal monthly noise and fraud is a small share of losses. Ruled out.
+
+  - id: funnel
+    title: Application funnel by file type
+    breaksDown: "Applications completed, approved and funded under today's cut-off, for thin and thick files."
+    view: funnel
+    caption: Last month against this month. Switch file type to compare.
+    evidence:
+      thin-file: [1, thinApprovalLow]
+    takeaway: "Only {{thin.approval}} of thin-file applicants clear today's cut-off, against {{thick.approval}} of thick files. It shows they are turned away, not whether they would repay."
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "Using the score band table and the money in the brief, what do one hundred approved loans in the band starting at today's cut-off earn or lose in total? Answer in dollars, negative for a loss, to the nearest hundred."
+    unit: $
+    key: band.lowValue
+    tolerance: { kind: abs, full: 400, half: 1200 }
+    exhibits: [bands]
+    wrongMethods:
+      loss-only: { label: "Counted the losses on bad loans but forgot the margin on the good ones." }
+      margin-on-all: { label: "Earned the margin on every loan, including the ones that go bad." }
+    why: "Of a hundred loans, {{band.lowRate}} go bad and lose {{money.loss}} each; the rest earn {{money.margin}}. That nets {{band.lowValue}} per hundred loans: the lowest approved band loses money."
+
+  - id: q2
+    type: choice
+    prompt: Which statement about thin-file applicants does the data support?
+    exhibits: [thin]
+    options:
+      - id: a
+        text: At the same score they go bad less often than thick files; the score understates them
+        correct: true
+      - id: b
+        text: They go bad more often than thick files at every score, so the cut-off should be higher
+        mistake: misreads-segment
+        explain: "In every band under the cut-off, thin files go bad less often than thick files with the same score."
+      - id: c
+        text: They make up too small a share of applicants for their treatment to change the result
+        mistake: ignores-segment
+        explain: "Thin files are {{thin.share}} of applicants, and most are declined today. Recovering the good ones is worth a lot."
+      - id: d
+        text: The score ranks thin and thick files equally well, so one cut-off is right for both
+        mistake: pools-segments
+        explain: "The thin-file bad rate barely changes with the score. The score separates thin files poorly, so a single cut-off misjudges them."
+    why: "At the same score, thin files go bad {{thin.rateLow}} of the time against {{thick.rateLow}} for thick files. The score has little history to go on, so it understates them, and a cut-off alone declines most of the good ones."
+
+  - id: q3
+    type: policy
+    prompt: "Set next month's approval rule: a cut-off, and whether to take each proposal. Aim for the most net value for Brackwater. The tiles compare each outcome with today's rule; the net value is revealed when you lock in."
+    slider: { label: Approval cut-off, unit: credit score, valueText: "Approve applicants scoring {value} or more" }
+    toggles:
+      - { id: review, label: Send every thin-file applicant to manual review, help: "An underwriter checks bank statements instead of using the score, at {{money.review}} an application." }
+      - { id: counter, label: "Offer a {{loan.small}} loan just under the cut-off", help: "Applicants up to {{counter.width}} points under the cut-off get the smaller loan instead of a decline." }
+    components:
+      - { id: repaid, label: Good loans approved, unit: loans }
+      - { id: defaulted, label: Bad loans approved, unit: loans }
+      - { id: reviews, label: Manual reviews, unit: applications }
+    why: "Put the cut-off where applicants just under it go bad more often than break-even and those just above it less often. Review thin files, because their score understates them: that is worth {{policy.reviewGain}} a month. Don't make counter-offers: a smaller loan earns too little to cover the same risk, and costs {{policy.counterCost}} a month at the best cut-off."
+
+  - id: q4
+    type: numeric
+    prompt: "Using the full-size loan figures in the brief, what is the highest bad rate at which approving a group of applicants still pays? Answer in percent, to one decimal place."
+    unit: '%'
+    key: breakEven.pct
+    tolerance: { kind: abs, full: 0.2, half: 0.6 }
+    wrongMethods:
+      odds: { label: "Divided the margin by the loss (the odds), not by the margin plus the loss." }
+      small-loan: { label: "Used the smaller loan's margin and loss, which apply only to counter-offers." }
+      double-count: { label: "Counted a declined good applicant's lost margin as a cost on top, which counts it twice." }
+    why: "Approving pays while the share that goes bad, times {{money.loss}}, is less than the share that repays, times {{money.margin}}. Break-even is {{money.margin}} ÷ ({{money.margin}} + {{money.loss}}) = {{breakEven.pct}}%. The best cut-off is where the applicants just under it go bad more often than that ({{policy.marginBelow}}) and those just above it less often ({{policy.marginAbove}})."
+
+synthesis:
+  prompt: "Give the credit policy committee your recommendation as you would say it in half a minute: where should the cut-off go, what else should change, and why?"
+  rubric:
+    - { id: break-even, text: "Set the cut-off where the marginal applicant's bad rate meets break-even, and said what break-even is.", weight: 3 }
+    - { id: thin, text: "Sent thin files to review because the score understates them.", weight: 2 }
+    - { id: no-counter, text: "Rejected counter-offers: a smaller loan carries the same risk for less margin.", weight: 2 }
+    - { id: sized, text: "Put a number on the gain against today's rule.", weight: 1 }
+    - { id: not-volume, text: "Did not argue for the cut-off from approval rate or volume alone.", weight: 2 }
+
+allowNumerals: ['In 30 seconds']

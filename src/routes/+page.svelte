@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Home (PRODUCT.md → Home, DESIGN.md §3). The prerendered page is the first-visit view
-	// ("Start with" case 0001, a dashed ring, every count at 0); this browser's progress fills in
+	// ("Start with" the easiest case left, a dashed ring, every count at 0); this browser's progress fills in
 	// after mount, and again when another tab changes it.
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';

@@ -1,0 +1,190 @@
+# Case 0009. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0009'
+slug: growth-metric-design
+version: 1
+title: Approvals and volume up, margin down
+type: MET
+industry: lending
+difficulty: medium
+minutes: 15
+skills: [north-star, guardrails, goodhart]
+seed: 9207
+currency: USD
+company:
+  name: Brackwater Lending
+  blurb: "An online lender of unsecured personal loans. Its growth team runs marketing and the approval rules for new applicants."
+budget: 4
+periods: { before: Last quarter, after: This quarter }
+
+kpis:
+  - { id: approval, label: Approval rate, before: approval.before, after: approval.after, change: approval.changePp, goodWhen: up }
+  - { id: loans, label: Loans funded, before: loans.before, after: loans.after, change: loans.growth, goodWhen: up }
+  - { id: principal, label: Principal funded, before: principal.before, after: principal.after, change: principal.growth, goodWhen: up }
+  - { id: ram, label: Risk-adjusted margin on new loans, before: ram.before, after: ram.after, change: ram.growth, goodWhen: up }
+
+definitions:
+  - term: Risk-adjusted margin
+    text: "For the loans funded in a quarter: the interest and fees they are expected to earn over their life, minus the losses they are expected to suffer, minus the cost of funding them."
+  - term: Expected loss
+    text: "The credit risk team's forecast of how much of a loan's principal will be lost, from its score band and loan terms. A forecast, not yet an outcome."
+  - term: Approval rate
+    text: Approved applications divided by completed applications in the quarter.
+  - term: 30+ DPD at month 3
+    text: "The share of a month's new loans that are thirty or more days past due three months after funding. The earliest sign of how a vintage will repay."
+  - term: Score band
+    text: "Each applicant's credit score puts them in a band, from A (strongest history) to E (weakest)."
+
+hypotheses:
+  - { id: cutoff, text: "Approvals were widened in bands D and E, whose loans are expected to lose more than they earn.", truth: true, weight: 3 }
+  - { id: applicant-mix, text: "Marketing drew weaker applicants, so the same rules approved riskier loans.", truth: false, weight: 2 }
+  - { id: pricing, text: "Prices were cut to win volume, so each loan earns less.", truth: false, weight: 2 }
+  - { id: funding, text: The new funding line made each loan more expensive to fund., truth: false, weight: 1 }
+
+cuts:
+  - id: bands
+    title: Loans and margin by score band
+    breaksDown: "Loans funded, approval rate and risk-adjusted margin per loan for each score band, this quarter against last."
+    view: table
+    caption: Margin per loan is the band's risk-adjusted margin divided by its loans funded.
+    evidence:
+      cutoff: [2, weakApprovalUp, weakBandsLoseMoney]
+      pricing: [1, bandMarginFlat]
+    takeaway: "Approval rates in bands A to C did not move; bands D and E were approved far more often, and their loans lose money: {{weak.perLoanD}} and {{weak.perLoanE}} per loan. Margin per loan held within every band, so it isn't price."
+
+  - id: applications
+    title: Applications by score band
+    breaksDown: The share of completed applications in each score band.
+    view: bars
+    caption: "Completed applications, this quarter against last. Applications grew {{apps.growth}} in total."
+    evidence:
+      applicant-mix: [2, appMixFlat]
+    takeaway: "Applications grew, but the band mix barely moved: bands D and E were {{weak.shareAppsBefore}} of applications last quarter and {{weak.shareAppsAfter}} this quarter. Applicants did not get weaker. Ruled out."
+
+  - id: pricing
+    title: Interest and expected loss by band
+    breaksDown: "Lifetime interest and fees, and expected loss, per $100 lent in each score band."
+    view: table
+    caption: Per $100 of principal funded in the quarter.
+    evidence:
+      pricing: [2, yieldFlatByBand]
+      cutoff: [1, weakBandsNegativeMargin]
+    takeaway: "Interest and fees per $100 lent held in every band, so prices were not cut. In bands D and E the expected loss plus the cost of funding is larger than what the loan earns."
+
+  - id: funding
+    title: Funding and running costs
+    breaksDown: "Funding cost per $100 lent, servicing cost per loan, marketing cost per funded loan and underwriting cost per application."
+    view: tiles
+    caption: This quarter against last.
+    evidence:
+      funding: [2, fundingFlat]
+    takeaway: The new funding line costs what the old one did. Running costs are flat too. Ruled out.
+
+  - id: vintages
+    title: Early arrears by month of funding
+    breaksDown: The share of each month's new loans that were thirty or more days past due three months later.
+    view: trend
+    caption: "Loans funded January to March, then April to June."
+    evidence:
+      cutoff: [1, dpdStepUp]
+      applicant-mix: [1, dpdStepUp]
+    takeaway: "Early arrears stepped up from {{dpd.before}} to {{dpd.after}} on average as the new approvals came through. Riskier loans are being funded, but this cut can't say whether the rules or the applicants changed."
+
+  - id: bridge
+    title: Risk-adjusted margin by component
+    breaksDown: "Interest and fees, expected loss and funding cost for the quarter's new loans, in dollars and per dollar lent."
+    view: table
+    caption: Costs are shown as negative amounts so the rows add up to the margin.
+    evidence:
+      cutoff: [1, lossRateUp]
+      pricing: [1, blendedYieldUp]
+    takeaway: "Interest and fees per dollar lent rose, from {{yield.before}} to {{yield.after}}, but expected loss rose faster, from {{lossRate.before}} to {{lossRate.after}}. The blended price went up because the mix moved to bands that pay more, which can hide a cut within a band."
+
+  - id: funnel
+    title: Application funnel by band group
+    breaksDown: "Applications completed, approved and funded for bands A to C and for bands D and E."
+    view: funnel
+    caption: This quarter against last. Switch band group to compare.
+    evidence:
+      cutoff: [2, weakApprovalUp]
+      applicant-mix: [1, appsGrewEvenly]
+    takeaway: "In bands A to C, approvals grew in step with applications. In bands D and E, approvals jumped far faster than applications: the rules changed, not only the volume."
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "Holding risk-adjusted margin per dollar lent at last quarter's level, how much would the margin have changed from the growth in principal alone? Use the margin table and the principal KPI. Answer in dollars, positive for a rise."
+    unit: $
+    key: volume.only
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [bridge]
+    wrongMethods:
+      whole-change: { label: "Gave the actual change in margin, which also includes the fall in margin per dollar." }
+      new-margin: { label: "Used this quarter's margin per dollar, which already carries the riskier mix." }
+      loan-growth: { label: "Scaled by the growth in loans funded instead of principal; the new loans are smaller." }
+    why: "Volume alone should have added {{volume.only}}: last quarter's margin times the {{principal.growth}} growth in principal. Instead the margin changed by {{ram.change}}, because margin per dollar lent fell from {{marginRate.before}} to {{marginRate.after}}."
+
+  - id: q2
+    type: numeric
+    prompt: "Using the score band table, what risk-adjusted margin did this quarter's band D and band E loans make in total? Answer in dollars, negative for a loss."
+    unit: $
+    key: weak.ram
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [bands]
+    wrongMethods:
+      last-quarter: { label: "Used last quarter's loans, before approvals were widened." }
+      band-e-only: { label: Counted band E but left out band D. }
+      extra-loans-only: { label: "Counted only the loans added since last quarter, not all of this quarter's band D and E loans." }
+    why: "Loans × margin per loan, for each band: {{weak.ram}} in total, against {{weak.ramBefore}} last quarter. Bands A to C grew their margin by {{strong.ramChange}}; bands D and E took away more than that."
+
+  - id: q3
+    type: choice
+    prompt: Which metric should the growth team be measured on from next quarter?
+    options:
+      - id: a
+        text: Risk-adjusted margin earned on each quarter's new loans
+        correct: true
+      - id: b
+        text: Approval rate across all of the quarter's applications
+        mistake: rewards-approving-anyone
+        explain: "It rose {{approval.changePp}} this quarter while margin fell. Approving loss-making loans moves it the right way."
+      - id: c
+        text: Number of new loans funded in the quarter, all bands
+        mistake: volume-without-quality
+        explain: "Loans funded grew {{loans.growth}} while margin went from {{ram.before}} to {{ram.after}}. Each loss-making loan counts the same as a good one."
+      - id: d
+        text: Expected loss as a share of the quarter's new lending
+        mistake: rewards-shrinking
+        explain: "Approving band A only would cut it to {{bandA.lossRate}} but leave a margin of {{bandA.ram}}. It rewards turning away profitable loans."
+    why: "Risk-adjusted margin is the only one of the four that falls when a loss-making loan is approved and rises when a profitable one is. Approval rate and volume are inputs to it; expected loss is one of its costs."
+
+  - id: q4
+    type: choice
+    prompt: "Expected loss is a forecast. Which guardrail would warn the team soonest if the forecasts for new loans are too low?"
+    options:
+      - id: a
+        text: 30+ DPD at month 3 on each month's new loans, by band
+        correct: true
+      - id: b
+        text: Lifetime charge-off rate on each quarter's new loans
+        mistake: lagging-guardrail
+        explain: "It is the truest measure but takes years to arrive. By then several quarters of loans are on the books."
+      - id: c
+        text: Approval rate in bands D and E compared with plan
+        mistake: input-not-outcome
+        explain: "It says how many risky loans were approved, not whether they repay as forecast."
+      - id: d
+        text: Applications completed each month, against target
+        mistake: volume-not-risk
+        explain: "It measures demand. It says nothing about whether new loans repay as forecast."
+    why: "Arrears three months in are the earliest outcome a new vintage gives. Watched by band, they show within a quarter whether the loss forecast is holding; this quarter they stepped up from {{dpd.before}} to {{dpd.after}}."
+
+synthesis:
+  prompt: "Give the Head of Growth your recommendation as you would say it in half a minute: why did margin fall while the dashboard looked good, and how should the team be measured?"
+  rubric:
+    - { id: cause, text: "Named the cause: approvals widened in bands D and E, whose loans lose money after expected loss.", weight: 2 }
+    - { id: north-star, text: Chose risk-adjusted margin on new loans as the north star., weight: 3 }
+    - { id: guardrail, text: Added an early-arrears guardrail on new vintages to check the loss forecast., weight: 2 }
+    - { id: sized, text: "Put a number on it (the margin lost, or what volume alone should have added).", weight: 1 }
+    - { id: no-swing, text: "Did not swing to minimising loss rate or approval rate in the other direction.", weight: 2 }
+
+allowNumerals: ['30+ DPD at month 3', 'In 30 seconds', '$100']

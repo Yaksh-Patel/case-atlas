@@ -2,17 +2,67 @@
 
 ## Start here (handoff written 2026-12-13)
 
-**Chunks 1–8 done.** **Next: chunk 9 (content batch 1, ~15 cases; Yaksh reviews)**; see PLAN.
-Open looks for Yaksh from chunk 7 are listed under its entry below.
+**Chunks 1–9 done; chunk 9 waits on Yaksh's review of all 15 cases.** Next: his notes, then
+chunk 10 (hostile content review, Fable); see PLAN. Open looks from chunk 7 are under its entry.
 
 Commands: `npm run dev` (builds cases, then Vite), `npm run build` (cases + site),
 `npm run build:cases -- --check` (validates every case, prints its figures), `npm test` (Vitest),
 `npm run check` (svelte-check; `typecheck` is an alias), `npm run test:e2e` (Playwright, 7
-projects; WebKit needs `npx playwright install webkit` once; `E2E_PORT` picks the port).
+projects; WebKit needs `npx playwright install webkit` once; `E2E_PORT` picks the port),
+`npm run probe:cases [-- --case <id> --from <seed> --count <n>]` (each case on 300 seeds; run
+before shipping any case or model change).
 
 GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
+
+### Chunk 9: content batch 1, 13 new cases (2026-12-13, five parallel writers, lead merged)
+- **Engine (lead)**: `case-kit/typechecks.ts` checks EXP (`experiments`: arm units = enrolled,
+  SRM, lift / CI / z / p recomputed from counts by `stats.ts` `compareArms`, `significant` agrees
+  with p, segments and daily rows sum to totals, linked facts equal computed values), MET
+  (`metrics`: parent = children combined in every period, goal is the root, each `bad` candidate
+  has a scenario where it improves while the goal worsens) and SIZ (`sizing`: route = Σ Π factors,
+  top-down and bottom-up within ×1.5, answer between them and inside every bound, a factor-tolerance
+  question asks for it). Mutation tests in `tests/typechecks.test.ts`. `tools/probe-cases.ts`
+  (groups failures across 300 seeds); both tools now filter by folder before importing a model.
+- **House style**: `cases/_industries/<slug>.md` for the five industries. Companies (searched):
+  Brindlemart, Fernhollow Parcel, Brackwater Lending, Corvelle, Hustlebee (Kilnworth and Tessellpay
+  dropped: too close to Kenilworth Finance and TessPay).
+- **Cases** (slate in PLAN chunk 9): 0003 EXP hard promoted-listing interference · 0004 RCA on-time
+  (zone mix + Eastern sort plan) · 0005 MET stops-per-hour gaming · 0006 SIZ lockers · 0007 RCA hard
+  delinquency (band mix via comparison sites + payslip waiver) · 0008 POL approval cut-off (650 +
+  thin-file review) · 0009 MET growth metric (RAM) · 0010 RCA auth rate (cross-border mix + Issuer C
+  routing) · 0011 POL fraud block (70 + step-up) · 0012 EXP SRM · 0013 RCA cancellations (lunch
+  boost cut) · 0014 EXP hard switchback carry-over + rush guardrail · 0015 SIZ launch-city orders.
+  MET and SIZ keep cuts ("facts you can buy"): the workspace has no no-cuts flow yet.
+- **Seeds**: every case probes clean on 300 seeds from its own seed (lead run) and on 1000–1299
+  (writers). **0001 and 0002 were not**: 0001 failed 31/300 (q1's rate-effect landed in half
+  credit when mix ≈ rate): campaign lift 1.35 → 1.5, two partial-cut signal margins loosened
+  (1.2 → 1.08, 1.3 → 1.2), the answer's typed "about half" became a fact; now version 2 (mix
+  −64 bps of −95, regression 3,433 orders). 0002 failed 1/300 ("other categories flat" wasn't
+  true in the model): the thin-listing drift in other categories removed; version 2 (headline
+  figures move by < 0.5%). Both clean on 1,200 seeds.
+- **Tests**: e2e counts now come from `generated/cases/index.json` and the site's own search
+  matcher; the all-completed fixture completes every case; 0001's version is read from its JSON.
+- **Site fixes from the e2e run**: the gallery repeated cut ids across cases (`#cut-funnel` ×3,
+  a duplicate-id fault): every card id is now prefixed `c<id>-`. Home's "Start with" now offers
+  **0005** (the rule is "easiest difficulty left, then lowest number", and 0001 is medium); say if
+  a first visit should start at 0001 instead. The longer gallery also exposed a latent SliceCard bug: a
+  prerendered card whose unfold ended before hydration kept `unfolding` (clipped) for good; it now
+  checks for a running animation after mount.
+- **For Yaksh's review / chunk 10** (writers' own doubts, condensed): 0014's brief all but names
+  the carry-over (dispatch note); 0003's corrected effect is only in the answer (q2 asks the
+  half-exposure market change); 0005's ranking is by relative change, not metric fitness; 0006's
+  bottom-up route agrees with top-down partly by construction; 0007 needs ~108k loans a quarter
+  and its "new-rates" acceptance widens q1 to ±8 bps; 0008/0009 approval rates sit at the top of
+  the house range and 0008's counter-offer toggle always loses by design; 0010's merchant volume
+  nearly triples in a week; 0012 is deliberately unsubtle (p ≈ 1e-203); several flat signals over
+  summed cells use k = 5 or a capped-draw bound (consider moving that rule into `stats.ts`).
+- **Engine gaps the writers worked around**: no two-decimal or cents format (text facts or `idx1`),
+  no p-value format (text facts like "below one in a million"), tiles and trends always print the
+  case's period labels (EXP arms / SIZ cities use tables or bars), `Displayed` can't read tiles,
+  the daily-series check assumes days partition the units (wrong for per-listing means), the
+  experiment export isn't shipped to the site JSON.
 
 ### Chunk 7: policy simulator + case 0002 (2026-12-13, one agent, lead merged)
 - **Engine**: `src/lib/case-kit/policy.ts`. A POL model exports `policy.q3` with up to 31

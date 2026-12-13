@@ -14,7 +14,13 @@ import type { Attempt } from '../src/lib/progress/types.ts';
 export const SLUG = 'checkout-conversion-drop';
 export const POL_SLUG = 'refund-claim-hold-rule';
 const load = (slug: string) => JSON.parse(readFileSync(new URL(`../generated/cases/${slug}.json`, import.meta.url), 'utf8'));
-const CASES: Record<string, ReturnType<typeof load>> = { [SLUG]: load(SLUG), [POL_SLUG]: load(POL_SLUG) };
+/** Every built case, in list order (generated/cases/index.json). */
+export const INDEX: { id: string; slug: string; type: string; industry: string; difficulty: string }[] = load('index');
+const RANK: Record<string, number> = { easy: 0, medium: 1, hard: 2 };
+/** Home's "Start with" / "Up next" rule (PRODUCT.md → Home): easiest difficulty left, then lowest number. */
+export const nextOpen = (done: string[] = []) =>
+	INDEX.filter((c) => !done.includes(c.slug)).sort((a, b) => RANK[a.difficulty] - RANK[b.difficulty] || a.id.localeCompare(b.id))[0].slug;
+const CASES: Record<string, ReturnType<typeof load>> = Object.fromEntries(INDEX.map((c) => [c.slug, load(c.slug)]));
 
 function memory(): KV & { m: Map<string, string> } {
 	const m = new Map<string, string>();
@@ -73,9 +79,14 @@ export function completedSeed(): Seed {
 	return Object.fromEntries(completed0001().m);
 }
 
-/** completedSeed plus one completion of case 0002 yesterday morning: every case completed. */
+/** completedSeed plus one completion of every other case yesterday morning, case 0002 last
+ * (so it is the newest attempt): every case completed. */
 export function allCompletedSeed(): Seed {
 	const kv = completed0001();
+	INDEX.filter((c) => c.slug !== SLUG && c.slug !== POL_SLUG).forEach((c, i) => {
+		const cuts = CASES[c.slug].cuts.slice(0, 2).map((x: { id: string }) => x.id);
+		playCase(kv, new Date(day(1, 7).getTime() + i * 60_000), cuts, 1, 1, c.slug);
+	});
 	playCase(kv, day(1, 9), ['category', 'links', 'listings', 'carrier'], 1, 0.5, POL_SLUG);
 	return Object.fromEntries(kv.m);
 }

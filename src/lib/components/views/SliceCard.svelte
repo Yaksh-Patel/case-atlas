@@ -69,9 +69,15 @@
 
 	// The unfold clips its content only while it runs (the clip would cut focus rings after).
 	let unfolded = $state(false);
+	let bodyEl: HTMLDivElement | undefined = $state();
 	function onanimationend(e: AnimationEvent) {
 		if (e.target === e.currentTarget) unfolded = true;
 	}
+	// A prerendered card can finish its unfold before hydration attaches the handler (a long page
+	// such as the gallery), and would then stay clipped: after mount, no running unfold = unfolded.
+	$effect(() => {
+		if (bodyEl && animate && !unfolded && !bodyEl.getAnimations().some((a) => a.playState === 'running' || a.playState === 'paused')) unfolded = true;
+	});
 </script>
 
 {#snippet headInner()}
@@ -115,7 +121,7 @@
 	{/if}
 
 	{#if !collapsible || expanded}
-		<div class="body" class:unfolding={animate && !unfolded} id={bodyId} {onanimationend} transition:slide={{ duration: ms(280) }}>
+		<div class="body" class:unfolding={animate && !unfolded} id={bodyId} bind:this={bodyEl} {onanimationend} transition:slide={{ duration: ms(280) }}>
 			<div class="inner">
 				{#if d.view === 'table'}
 					<DataTable data={d} label={cut.title} {animate} delay={viewDelay} />

@@ -1,0 +1,206 @@
+# Case 0014. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0014'
+slug: batching-switchback-test
+version: 1
+title: The batching test that looked too good
+type: EXP
+industry: ride-food
+difficulty: hard
+minutes: 22
+skills: [interference, guardrails, experiment-design]
+seed: 14207
+currency: USD
+company:
+  name: Hustlebee
+  blurb: A two-sided app for rides and restaurant food delivery in mid-sized cities. Its dispatch system decides which courier gets which order.
+budget: 4
+periods: { before: Control, after: Batching }
+
+kpis:
+  - { id: dph, label: Deliveries per hundred active hours, before: dph.control, after: dph.batching, change: dph.lift, goodWhen: up }
+  - { id: late, label: Late rate, before: late.control, after: late.batching, change: late.diffPp, goodWhen: down }
+  - { id: completed, label: Orders completed, before: comp.control, after: comp.batching, change: comp.diffPp, goodWhen: up }
+
+definitions:
+  - term: Batching
+    text: When two orders are ready close together and go the same way, dispatch gives both to one courier.
+  - term: Switchback test
+    text: "The whole city flips between batching on (batching blocks) and off (control blocks), one hour at a time, from eight in the morning to midnight. The block, not the order, is the unit: the readout averages blocks."
+  - term: Deliveries per active courier-hour
+    text: "Deliveries completed in a block divided by the hours couriers spent on jobs in it, from accepting an offer to the last drop-off. Shown per hundred active hours."
+  - term: Late
+    text: "Delivered more than ten minutes after the time promised at ordering. The late rate is late deliveries divided by deliveries."
+  - term: Rushes
+    text: "The lunch rush runs from noon to two, the dinner rush from six to nine in the evening. Every other hour is off-peak."
+
+hypotheses:
+  - { id: carryover, text: "Control blocks right after a batching block start with couriers out of position, so control looks worse and the lift is inflated.", truth: true, weight: 3 }
+  - { id: rush-late, text: "At the lunch and dinner rushes batching makes deliveries late, and the all-hours late rate hides it.", truth: true, weight: 3 }
+  - { id: imbalance, text: "The random schedule gave batching more of the busy hours or days, so the lift is a quirk of the schedule.", truth: false, weight: 2 }
+  - { id: novelty, text: "Couriers tried harder while batching was new, and the gain is already fading.", truth: false, weight: 2 }
+  - { id: dropped, text: "Batching blocks dropped more hard orders, so the deliveries left were easier ones.", truth: false, weight: 1 }
+
+cuts:
+  - id: readout
+    title: Readout by arm
+    breaksDown: "Blocks, deliveries, active courier-hours, deliveries per hundred active hours and late deliveries, control against batching."
+    view: table
+    caption: Every block of the two weeks. Efficiency is the average of the blocks; the late rate is over all deliveries.
+    evidence:
+      rush-late: [1, lateAllUnderGuard]
+    takeaway: "This is the readout the team saw: a big gain ({{dph.lift}}) and a late rate that moved only {{late.diffPp}}, inside the guardrail. Both numbers mislead. The gain is inflated by carry-over, and the all-hours late rate averages a rush-hour rise with an off-peak fall."
+
+  - id: minutes
+    title: Efficiency by minutes into the block
+    breaksDown: "Deliveries per hundred active hours in the first twenty minutes of each block and in the rest, split by what the block before was."
+    view: table
+    caption: Averages of blocks. The first block of each day follows the night, when the city is closed, and counts with control.
+    evidence:
+      carryover: [2, carryDip, cleanWindows]
+    takeaway: "Control blocks that follow a batching block run {{carry.dip}} slower in their first twenty minutes than in the rest of the hour. No other kind of block dips. Couriers are still out of position after double trips, so control is dragged down and the lift inflated. Dropping the first twenty minutes removes it."
+
+  - id: peaks
+    title: Late deliveries by time of day
+    breaksDown: "Deliveries, late deliveries and the late rate in six parts of the day, control against batching."
+    view: table
+    caption: Late means more than ten minutes after the promised time.
+    evidence:
+      rush-late: [2, rushLateUp, offPeakLateNotUp]
+    takeaway: "At the lunch and dinner rushes the late rate rose {{lateRush.diffPp}}, past the guardrail of {{guard.pp}}. Off-peak it fell {{lateOff.diffPp}}. Averaged over all hours, the two nearly cancel, which is why the readout looked fine."
+
+  - id: dayparts
+    title: Efficiency by time of day
+    breaksDown: Deliveries per hundred active courier-hours in six parts of the day.
+    view: bars
+    caption: Averages of blocks in each part of the day. Base is blocks.
+    evidence:
+      imbalance: [1, liftEveryDaypart]
+    takeaway: "Batching blocks beat control in every part of the day, so the gain isn't one busy hour pulling the average. That argues against a schedule quirk without proving the schedule was balanced."
+
+  - id: balance
+    title: Schedule balance
+    breaksDown: "Blocks of each arm and orders placed per block, by part of the day and at weekends."
+    view: table
+    caption: Orders placed are demand, which batching can't change.
+    evidence:
+      imbalance: [2, blocksBalanced, ordersFlat]
+    takeaway: Each part of the day got the same number of blocks of each arm, the weekends split evenly, and demand per block is the same in both arms. The schedule is ruled out.
+
+  - id: weeks
+    title: Efficiency by week
+    breaksDown: Deliveries per hundred active courier-hours in week one and week two.
+    view: bars
+    caption: Averages of blocks in each week. Base is blocks.
+    evidence:
+      novelty: [2, noFade]
+    takeaway: The gap between the arms is about as wide in week two as in week one. Nothing is fading. Novelty is ruled out (though the gap in both weeks still carries the carry-over).
+
+  - id: orders
+    title: Orders and couriers by arm
+    breaksDown: "Orders placed per block, the share completed and couriers online, control against batching."
+    view: tiles
+    caption: Completed means delivered; the rest were cancelled by the customer or the restaurant, or found no courier.
+    evidence:
+      dropped: [2, completionFlat, couriersFlat]
+    takeaway: Both arms completed the same share of orders with the same couriers online. Batching didn't shed hard orders.
+
+questions:
+  - id: q1
+    type: choice
+    prompt: "The readout credits batching with {{dph.lift}} more deliveries per active courier-hour. What does the block-level data say about that number?"
+    exhibits: [minutes]
+    options:
+      - id: a
+        text: "It is inflated: control blocks after batching start slow, with couriers out of position"
+        correct: true
+      - id: b
+        text: "It is a quirk of the schedule, which gave batching more of the busy hours"
+        mistake: imbalance
+        explain: Every part of the day got equal blocks of each arm, and demand per block matches. The schedule is fine.
+      - id: c
+        text: "It will fade: couriers worked harder while batching was new, and it is wearing off"
+        mistake: novelty
+        explain: Week two shows the same gap as week one.
+      - id: d
+        text: "It is understated: batched trips spill into control blocks and make control look good"
+        mistake: wrong-direction
+        explain: "Spill-over does reach control, but it makes control worse, not better: control blocks after batching run {{carry.dip}} slower in their first twenty minutes."
+    why: "Control blocks after a batching block start {{carry.dip}} slower than the rest of their own hour; no other kind of block dips. That drags control down and inflates the gap."
+
+  - id: q2
+    type: numeric
+    prompt: "Leave out the first twenty minutes of every block (a washout) and compare the two arms' averages over the remaining forty minutes. By what percentage does batching lift deliveries per active courier-hour? Answer in percent, to one decimal place."
+    unit: '%'
+    key: wash.liftPct
+    tolerance: { kind: abs, full: 0.3, half: 0.8 }
+    exhibits: [minutes]
+    wrongMethods:
+      naive: { label: "Gave the readout's lift, carry-over included." }
+      first-window: { label: "Compared the first twenty minutes only, where the carry-over is concentrated." }
+    why: "With the washout, batching lifts deliveries per active hour {{wash.lift}}, not {{dph.lift}}: carry-over added {{bias.pp}} to the readout. The washout lift is still clear (p {{wash.pText}}) and matches what running batching all the time against never would give, {{true.lift}}."
+
+  - id: q3
+    type: numeric
+    prompt: "Combine the lunch and dinner rushes. By how many percentage points did batching change the late rate there? Answer in percentage points, positive if lateness rose, to one decimal place."
+    unit: pp
+    key: lateRush.diffPp
+    tolerance: { kind: abs, full: 0.2, half: 0.5 }
+    exhibits: [peaks]
+    wrongMethods:
+      all-hours: { label: "Gave the all-hours change, which averages the rushes with the off-peak hours." }
+      relative: { label: Gave the relative change in the late rate instead of the change in percentage points. }
+    why: "Late deliveries ÷ deliveries over both rushes went from {{lateRush.control}} to {{lateRush.batching}}, a rise of {{lateRush.diffPp}}, past the guardrail of {{guard.pp}}. Over all hours the change is only {{late.diffPp}}."
+
+  - id: q4
+    type: choice
+    prompt: What should the marketplace team do with batching?
+    exhibits: [minutes, peaks]
+    options:
+      - id: a
+        text: "Ship it off-peak now; at the rushes, fix lateness before switching it on"
+        correct: true
+      - id: b
+        text: "Ship it at all hours: the gain is significant and the late rate held"
+        mistake: trusts-blended-guardrail
+        explain: "The all-hours late rate hides a rise of {{lateRush.diffPp}} at the rushes, past the guardrail."
+      - id: c
+        text: "Drop it: once carry-over is removed the gain is too small to matter"
+        mistake: discards-real-gain
+        explain: "The corrected gain, {{wash.lift}}, is smaller than the readout's but real and clearly significant."
+      - id: d
+        text: "Run the same test for longer so the interval narrows before deciding"
+        mistake: more-data-same-bias
+        explain: A longer run shrinks the noise but keeps the carry-over bias and the hidden rush-hour lateness.
+    why: "Off-peak, batching is a clean win: faster couriers and slightly fewer late orders. At the rushes it breaches the late guardrail, so it needs a fix (for example a cap on how far the second order can wait) before it runs there."
+
+  - id: q5
+    type: choice
+    prompt: The team wants a cleaner read on the rush-hour fix. Which design gives one?
+    options:
+      - id: a
+        text: "Keep the switchback, and leave the first twenty minutes of every block out of the readout"
+        correct: true
+      - id: b
+        text: "Split couriers in two, let one half batch, and compare the halves in the same hours"
+        mistake: courier-interference
+        explain: "Both halves serve the same orders and restaurants. Batching couriers clear nearby pairs and leave the rest to the others, so the halves aren't independent."
+      - id: c
+        text: "Batch a random half of the orders, and compare them with the unbatched half"
+        mistake: order-unit
+        explain: "Batching pairs orders and shares couriers, so batched and unbatched orders compete for the same couriers. The order can't be the unit."
+      - id: d
+        text: "Turn batching on everywhere, and compare this month's figures with last month's"
+        mistake: before-after
+        explain: "A before-and-after comparison mixes batching with everything else that changed between the months: demand, weather, courier supply."
+    why: "The switchback randomised the right unit; its flaw was counting the minutes when one block's after-effects spill into the next. A washout, set before the test starts, fixes that."
+
+synthesis:
+  prompt: "Give the head of marketplace your read in half a minute: is batching working, by how much, and what should ship?"
+  rubric:
+    - { id: flaw, text: "Named the carry-over: control blocks after batching start with couriers out of position, inflating the lift.", weight: 3 }
+    - { id: corrected, text: Gave the washout-corrected lift and how much smaller it is than the readout's., weight: 2 }
+    - { id: guardrail, text: Found the rise in late deliveries at the rushes that the all-hours average hides., weight: 2 }
+    - { id: decision, text: Recommended shipping off-peak and fixing lateness before batching runs at the rushes., weight: 2 }
+    - { id: no-blanket, text: "Did not ship batching at all hours on the strength of the readout's p-value.", weight: 1 }
+
+allowNumerals: ['In 30 seconds']

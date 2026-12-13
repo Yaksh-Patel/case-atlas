@@ -1,0 +1,158 @@
+# Case 0005. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0005'
+slug: stops-per-hour-metric
+version: 1
+title: Stops per hour hit a record while deliveries slipped
+type: MET
+industry: logistics
+difficulty: easy
+minutes: 10
+skills: [north-star, goodhart, guardrails]
+seed: 5207
+currency: USD
+company:
+  name: Fernhollow Parcel
+  blurb: A regional parcel carrier doing last-mile delivery for online retailers from four depots.
+budget: 3
+periods: { before: Last month, after: This month }
+
+kpis:
+  - { id: sph, label: Stops per courier-hour, before: sph.before, after: sph.after, change: sph.change, goodWhen: up }
+  - { id: fa, label: First-attempt delivery rate, before: fa.before, after: fa.after, change: fa.changePp, goodWhen: up }
+  - { id: ontime, label: On-time rate, before: ontime.before, after: ontime.after, change: ontime.changePp, goodWhen: up }
+  - { id: parcels, label: Parcels attempted, before: parcels.before, after: parcels.after, change: parcels.growth, goodWhen: up }
+
+definitions:
+  - term: Stops per courier-hour
+    text: "Stops attempted (first attempts and redeliveries) divided by courier-hours rostered, in the month. A stop is one address visited; it can carry several parcels."
+  - term: First-attempt delivery rate
+    text: Parcels delivered at the first attempt divided by parcels attempted for the first time in the month.
+  - term: On-time rate
+    text: Parcels delivered by their promised date divided by parcels due. A parcel redelivered after its date counts as late.
+  - term: Failed attempt
+    text: "A stop where the courier records a parcel as not delivered: no one home, no safe place, no access or an address problem. Every failed parcel goes out again the next day."
+  - term: This month, last month
+    text: This month is the calendar month just ended; last month is the one before.
+
+hypotheses:
+  - { id: gaming, text: "Couriers are logging failed attempts without really trying, to keep their stops moving.", truth: true, weight: 3 }
+  - { id: out, text: "More customers were genuinely out this month, so more first attempts failed.", truth: false, weight: 2 }
+  - { id: denser, text: "The new route plans made routes denser, so couriers really are faster.", truth: false, weight: 2 }
+  - { id: handheld, text: The handheld app update made each delivery quicker., truth: false, weight: 1 }
+
+cuts:
+  - id: league
+    title: Depot league table
+    breaksDown: "Courier-hours, stops, stops per courier-hour and parcels delivered at the first attempt, at each depot, this month against last."
+    view: table
+    caption: "Stops include first attempts and redeliveries. Courier-hours are the hours rostered."
+    evidence:
+      gaming: [1, stopsUpFirstDown]
+    takeaway: "Every depot made more stops per courier-hour and delivered fewer parcels at the first attempt per courier-hour. Something is adding stops that don't deliver; this table can't say what."
+
+  - id: doorstep
+    title: Failed first attempts by time at the door
+    breaksDown: "Failed first attempts as a share of first-attempt stops, split by how long the courier's handheld was at the address."
+    view: bars
+    caption: Time at the door from the handheld's location and scan times.
+    evidence:
+      gaming: [2, shortFailsJump, longerFailsFlat]
+      out: [1, longerFailsFlat]
+    takeaway: "Failed attempts with under thirty seconds at the door went from {{u30.before}} to {{u30.after}} of stops; longer attempts didn't move. Nobody knocks and waits in thirty seconds: these are attempts logged without trying."
+
+  - id: reasons
+    title: Failed first attempts by reason
+    breaksDown: "Failed first attempts as a share of first-attempt stops, by the reason the courier recorded."
+    view: bars
+    caption: Reason codes chosen on the handheld at the door.
+    evidence:
+      gaming: [1, nobodyHomeUp]
+      out: [1, nobodyHomeUp]
+    takeaway: "The whole rise is in \"no one home\"; the other reasons are flat. That fits couriers gaming and it fits more people being out, so this cut can't tell them apart."
+
+  - id: contacts
+    title: Customer contacts about failed deliveries
+    breaksDown: "Failed first attempts per hundred stops, complaints from customers who say they were in, and customers with a safe place on file."
+    view: tiles
+    caption: "Complaints are contacts tagged \"I was in\" by customer service, counted against failed attempts in the same month."
+    evidence:
+      out: [2, wasInPerFailUp]
+      gaming: [1, wasInPerFailUp]
+    takeaway: "Complaints from customers who say they were home rose from {{wasIn.before}} to {{wasIn.after}} per thousand failed attempts. If more people were simply out, that rate would hold. Customers being away is ruled out."
+
+  - id: routes
+    title: Route plans
+    breaksDown: "Planned stops per route, planned drive minutes between stops and planned kilometres per route, this month against last."
+    view: tiles
+    caption: From network planning's route plans, averaged over all routes.
+    evidence:
+      denser: [2, routePlanFlat]
+    takeaway: "The new plans changed which streets each route covers, not how dense the routes are: stops per route, drive time and distance held within normal noise."
+
+  - id: delivered
+    title: Time at the door for delivered parcels
+    breaksDown: "Minutes at the door per delivered stop, handheld scans per delivered stop and the share of deliveries with a doorstep photo."
+    view: tiles
+    caption: Delivered stops only, from the handhelds.
+    evidence:
+      handheld: [2, doorTimeFlat]
+    takeaway: "A delivery takes as long as it did, with the same scans and photos. The app update didn't make couriers faster."
+
+questions:
+  - id: q1
+    type: choice
+    prompt: Stops per courier-hour rose at every depot. Which reading does the data support?
+    exhibits: [doorstep]
+    options:
+      - id: a
+        text: Couriers are logging quick failed attempts so they can keep their stops moving
+        correct: true
+      - id: b
+        text: "The new route plans packed stops closer, so couriers really are getting faster"
+        mistake: believes-the-route-story
+        explain: "Planned stops per route, drive time and distance are all flat. And real speed would show in every band of doorstep time, not only in attempts under thirty seconds."
+      - id: c
+        text: "More customers were away for the holidays, so doorstep visits ended sooner"
+        mistake: blames-customers
+        explain: "Genuine failed attempts take a knock and a wait, and those didn't rise. Complaints from customers who say they were in did."
+      - id: d
+        text: "Depots got more productive, and the league table is right to reward them"
+        mistake: trusts-the-target
+        explain: "Parcels delivered at the first attempt per courier-hour fell at every depot. The extra stops are failed attempts and their redeliveries."
+    why: "The rise is all in failed attempts with under thirty seconds at the door, from {{u30.before}} to {{u30.after}} of stops, while longer failed attempts held. Each one is a quick stop today and a redelivery stop tomorrow."
+
+  - id: q2
+    type: numeric
+    prompt: "Network planning proposes ranking depots on parcels delivered at the first attempt per courier-hour. Using the network row of the league table, by how much did that change this month? Answer as a relative change in percent, negative for a fall, to one decimal place."
+    unit: '%'
+    key: goal.changePct
+    tolerance: { kind: abs, full: 0.2, half: 0.5 }
+    exhibits: [league]
+    wrongMethods:
+      stops-per-hour: { label: "Gave the change in stops per courier-hour, the metric being gamed." }
+      count-only: { label: "Gave the change in first-attempt deliveries alone, ignoring that courier-hours grew too." }
+      per-stop: { label: "Divided by stops instead of courier-hours, so every fake stop counts against the depot twice." }
+    why: "It went from {{goal.before}} to {{goal.after}} parcels per courier-hour, {{goal.change}}. Parcels attempted grew {{parcels.growth}} and courier-hours {{hours.growth}}, but the first-attempt rate moved {{fa.change}}, which more than cancels the extra throughput."
+
+  - id: q3
+    type: ranking
+    prompt: Rank these candidate depot metrics by how much they changed this month, most improved first. A rise counts as an improvement for all four.
+    quantity: Relative change this month
+    direction: desc
+    items:
+      - { id: sph, text: Stops per courier-hour, value: rank.sph }
+      - { id: any, text: "Parcels delivered per courier-hour, at any attempt", value: rank.any }
+      - { id: goal, text: Parcels delivered at the first attempt per courier-hour, value: rank.goal }
+      - { id: fa, text: First-attempt delivery rate, value: rank.fa }
+    why: "Stops per courier-hour moved {{rank.sph}} and deliveries at any attempt per courier-hour {{rank.any}}: both count the redelivery of a fake failure as work. Only the first-attempt measures got worse: the north star ({{rank.goal}}) and the first-attempt rate ({{rank.fa}}). A metric that improves while customers wait an extra day is the wrong one to rank depots on."
+
+synthesis:
+  prompt: Give the Head of Operations your recommendation as you would say it in half a minute. What is behind the record, and what should depots be ranked on from next month?
+  rubric:
+    - { id: gaming, text: "Named the gaming: quick \"no one home\" attempts and their redeliveries, not real productivity.", weight: 2 }
+    - { id: north-star, text: Proposed ranking depots on parcels delivered at the first attempt per courier-hour., weight: 3 }
+    - { id: guardrail, text: "Paired it with a guardrail customers feel (the on-time rate or \"I was in\" complaints).", weight: 2 }
+    - { id: sized, text: "Put a number on it (the north star's fall against the rise in stops per hour).", weight: 1 }
+    - { id: no-attempts, text: "Did not propose any count that includes failed or repeat attempts (stops, or deliveries at any attempt).", weight: 2 }
+
+allowNumerals: ['In 30 seconds']

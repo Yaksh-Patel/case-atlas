@@ -4,7 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
-import { ATTEMPT_KEY, CASE, CUT_TITLES, CUTS, dockFaults, expectView, isStack, meter, openCut, start, workspace } from './workspace-helpers.ts';
+import { ATTEMPT_KEY, CASE, CASE_VERSION, CUT_TITLES, CUTS, dockFaults, expectView, isStack, meter, openCut, start, workspace } from './workspace-helpers.ts';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -120,9 +120,9 @@ test('a reload resumes at the same step with the same cuts', async ({ page }) =>
 	await page.goto(CASE);
 	await expectView(page, 'answer');
 	const saved = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), ATTEMPT_KEY))!);
-	expect(saved).toMatchObject({ version: 1, caseVersion: 1, step: 'answer', cuts: ['gateway', 'platform'] });
+	expect(saved).toMatchObject({ version: 1, caseVersion: CASE_VERSION, step: 'answer', cuts: ['gateway', 'platform'] });
 	const progress = JSON.parse((await page.evaluate(() => localStorage.getItem('case-atlas:v1:progress')))!);
-	expect(progress.cases['checkout-conversion-drop']).toMatchObject({ status: 'in-progress', caseVersion: 1, completions: 0 });
+	expect(progress.cases['checkout-conversion-drop']).toMatchObject({ status: 'in-progress', caseVersion: CASE_VERSION, completions: 0 });
 });
 
 test('Back returns to the previous step; a step not reached falls back', async ({ page }) => {
