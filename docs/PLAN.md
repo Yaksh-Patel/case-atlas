@@ -144,4 +144,24 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
   buttons everywhere and by drag at 1280 and 390, choice, score, rubric, reload mid-way, list
   shows the result); layout + axe on every step.
 
+## Chunk 7: Policy simulator + case 0002 (Opus)
+
+**Goal:** POL / PRC cases are playable: the case format, the engine checks, the simulator widget
+and one real POL case.
+- Case format: a `policy` question type and the model's `policy` export (CONTENT.md §4 Policy, §5
+  table row `policy`, §6 POL identity checks): one slider (≤ 31 stops) and up to two toggles; every
+  outcome (units and money) at every stop × toggle combination; the objective (net); the current
+  policy. Build computes the optimum, the full-credit band (regret ≤ 5 %), and validates the POL
+  identities; credit by regret (PRODUCT.md → Scoring; `case-kit/scoring.ts` gets `policyCredit`).
+- Case 0002: port the prototype's case 2 (`docs/brainstorming/prototype-cases.md`: refund abuse vs
+  buyer trust, marketplace) as a seeded model with regenerated numbers, a fictional company, cuts,
+  hypotheses, a simulator question followed by a *why* question, rubric, model answer.
+- `PolicySimulator` per DESIGN §4 (slider with value bubble and ± step buttons, toggles, outcome
+  tiles in units and money with change vs current, stacked bar of money components, net hidden
+  until Lock in; then the net curve draws with the optimum band, current policy and your pick);
+  phones: controls in a sticky bottom panel above the dock. Hooks into the chunk 6 Answer step.
+- **Done when:** case 0002 builds clean on four seeds; the second "full case run" of DESIGN §9
+  (slider by keyboard at 1280, by touch-drag and ± buttons at 390) passes in every project; layout +
+  axe on the simulator before and after Lock in.
+
 Later chunks get their detail when they become current (written at the end of the chunk before).
