@@ -59,7 +59,7 @@ export function foldScore(prev: CaseProgress | undefined, caseVersion: number, s
  * version starts first/best afresh (older results are "earlier version", PRODUCT.md).
  */
 export function completeAttempt(kv: KV, slug: string, attempt: Attempt, score: Score): CompletedAttempt {
-	const done: CompletedAttempt = { ...attempt, step: 'review', updatedAt: score.at, completedAt: score.at, score };
+	const done = toCompleted(attempt, score);
 
 	const file = readJson(kv, KEYS.progress, isProgress, { version: 1, cases: {} } as ProgressFile);
 	file.cases[slug] = foldScore(file.cases[slug], attempt.caseVersion, score, attempt.startedAt);
@@ -76,4 +76,51 @@ export function completeAttempt(kv: KV, slug: string, attempt: Attempt, score: S
 
 	kv.removeItem(KEYS.attempt(slug));
 	return done;
+}
+
+/** The record a completed attempt is stored as (also what the workspace keeps in memory when
+ * storage is unavailable). */
+export function toCompleted(attempt: Attempt, score: Score): CompletedAttempt {
+	return { ...attempt, step: 'review', updatedAt: score.at, completedAt: score.at, score };
+}
+
+/**
+ * A self-grade changed after completion (the rubric stays open on the Review just completed).
+ * The stored record and the progress entry follow it; a completion's identity is its time, so
+ * the revised score keeps the original `at`. Activity and completions don't count it again.
+ * `first` and `latest` follow when they are this attempt; `best` is the higher of the revised
+ * score and the best of the other stored completions (older ones beyond the last five are gone,
+ * so a best that was another attempt stays unless this one beats it).
+ */
+export function reviseCompleted(kv: KV, slug: string, done: CompletedAttempt, rubric: Attempt['rubric'], score: Score): CompletedAttempt {
+	const at = done.score.at;
+	const revised: CompletedAttempt = { ...done, rubric, score: { ...score, at } };
+
+	const history = readHistory(kv, slug);
+	const i = history.findIndex((h) => h.completedAt === done.completedAt);
+	const next = i >= 0 ? history.map((h, j) => (j === i ? revised : h)) : [revised, ...history].slice(0, HISTORY_MAX);
+	kv.setItem(KEYS.history(slug), JSON.stringify(next));
+
+	const file = readJson(kv, KEYS.progress, isProgress, { version: 1, cases: {} } as ProgressFile);
+	const prev = file.cases[slug];
+	if (prev && prev.caseVersion === done.caseVersion) {
+		const s = revised.score;
+		const others = next.filter((h) => h.completedAt !== done.completedAt && h.caseVersion === done.caseVersion).map((h) => h.score);
+		let best = prev.best;
+		if (!best || best.at === at) best = [s, ...others].reduce((b, x) => (x.total > b.total ? x : b));
+		else if (s.total > best.total) best = s;
+		file.cases[slug] = {
+			...prev,
+			first: prev.first?.at === at ? s : prev.first,
+			latest: prev.latest?.at === at ? s : prev.latest,
+			best
+		};
+		kv.setItem(KEYS.progress, JSON.stringify(file));
+	}
+	return revised;
+}
+
+/** The progress entry for one case, as completeAttempt wrote it (null when there is none). */
+export function readCaseProgress(kv: KV, slug: string): CaseProgress | null {
+	return readJson(kv, KEYS.progress, isProgress, { version: 1, cases: {} } as ProgressFile).cases[slug] ?? null;
 }

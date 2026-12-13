@@ -58,7 +58,7 @@ test.describe('with motion', () => {
 		// Spent: no warning.
 		await commit.click();
 		await expectView(page, 'answer');
-		await expect(page.getByText('Answering opens here next.')).toBeVisible();
+		await expect(page.locator('#q-h')).toHaveText('Question 1 of 4');
 		await expect(page.locator('#desk-h')).toBeFocused();
 		await layoutOk(page, info, 'after commit');
 	});

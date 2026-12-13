@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The case workspace (PRODUCT.md → The case flow; DESIGN.md §3): steps 1–2 in full, Answer and
-	// Review as a placeholder until chunk 6.
+	// The case workspace (PRODUCT.md → The case flow; DESIGN.md §3): Brief, Investigate, Answer and
+	// Review.
 	//
 	// One DOM for every width; CSS arranges it. ≥ 1280: three pane cards (Case file · Evidence ·
 	// Desk), each scrolling itself. 1024–1279: Brief / Evidence tabs on the left, Desk on the right.
@@ -10,19 +10,52 @@
 	//
 	// The step on screen (`view`) is separate from how far the attempt has got (`current`): you can
 	// look back at earlier steps, never undo them. Each step change is a history entry (#brief,
-	// #investigate, #answer) so Back returns to the previous step; a step not reached falls back
-	// to the current one.
+	// #investigate, #answer, #review) so Back returns to the previous step; a step not reached
+	// falls back to the current one.
+	//
+	// What's on show is `session.record`: the attempt in progress, or else the completed one (just
+	// finished here, or the latest from history when a completed case is opened: its Review,
+	// read-only, with Retry).
 	import { onMount, tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import type { CaseJson } from '#lib/cases/data.ts';
-	import { industryName, typeInfo } from '#lib/cases/data.ts';
+	import { cases, industryName, typeInfo } from '#lib/cases/data.ts';
 	import { AttemptSession } from '#lib/attempt/session.svelte.ts';
-	import { currentStep, isReached, parseHash, resolveView } from '#lib/attempt/store.ts';
+	import { currentStep, firstOpen, isReached, parseHash, resolveView, type Mark } from '#lib/attempt/store.ts';
 	import { ms, reducedMotion } from '#lib/motion.ts';
 	import { readPrefs, writePrefs } from '#lib/prefs.ts';
 	import { STEPS, type Step } from '#lib/progress/types.ts';
+	import {
+		fmtPoints,
+		isChoice,
+		isNumeric,
+		isRanking,
+		keyWithUnit,
+		orderables,
+		parseDraft,
+		questionCredit,
+		verdictKind,
+		validOrder,
+		VERDICT_WORD,
+		wrongSign,
+		type AnswerValue
+	} from '#lib/questions/logic.ts';
+	import { scoreParts, SHARES, tier } from '#lib/scoring/score.ts';
+	import ChoiceQuestion from '#lib/components/questions/ChoiceQuestion.svelte';
+	import EvidenceSheet from '#lib/components/questions/EvidenceSheet.svelte';
+	import NumericQuestion from '#lib/components/questions/NumericQuestion.svelte';
+	import QuestionShell, { type Pip } from '#lib/components/questions/QuestionShell.svelte';
+	import RankingQuestion from '#lib/components/questions/RankingQuestion.svelte';
+	import VerdictBlock from '#lib/components/questions/VerdictBlock.svelte';
+	import HypothesisBoard from '#lib/components/review/HypothesisBoard.svelte';
+	import ModelAnswerCard from '#lib/components/review/ModelAnswerCard.svelte';
+	import NextActions from '#lib/components/review/NextActions.svelte';
+	import RubricCard from '#lib/components/review/RubricCard.svelte';
+	import ScoreCard from '#lib/components/review/ScoreCard.svelte';
+	import SummaryBox from '#lib/components/review/SummaryBox.svelte';
+	import YourAnswers from '#lib/components/review/YourAnswers.svelte';
 	import BrandMark from '#lib/components/BrandMark.svelte';
 	import EmptyCut from '#lib/components/EmptyCut.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
@@ -42,7 +75,15 @@
 	// The route keys this component by slug, so the case never changes under it.
 	const session = makeSession();
 	function makeSession() {
-		return new AttemptSession({ slug: c.slug, version: c.version, budget: c.budget, cutIds: c.cuts.map((x) => x.id) });
+		return new AttemptSession({
+			slug: c.slug,
+			version: c.version,
+			budget: c.budget,
+			cutIds: c.cuts.map((x) => x.id),
+			questionIds: c.questions.map((q) => q.id),
+			orders: orderables(c.questions),
+			scoring: c
+		});
 	}
 
 	type Mode = 'three' | 'two' | 'stack';
@@ -56,8 +97,9 @@
 	let keyboardOpen = $state(false);
 	let showIntro = $state(false);
 	let actionH = $state(0);
+	let narrow = $state(false);
 
-	const attempt = $derived(session.attempt);
+	const attempt = $derived(session.record);
 	const current = $derived(currentStep(attempt));
 	const view = $derived(resolveView(viewReq, attempt));
 	const left = $derived(session.left);
@@ -70,13 +112,77 @@
 	// The brief's ask, extracted at build time (case-kit/build.ts); the Desk repeats it beside Start.
 	const ask = $derived(c.ask);
 	const tokens = (n: number) => `${n} token${n === 1 ? '' : 's'}`;
-	const lookingBack = $derived(STEPS.indexOf(view) < STEPS.indexOf(current));
+
+	// ── Answer ──
+	const qids = $derived(c.questions.map((q) => q.id));
+	/** A question picked by its pip (or kept on screen after Lock in until Next); else the next open one. */
+	let qPick = $state<number | null>(null);
+	let qError = $state<string | null>(null);
+	let sheetOpen = $state(false);
+	let sheetTrigger = $state<HTMLElement | null>(null);
+	const openId = $derived(attempt ? firstOpen(attempt, qids) : null);
+	const openIdx = $derived(openId ? qids.indexOf(openId) : -1);
+	const qIdx = $derived(qPick ?? (openIdx >= 0 ? openIdx : qids.length - 1));
+	const q = $derived(c.questions[qIdx]);
+	const qLocked = $derived(attempt?.answers[q.id]);
+	const qDraft = $derived(attempt?.drafts[q.id]);
+	const answerShare = $derived((c.cuts.length ? SHARES.withCuts : SHARES.noCuts).answers);
+	const questionPoints = $derived(c.questions.reduce((s, x) => s + x.points, 0) || 1);
+	const maxPoints = (points: number) => (answerShare * points) / questionPoints;
+	/** Lock in → Next question → … → Continue to review: one button, so focus stays on it. */
+	const answerStep = $derived<'lock' | 'next' | 'review'>(!qLocked ? 'lock' : openIdx >= 0 ? 'next' : 'review');
+	const ANSWER_LABEL = { lock: 'Lock in', next: 'Next question', review: 'Continue to review' } as const;
+	const rankOrder = $derived.by(() => {
+		if (!isRanking(q)) return [];
+		const ids = q.items.map((i) => i.id);
+		if (validOrder(qDraft, ids)) return qDraft;
+		const stored = attempt?.optionOrder[q.id];
+		return validOrder(stored, ids) ? stored : ids;
+	});
+	const pips = $derived<Pip[]>(
+		c.questions.map((x, i) => {
+			const a = attempt?.answers[x.id];
+			return a ? { state: 'locked', kind: verdictKind(a.credit) } : i === openIdx ? { state: 'open' } : { state: 'ahead' };
+		})
+	);
+
+	// ── Review ──
+	const parts = $derived(attempt ? scoreParts(c, attempt) : null);
+	const revealed = $derived(!!attempt?.revealedAt);
+	/** The record on show is completed (no attempt in progress). */
+	const done = $derived(!session.attempt && !!session.completed);
+	/** The score was shown in this visit: the score card plays its reveal. */
+	let revealedNow = $state(false);
+	/** Every-cut cards in the debrief, collapsed until opened. */
+	let reviewOpen = $state<Record<string, boolean>>({});
+	/** ≥ 1024, once the score is shown: the Evidence pane is the debrief column. */
+	const debriefShown = $derived(view === 'review' && revealed && mode !== 'stack');
+	const nextCase = $derived.by(() => {
+		const sorted = [...cases].sort((a, b) => a.id.localeCompare(b.id));
+		const at = sorted.findIndex((x) => x.slug === c.slug);
+		const n = at >= 0 ? sorted[at + 1] : undefined;
+		return n ? { slug: n.slug, id: n.id, title: n.title } : null;
+	});
+	/** "First attempt 62 · Best 81", on any attempt after the first completion. */
+	const scoreHistory = $derived.by(() => {
+		const p = session.progress;
+		if (!p?.first || !p.best || p.caseVersion !== c.version) return null;
+		if (done && session.completed && p.first.at === session.completed.score.at) return null;
+		return { first: Math.round(p.first.total), best: Math.round(p.best.total) };
+	});
+	// Confetti plays once: the flag drops after the burst, so a re-render doesn't throw it again.
+	$effect(() => {
+		if (!session.celebrate) return;
+		const t = setTimeout(() => (session.celebrate = false), 1500);
+		return () => clearTimeout(t);
+	});
 
 	/** The stack layout's primary action for the step on screen, if it has one. */
 	const action = $derived.by(() => {
 		if (view === 'brief') return attempt ? 'back' : 'start';
 		if (view === 'investigate') return committed ? 'to-answer' : opened.length ? 'commit' : null;
-		return null;
+		if (view === 'answer') return 'answer';
+		return !revealed ? 'reveal' : done ? 'next' : null;
 	});
 
 	onMount(() => {
@@ -85,12 +191,17 @@
 
 		const three = matchMedia('(min-width: 1280px)');
 		const two = matchMedia('(min-width: 1024px)');
-		const setMode = () => (mode = three.matches ? 'three' : two.matches ? 'two' : 'stack');
+		const phone = matchMedia('(max-width: 599px)');
+		const setMode = () => {
+			mode = three.matches ? 'three' : two.matches ? 'two' : 'stack';
+			narrow = phone.matches;
+		};
 		setMode();
 		three.addEventListener('change', setMode);
 		two.addEventListener('change', setMode);
+		phone.addEventListener('change', setMode);
 
-		const a = session.attempt;
+		const a = session.record;
 		if (a?.cuts.length) {
 			leftTab = 'evidence';
 			expanded = Object.fromEntries(a.cuts.map((id, i) => [id, mode !== 'stack' || i === a.cuts.length - 1]));
@@ -131,6 +242,7 @@
 		return () => {
 			three.removeEventListener('change', setMode);
 			two.removeEventListener('change', setMode);
+			phone.removeEventListener('change', setMode);
 			vv?.removeEventListener('resize', onViewport);
 			removeEventListener('pagehide', flush);
 			document.removeEventListener('visibilitychange', flush);
@@ -144,8 +256,9 @@
 	// ───────────────────────── Moving between steps ─────────────────────────
 
 	async function go(step: Step) {
-		const next = resolveView(step, session.attempt);
-		if (next !== view) {
+		const next = resolveView(step, session.record);
+		// After a Retry the view already resolves to the new step; the URL still needs it.
+		if (next !== view || location.hash !== `#${next}`) {
 			viewReq = next;
 			try {
 				await goto(`#${next}`, { shallow: true, state: { step: next } });
@@ -169,13 +282,13 @@
 	function onPop() {
 		const h = parseHash(location.hash);
 		if (h && 'cut' in h) {
-			if (session.attempt?.cuts.includes(h.cut)) {
+			if (session.record?.cuts.includes(h.cut)) {
 				if (mode === 'stack') viewReq = 'investigate';
 				tick().then(() => showCut(h.cut));
 			}
 			return;
 		}
-		const next = resolveView(h?.step ?? null, session.attempt);
+		const next = resolveView(h?.step ?? null, session.record);
 		if (next !== view) {
 			viewReq = next;
 			settle(next);
@@ -188,13 +301,20 @@
 		tick().then(() => document.getElementById(`cut-${id}`)?.scrollIntoView({ block: 'start' }));
 	}
 
-	// Shortcuts at ≥ 1024 only (DESIGN.md §8): 1–4 go to a reached step, never while typing.
+	// Shortcuts at ≥ 1024 only (DESIGN.md §8): 1–4 go to a reached step, never while typing;
+	// ⌘/Ctrl+Enter locks in.
 	function onKey(e: KeyboardEvent) {
-		if (mode === 'stack' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+		if (mode === 'stack' || e.altKey || e.defaultPrevented) return;
+		if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && view === 'answer' && answerStep === 'lock') {
+			e.preventDefault();
+			lockIn();
+			return;
+		}
+		if (e.metaKey || e.ctrlKey) return;
 		const t = e.target as HTMLElement | null;
 		if (t?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
 		const n = ['1', '2', '3', '4'].indexOf(e.key);
-		if (n < 0 || !isReached(session.attempt, STEPS[n])) return;
+		if (n < 0 || !isReached(session.record, STEPS[n])) return;
 		e.preventDefault();
 		go(STEPS[n]);
 	}
@@ -282,13 +402,133 @@
 		session.reset();
 		afterClear('This case was reset.');
 	}
+	/** After restart or reset: Brief, or a completed case's Review (a retry thrown away). */
 	function afterClear(text: string) {
+		const to = currentStep(session.record);
+		expanded = {};
+		leftTab = to === 'review' ? 'evidence' : 'brief';
+		viewReq = to;
+		resetAnswerState();
+		history.replaceState(history.state, '', `#${to}`);
+		announce(text);
+		settle(to);
+	}
+	function resetAnswerState() {
+		qPick = null;
+		qError = null;
+		revealedNow = false;
+		sheetOpen = false;
+	}
+
+	// ───────────────────────── Answer ─────────────────────────
+
+	function draft(value: unknown) {
+		qError = null;
+		session.draft(q.id, value);
+	}
+
+	/** Lock in: refuses input that isn't an answer (not scored as wrong), else checks it at once. */
+	async function lockIn() {
+		if (!session.attempt || view !== 'answer' || qLocked) return;
+		let value: AnswerValue | null = null;
+		if (isNumeric(q)) value = parseDraft(typeof qDraft === 'string' ? qDraft : '');
+		else if (isChoice(q)) value = typeof qDraft === 'string' ? qDraft : null;
+		else if (isRanking(q)) value = rankOrder;
+		const credit = value === null ? null : questionCredit(q, value);
+		if (value === null || credit === null) {
+			qError = isNumeric(q) ? 'Enter a number' : 'Pick an answer';
+			announce(`${qError}.`);
+			await tick();
+			document.querySelector<HTMLElement>(isNumeric(q) ? '[data-numeric-input]' : '[data-choice] input')?.focus();
+			return;
+		}
+		const at = qIdx;
+		if (!session.lock(q.id, value, credit)) return;
+		qPick = at;
+		qError = null;
+		const kind = verdictKind(credit);
+		announce(`${VERDICT_WORD[kind]}. ${fmtPoints(credit * maxPoints(q.points))} of ${fmtPoints(maxPoints(q.points))} points.`);
+		// Enter in the numeric field locks in and the field goes: keep focus on the action.
+		await tick();
+		if (!document.activeElement || document.activeElement === document.body) visibleAction()?.focus({ preventScroll: true });
+		document.querySelector('[data-verdict]')?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' });
+	}
+
+	function visibleAction() {
+		return [...document.querySelectorAll<HTMLElement>('[data-answer-action]')].find((b) => b.offsetParent !== null);
+	}
+
+	async function nextQuestion() {
+		qPick = null;
+		qError = null;
+		await tick();
+		if (mode === 'stack') scrollTo({ top: 0 });
+		document.getElementById('q-h')?.focus({ preventScroll: mode === 'stack' });
+	}
+
+	function answerAction() {
+		if (answerStep === 'lock') lockIn();
+		else if (answerStep === 'next') nextQuestion();
+		else go('review');
+	}
+
+	async function pickQuestion(i: number) {
+		qPick = i === openIdx ? null : i;
+		qError = null;
+		await tick();
+		document.getElementById('q-h')?.focus();
+	}
+
+	function openSheet(opener: HTMLElement) {
+		sheetTrigger = opener;
+		sheetOpen = true;
+	}
+
+	/** Why a numeric answer missed, when the sign is the reason. */
+	function signNote(): string | null {
+		if (!isNumeric(q) || typeof qLocked?.value !== 'number') return null;
+		const w = wrongSign(q, qLocked.value);
+		if (!w) return null;
+		const want = (q.key as number) < 0 ? 'negative' : 'positive';
+		return w.nearMiss ? `Right size, wrong sign: the answer is ${want}.` : `The sign is wrong too: the answer is ${want}.`;
+	}
+
+	// ───────────────────────── Review ─────────────────────────
+
+	async function showScore() {
+		if (!session.reveal()) return;
+		revealedNow = true;
+		if (mode === 'two') leftTab = 'evidence';
+		const p = session.attempt ? scoreParts(c, session.attempt) : null;
+		if (p) announce(scoreSentence(p));
+		await tick();
+		// The Evidence pane is now the debrief: start it at the model answer.
+		document.getElementById('pane-evidence')?.scrollTo({ top: 0 });
+		document.getElementById('score-h')?.focus({ preventScroll: true });
+		document.getElementById('score-h')?.scrollIntoView({ block: 'nearest' });
+	}
+
+	function scoreSentence(p: NonNullable<typeof parts>): string {
+		const inv = p.investigation === null ? '' : `investigation ${fmtPoints(p.investigation)} of ${p.shares.investigation}, `;
+		const open = p.synthesisOpen > 0 ? `, and up to ${fmtPoints(p.synthesisOpen)} more from your self-grade` : '';
+		return `Your score: ${p.total} out of 100, ${tier(p.total)}. ${inv[0]?.toUpperCase() ?? ''}${inv.slice(1)}${inv ? 'checked' : 'Checked'} answers ${fmtPoints(p.answers)} of ${p.shares.answers}, self-grade ${fmtPoints(p.synthesis)} of ${p.shares.synthesis}${open}.`;
+	}
+
+	function mark(id: string, value: Mark) {
+		const r = session.mark(id, value);
+		if (r === 'completed' && session.completed) {
+			const t = session.completed.score.total;
+			announce(`Case completed. Your score: ${t} out of 100, ${tier(t)}.`);
+		}
+	}
+
+	async function retry() {
+		if (!session.retry()) return;
 		expanded = {};
 		leftTab = 'brief';
-		viewReq = 'brief';
-		history.replaceState(history.state, '', '#brief');
-		announce(text);
-		settle('brief');
+		resetAnswerState();
+		announce('New attempt started. Everything is closed again.');
+		await go('investigate');
 	}
 
 	function onTabKey(e: KeyboardEvent) {
@@ -300,6 +540,36 @@
 </script>
 
 <svelte:window onpopstate={onPop} onkeydown={onKey} />
+
+<!-- Review pieces: the Desk holds summary → score → rubric; the Evidence pane the rest (model
+     answer, hypothesis board, every cut, your answers). The stack layout is one column in
+     DESIGN.md §3's order, so the Desk renders them all there. -->
+{#snippet modelAnswer()}
+	<ModelAnswerCard html={c.answerHtml} />
+{/snippet}
+{#snippet debrief()}
+	<HypothesisBoard hypotheses={c.hypotheses} {opened} />
+	<section class="all-cuts" aria-labelledby="all-cuts-h">
+		<h3 id="all-cuts-h" class="kicker-h">Every cut</h3>
+		<p class="muted small">With its takeaway and role, opened or not. Unopened cuts are free to read here.</p>
+		<div class="slices">
+			{#each c.cuts as cut (cut.id)}
+				<SliceCard
+					{cut}
+					order={attempt?.cuts.includes(cut.id) ? attempt.cuts.indexOf(cut.id) + 1 : undefined}
+					periods={c.periods}
+					mode="review"
+					level={4}
+					notOpened={!attempt?.cuts.includes(cut.id)}
+					collapsible
+					idPrefix="rv-"
+					bind:expanded={() => !!reviewOpen[cut.id], (v) => (reviewOpen[cut.id] = v)}
+				/>
+			{/each}
+		</div>
+	</section>
+	<YourAnswers questions={c.questions} answers={attempt?.answers ?? {}} share={answerShare} />
+{/snippet}
 
 <!-- Without JavaScript only the brief can work: show it as a plain reading page. -->
 <noscript>
@@ -331,7 +601,7 @@
 		<span class="pill pill--{c.difficulty} diff">{difficulty}</span>
 		<div class="steps" data-js-only><Stepper {view} {current} ongo={go} /></div>
 		<div class="tools" data-js-only>
-			<WorkspaceMenu canRestart={!!attempt} onrestart={restart} onreset={reset} />
+			<WorkspaceMenu canRestart={!!session.attempt} onrestart={restart} onreset={reset} />
 			<span class="bar-theme"><ThemeToggle /></span>
 		</div>
 	</header>
@@ -379,7 +649,7 @@
 					aria-controls="pane-evidence"
 					tabindex={leftTab === 'evidence' ? 0 : -1}
 					onclick={() => (leftTab = 'evidence')}
-					onkeydown={onTabKey}>Evidence ({opened.length})</button
+					onkeydown={onTabKey}>{debriefShown ? 'Debrief' : `Evidence (${opened.length})`}</button
 				>
 			</div>
 
@@ -432,10 +702,15 @@
 				aria-labelledby={mode === 'two' ? 'tab-evidence' : 'evidence-h'}
 			>
 				<div class="pane-head" data-clip-ok>
-					<h2 id="evidence-h" tabindex="-1">Evidence</h2>
-					<span class="count">{opened.length} opened</span>
+					<h2 id="evidence-h" tabindex="-1">{debriefShown ? 'Debrief' : 'Evidence'}</h2>
+					<span class="count">{debriefShown ? 'Model answer and every cut' : `${opened.length} opened`}</span>
 				</div>
-				{#if opened.length}
+				{#if debriefShown}
+					<div class="review-col" data-review-column>
+						{@render modelAnswer()}
+						{@render debrief()}
+					</div>
+				{:else if opened.length}
 					<div class="slices">
 						{#each opened as cut, i (cut.id)}
 							<SliceCard {cut} order={i + 1} periods={c.periods} mode="open" collapsible animate={cut.id === justOpened} bind:expanded={expanded[cut.id]} />
@@ -494,14 +769,105 @@
 						{:else if opened.length}
 							<div class="desk-foot"><CommitBar {left} oncommit={commit} /></div>
 						{/if}
-					{:else}
+					{:else if view === 'answer'}
 						<div class="desk-body">
 							<div class="pane-head"><h2 id="desk-h" tabindex="-1">Answer</h2></div>
-							<p class="lede">Answering opens here next.</p>
-							<p class="muted">
-								{c.questions.length} questions, one at a time. The {opened.length === 1 ? 'cut' : `${opened.length} cuts`} you opened
-								stay in Evidence while you answer.
-							</p>
+							{#key q.id}
+								<QuestionShell
+									qid={q.id}
+									index={qIdx}
+									total={c.questions.length}
+									prompt={q.prompt}
+									{pips}
+									exhibits={q.exhibits.flatMap((id) => {
+										const cut = byId.get(id);
+										return cut ? [{ cut, opened: !!attempt?.cuts.includes(id) }] : [];
+									})}
+									periods={c.periods}
+									compact={narrow}
+									evidenceCount={mode === 'stack' && opened.length ? opened.length : null}
+									onevidence={openSheet}
+									onpip={pickQuestion}
+								>
+									{#if isNumeric(q)}
+										<NumericQuestion
+											{q}
+											draft={typeof qDraft === 'string' ? qDraft : ''}
+											locked={qLocked}
+											error={qError}
+											ondraft={draft}
+											onsubmit={lockIn}
+										/>
+									{:else if isChoice(q)}
+										<ChoiceQuestion
+											{q}
+											order={validOrder(attempt?.optionOrder[q.id], q.options.map((o) => o.id)) ? attempt!.optionOrder[q.id] : q.options.map((o) => o.id)}
+											draft={typeof qDraft === 'string' ? qDraft : null}
+											locked={qLocked}
+											ondraft={draft}
+										/>
+										{#if qError}<p class="q-err" data-choice-error>{qError}</p>{/if}
+									{:else if isRanking(q)}
+										<RankingQuestion {q} order={rankOrder} locked={qLocked} ondraft={draft} {announce} />
+									{/if}
+									{#snippet verdict()}
+										{#if qLocked}
+											<VerdictBlock
+												kind={verdictKind(qLocked.credit)}
+												earned={qLocked.credit * maxPoints(q.points)}
+												max={maxPoints(q.points)}
+												keyText={isNumeric(q) ? keyWithUnit(q) : null}
+												note={signNote()}
+												why={q.why}
+											/>
+										{/if}
+									{/snippet}
+								</QuestionShell>
+							{/key}
+						</div>
+						<div class="desk-foot">
+							<button type="button" class="btn btn--primary wide" onclick={answerAction} data-answer-action>
+								{ANSWER_LABEL[answerStep]}{#if answerStep !== 'lock'}<span aria-hidden="true">→</span>{/if}
+							</button>
+							{#if answerStep === 'lock'}<p class="kbd-hint"><kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> locks in</p>{/if}
+						</div>
+					{:else}
+						<div class="desk-body">
+							<div class="pane-head">
+								<h2 id="desk-h" tabindex="-1">Review</h2>
+								{#if done}<span class="count" data-completed>{session.readOnly ? 'Completed' : 'Case completed'}</span>{/if}
+							</div>
+							<div class="review-desk">
+								<SummaryBox prompt={c.synthesis.prompt} value={attempt?.summary ?? ''} {revealed} onchange={(t) => session.summary(t)} />
+								{#if revealed && parts}
+									<ScoreCard
+										{parts}
+										complete={done}
+										animate={revealedNow}
+										celebrate={session.celebrate}
+										history={scoreHistory}
+									/>
+									{#if mode === 'stack'}{@render modelAnswer()}{/if}
+									<RubricCard
+										items={c.synthesis.rubric}
+										share={parts.shares.synthesis}
+										marks={attempt?.rubric ?? {}}
+										readOnly={session.readOnly}
+										summaryEmpty={!attempt?.summary?.trim()}
+										onmark={mark}
+									/>
+									{#if mode === 'stack'}{@render debrief()}{/if}
+								{/if}
+							</div>
+						</div>
+						<div class="desk-foot">
+							{#if !revealed}
+								<button type="button" class="btn btn--primary wide" onclick={showScore} data-show-score>Show the score</button>
+							{:else if done}
+								<NextActions next={nextCase} onretry={retry} />
+							{:else}
+								<p class="muted small foot-note">Mark every statement to finish the case.</p>
+							{/if}
 						</div>
 					{/if}
 				</div>
@@ -517,6 +883,14 @@
 				<button type="button" class="btn btn--primary wide" onclick={() => go(current)}>Back to {STEP_LABEL[current]}<span aria-hidden="true">→</span></button>
 			{:else if action === 'to-answer'}
 				<button type="button" class="btn btn--primary wide" onclick={() => go('answer')}>Go to Answer<span aria-hidden="true">→</span></button>
+			{:else if action === 'answer'}
+				<button type="button" class="btn btn--primary wide" onclick={answerAction} data-answer-action>
+					{ANSWER_LABEL[answerStep]}{#if answerStep !== 'lock'}<span aria-hidden="true">→</span>{/if}
+				</button>
+			{:else if action === 'reveal'}
+				<button type="button" class="btn btn--primary wide" onclick={showScore} data-show-score>Show the score</button>
+			{:else if action === 'next'}
+				<NextActions next={nextCase} onretry={retry} />
 			{:else}
 				<CommitBar {left} oncommit={commit} />
 			{/if}
@@ -535,6 +909,10 @@
 
 	<div class="visually-hidden" data-clip-ok aria-live="polite" data-announce>{announcement}</div>
 </div>
+
+{#if mode === 'stack' && view === 'answer'}
+	<EvidenceSheet bind:open={sheetOpen} cuts={opened} periods={c.periods} trigger={sheetTrigger} />
+{/if}
 
 <style>
 	/* ───────── Frame ───────── */
@@ -850,6 +1228,55 @@
 		display: grid;
 		gap: var(--sp-3);
 	}
+
+	/* ── Answer and Review ── */
+	.q-err {
+		margin-top: var(--sp-2);
+		font-size: var(--fs-14);
+		font-weight: 500;
+		color: var(--fail);
+	}
+	.kbd-hint {
+		margin-top: var(--sp-2);
+		font-size: var(--fs-12);
+		color: var(--text-muted);
+		text-align: center;
+	}
+	.kbd-hint kbd {
+		padding: 0 4px;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		background: var(--surface);
+		font-size: 0.95em;
+	}
+	.foot-note {
+		margin: 0;
+		text-align: center;
+	}
+	.small {
+		font-size: var(--fs-13);
+	}
+	.review-desk,
+	.review-col {
+		display: grid;
+		gap: var(--sp-5);
+		min-width: 0;
+	}
+	.all-cuts {
+		display: grid;
+		gap: var(--sp-2);
+	}
+	.all-cuts .muted {
+		margin-top: 0;
+	}
+	.kicker-h {
+		font-family: var(--font-mono);
+		font-size: var(--fs-12);
+		font-weight: 500;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--text-muted);
+	}
 	.wide {
 		width: 100%;
 		justify-content: center;
@@ -882,6 +1309,9 @@
 			box-shadow: var(--pane-depth);
 		}
 		.pane {
+			/* Positioned, so visually hidden (absolute) text inside stays in the pane's scroll
+			   instead of stretching the document, which focus could then scroll. */
+			position: relative;
 			overflow: auto;
 			padding: var(--sp-4) var(--sp-5) var(--sp-5);
 		}
@@ -893,6 +1323,7 @@
 			height: 100%;
 		}
 		.desk-body {
+			position: relative;
 			flex: 1;
 			min-height: 0;
 			overflow: auto;
@@ -1023,6 +1454,15 @@
 		.desk-step {
 			min-height: 0;
 		}
+		.desk {
+			min-width: 0;
+		}
+		/* The rubric's "3 of 5 marked" line sticks under the workspace bar. */
+		.review-desk {
+			--rubric-top: calc(var(--ws-bar) + env(safe-area-inset-top));
+			--rubric-bg: var(--bg);
+			gap: var(--sp-6);
+		}
 		.empty-art {
 			display: none;
 		}
@@ -1068,6 +1508,9 @@
 	@media (max-width: 1023px) and (max-height: 499px) {
 		.sticky-meter {
 			top: 0;
+		}
+		.review-desk {
+			--rubric-top: 0px;
 		}
 		.actionbar {
 			padding-top: 6px;

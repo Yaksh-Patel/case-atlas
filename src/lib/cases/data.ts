@@ -24,7 +24,9 @@ export const industries = taxonomy.industries as IndustryInfo[];
 export const typeInfo = (code: string) => caseTypes.find((t) => t.code === code);
 export const industryName = (slug: string) => industries.find((i) => i.slug === slug)?.name ?? slug;
 
-const files = import.meta.glob<CaseJson>('/generated/cases/*.json', { import: 'default' });
+const files = import.meta.glob<CaseJson>(['/generated/cases/*.json', '!**/index.json', '!**/taxonomy.json'], {
+	import: 'default'
+});
 
 /** A case's full JSON, or null for an unknown slug. */
 export async function loadCaseJson(slug: string): Promise<CaseJson | null> {

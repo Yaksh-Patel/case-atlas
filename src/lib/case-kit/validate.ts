@@ -230,6 +230,9 @@ export function validate(lc: LoadedCase, build: ModelBuild, tax: Taxonomy): Vali
 	for (const [where, text] of [['brief.md', lc.brief], ['answer.md', lc.answer]] as const)
 		for (const hit of bareNumerals(text, allow)) fail(`numeral in ${where}: "…${hit}…"`);
 	for (const m of new Set(missing)) fail(`unresolved placeholder {{${m}}}`);
+	// A YAML flow mapping cuts an unquoted string at its first comma and turns the rest into a key
+	// with a null value ({ text: A, b. } → text "A", "b.": null). No case field is ever null.
+	for (const path of nullPaths(spec)) fail(`case.yaml: ${path} is null (an unquoted comma inside { }? quote the string)`);
 	// The Desk repeats the ask beside Start (build.ts extractAsk); every brief must state one.
 	if (!/\*\*The ask:\*\*\s*\S/.test(lc.brief)) fail('brief.md has no "**The ask:** …" paragraph');
 
@@ -302,4 +305,11 @@ function additive(fmt: Fmt): boolean {
 
 function pct(x: number): string {
 	return (100 * x).toFixed(0) + '%';
+}
+
+/** Paths of null values in the parsed case.yaml. */
+export function nullPaths(x: unknown, path = ''): string[] {
+	if (x === null) return [path || '(root)'];
+	if (typeof x !== 'object') return [];
+	return Object.entries(x as Record<string, unknown>).flatMap(([k, v]) => nullPaths(v, path ? `${path}.${k}` : k));
 }

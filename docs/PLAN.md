@@ -28,9 +28,9 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
 | 3 | App skeleton, theme copied from SQL Atlas, deploy to Pages ✅ | Opus | ✅ repo link, enable Pages |
 | 4 | Case list + filters (industry, case type, difficulty, status) ✅ | Opus | |
 | 5 | Case workspace: brief, data-cut budget, slice viewer components ✅ | Opus | |
-| 6 | Question types + scoring, model answer, self-grade rubric | Opus | |
+| 6 | Question types + scoring, model answer, self-grade rubric ✅ | Opus | |
 | 7 | Policy simulator component (POL/PRC cases) | Opus | |
-| 8 | Progress store (localStorage), home, progress page | Opus | |
+| 8 | Progress store (localStorage), home, progress page ✅ | Opus | |
 | 9 | Content batch 1: ~15 cases, industries 1–5 (parallel writers) | Opus write | ✅ review |
 | 10 | Hostile content review: numbers, realism, gameable questions | **Fable** | ✅ approve fixes |
 | 11 | UI critique + fixes (as done for the other Atlases) | **Fable** critique, Opus fixes | ✅ final look |

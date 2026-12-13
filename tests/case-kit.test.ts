@@ -136,3 +136,12 @@ describe('rng', () => {
 		for (let i = 0; i < 2000; i++) expect(Math.abs(z(7, `k${i}`))).toBeLessThanOrEqual(2.5);
 	});
 });
+
+describe('nullPaths (YAML comma truncation)', async () => {
+	const { nullPaths } = await import('../src/lib/case-kit/validate.ts');
+	const { parse } = await import('yaml');
+	it('finds the key a comma split off an unquoted flow-mapping string', () => {
+		expect(nullPaths(parse('h: [{ id: a, text: Mix shifted, so it fell., weight: 3 }]'))).toEqual(['h.0.so it fell.']);
+		expect(nullPaths(parse('h: [{ id: a, text: "Mix shifted, so it fell.", weight: 3 }]'))).toEqual([]);
+	});
+});

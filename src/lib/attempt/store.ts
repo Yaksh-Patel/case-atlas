@@ -2,7 +2,7 @@
 // Pure functions over a small storage interface, so the rules are unit-tested in node; the
 // reactive session that the workspace uses (session.svelte.ts) is a thin layer over these.
 import { localDay } from '#lib/progress/complete.ts';
-import { KEYS, STEPS, type Attempt, type CaseProgress, type ProgressFile, type Step } from '#lib/progress/types.ts';
+import { KEYS, STEPS, type Attempt, type CaseProgress, type LockedAnswer, type ProgressFile, type Step } from '#lib/progress/types.ts';
 
 /** The part of `Storage` the store needs. Every call may throw (private mode, blocked, full). */
 export interface KV {
@@ -142,6 +142,88 @@ export function openCut(a: Attempt, cutId: string, budget: number, now: string):
 export function commitAttempt(a: Attempt, now: string): Attempt | null {
 	if (a.committedAt || a.step !== 'investigate' || a.cuts.length === 0) return null;
 	return { ...a, step: 'answer', committedAt: now, updatedAt: now };
+}
+
+// ── Answer and Review (chunk 6) ──
+
+/** What may be shuffled, as session.svelte.ts gets it from questions/logic.ts `orderables`. */
+export interface OrderSpec {
+	id: string;
+	ids: string[];
+	avoid?: string[];
+}
+
+/**
+ * Fills `optionOrder` for every choice / ranking question that has no valid stored order: a
+ * stable shuffle seeded by the attempt's start time, so it is fixed for the attempt and a new
+ * attempt gets a new one. Returns the same object when nothing changed (no needless write).
+ */
+export function withOrders(a: Attempt, specs: readonly OrderSpec[], shuffle: (ids: string[], seed: string, avoid?: string[]) => string[]): Attempt {
+	let orders: Attempt['optionOrder'] | null = null;
+	for (const s of specs) {
+		const have = a.optionOrder[s.id];
+		const ok = Array.isArray(have) && have.length === s.ids.length && new Set(have).size === s.ids.length && have.every((x) => s.ids.includes(x));
+		if (ok) continue;
+		orders ??= { ...a.optionOrder };
+		orders[s.id] = shuffle(s.ids, `${a.startedAt}:${s.id}`, s.avoid);
+	}
+	return orders ? { ...a, optionOrder: orders } : a;
+}
+
+/** The first question (in case order) not yet locked, or null when all are. */
+export const firstOpen = (a: Pick<Attempt, 'answers'>, questionIds: readonly string[]) => questionIds.find((id) => !a.answers[id]) ?? null;
+
+export type LockedValue = LockedAnswer['value'];
+
+/** Unlocked input for a question (typed text, a half-made ranking, a picked option). */
+export function setDraft(a: Attempt, questionId: string, value: unknown): Attempt {
+	if (a.answers[questionId]) return a;
+	return { ...a, drafts: { ...a.drafts, [questionId]: value } };
+}
+
+/**
+ * Locks one answer. Only the next open question, in order, at the Answer step; a locked answer
+ * never changes. Its draft goes. Locking the last one moves the attempt to Review (PRODUCT.md:
+ * the Answer step ends when the last checked question is locked; the dock then reads Review).
+ */
+export function lockAnswer(
+	a: Attempt,
+	questionId: string,
+	questionIds: readonly string[],
+	value: LockedValue,
+	credit: number,
+	now: string
+): Attempt | null {
+	if (a.step !== 'answer' || firstOpen(a, questionIds) !== questionId) return null;
+	if (!Number.isFinite(credit) || credit < 0 || credit > 1) return null;
+	const answers = { ...a.answers, [questionId]: { value, credit, at: now } };
+	const drafts = { ...a.drafts };
+	delete drafts[questionId];
+	const done = questionIds.every((id) => answers[id]);
+	return { ...a, answers, drafts, step: done ? 'review' : a.step, updatedAt: now };
+}
+
+export const SUMMARY_MAX = 2000;
+
+/** The synthesis text: kept as typed (trimmed to the limit), only until the score is shown. */
+export function setSummary(a: Attempt, text: string): Attempt | null {
+	if (a.step !== 'review' || a.revealedAt) return null;
+	return { ...a, summary: text.slice(0, SUMMARY_MAX) };
+}
+
+/** Show the score: once, at Review. */
+export function revealScore(a: Attempt, now: string): Attempt | null {
+	if (a.step !== 'review' || a.revealedAt) return null;
+	return { ...a, revealedAt: now, updatedAt: now };
+}
+
+export const RUBRIC_VALUES = [1, 0.5, 0] as const;
+export type Mark = (typeof RUBRIC_VALUES)[number];
+
+/** One self-grade mark (Hit 1 · Partly 0.5 · Missed 0); marks can change until the case is left. */
+export function markRubric<A extends Attempt>(a: A, itemId: string, value: Mark, now: string): A | null {
+	if (a.step !== 'review' || !a.revealedAt || !RUBRIC_VALUES.includes(value)) return null;
+	return { ...a, rubric: { ...a.rubric, [itemId]: value }, updatedAt: now };
 }
 
 /** The furthest step the user has reached (Brief before an attempt exists). */

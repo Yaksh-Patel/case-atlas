@@ -2,7 +2,8 @@
 
 ## Start here (handoff written 2026-12-13)
 
-**Chunks 1–5 done.** **Next: chunk 6, questions + scoring + review** (PLAN → Chunk 6).
+**Chunks 1–6 and 8 done** (chunk 7, the policy simulator, waits for a POL case to exist). **Next:
+chunk 7 + its first POL case, or chunk 9 (content batch 1)**; see PLAN.
 
 Commands: `npm run dev` (builds cases, then Vite), `npm run build` (cases + site),
 `npm run build:cases -- --check` (validates every case, prints its figures), `npm test` (Vitest),
@@ -12,6 +13,37 @@ projects; WebKit needs `npx playwright install webkit` once; `E2E_PORT` picks th
 GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
+
+### Chunks 6 and 8: answer + review, progress + home (2026-12-13, two parallel agents, lead merged)
+- **Lead prep**: `ask` (extracted from the brief at build; the validator fails a brief without
+  "**The ask:**"), `periods` labels per case (0001: Last week / This week),
+  `src/lib/scoring/score.ts` (parts, shares 20/50/30 or –/65/35, total rounded once, tiers),
+  `src/lib/progress/complete.ts` (first/best/latest, history ≤ 5, activity, attempt removed).
+- **Chunk 6** (`src/lib/questions/`, `components/questions/`, `components/review/`): numeric (sign
+  toggle, number line), choice (shuffled per attempt, mistake lines), ranking (drag by handle,
+  up/down buttons, keyboard lift/move/drop, FLIP model order), Evidence sheet on phones; Review:
+  summary, score card (ring, count-up, hatched synthesis, confetti on a first 85+), model answer,
+  rubric (completion on the last mark; later edits revise the stored result), hypothesis board,
+  debrief cuts, your answers, next actions; a completed case reopens read-only with Retry.
+  Deviations: the last Lock in moves the attempt to Review; Retry goes straight to Investigate;
+  verdicts show points (12.5 a question); wrong-method labels on numeric questions not shown yet;
+  the 2×2 choice grid needs ≥ 560 px so it never shows in the Desk. Ring / count-up / confetti
+  exist twice (review/ and components/) to avoid merge conflicts: consolidate in chunk 11.
+- **Chunk 8** (`src/lib/progress/store.ts`, `stats.ts`, `transfer.ts`, `local.ts`; Ring,
+  ActivityCalendar, CountUp, TypeTile, ProgressSummary, PartBars, GroupRows, AttemptList,
+  StorageBanner): home (Continue / Start with / Up next / All done, progress card, type tiles,
+  industry chips) and progress (summary, part bars, groups, calendar + streaks, recent attempts,
+  export / import / transfer link / start over). Merge rules: same version → higher best, earlier
+  first, newer latest, max completions; newer version wins whole; activity per day takes the max
+  (moving devices back and forth doesn't double count). `markActive` counts `started`.
+  Backups are never pruned (consider a cap).
+- **Lead fixes**: case 0001 had 9 strings cut at a comma by YAML flow mappings (hypotheses,
+  rubric items, wrong-method labels): quoted, and the validator now fails on any null field.
+  The per-case JSON glob excludes index/taxonomy (build warning).
+- Totals: 274 unit, check clean. **Local e2e note**: under `~/Documents`, `vite preview` now dies
+  mid-suite with EPERM reading `.svelte-kit/output` (sandbox); full runs pass from a scratchpad
+  worktree (the agents' runs: chunk 6 370 passed, chunk 8 434 passed) and on CI.
+- For chunk 11: a stray mark left of "Jan" in the activity calendar's month row.
 
 ### Chunk 5: case workspace, brief + investigate (2026-12-13, agents 5a + 5b, lead merged)
 - **5a, cut views** (`src/lib/components/views/`): DataTable (sticky header/first column, group

@@ -33,12 +33,12 @@ definitions:
     text: An extra check by the card issuer before a payment is approved, sometimes a code sent to the shopper's phone. It is required on every basket over {{tier.high}} and asked for on many payments from cards the shopper hasn't used here before.
 
 hypotheses:
-  - { id: mix, text: Traffic shifted toward a platform that converts lower (the Android campaign), so the blended rate fell without any platform getting worse., truth: true, weight: 3 }
+  - { id: mix, text: "Traffic shifted toward a platform that converts lower (the Android campaign), so the blended rate fell without any platform getting worse.", truth: true, weight: 3 }
   - { id: android-pay, text: Something broke in payment on Android after the release (3-D Secure challenges failing)., truth: true, weight: 3 }
   - { id: sitewide, text: Checkout got worse on every platform., truth: false, weight: 2 }
   - { id: low-intent, text: The campaign brought shoppers who were never going to finish checkout., truth: false, weight: 2 }
   - { id: supply, text: Sellers ran short of stock or delivery promises slipped., truth: false, weight: 1 }
-  - { id: season, text: The week was seasonally weak, or a competitor ran a big sale., truth: false, weight: 1 }
+  - { id: season, text: "The week was seasonally weak, or a competitor ran a big sale.", truth: false, weight: 1 }
 
 cuts:
   - id: platform
@@ -118,8 +118,8 @@ questions:
     tolerance: { kind: abs, full: 3, half: 8 }
     exhibits: [platform]
     wrongMethods:
-      new-rates: { label: Weighted the share change by this week's rates instead of last week's. A valid convention that differs only slightly, so it is accepted., acceptable: true }
-      whole-drop: { label: Gave the whole change in blended conversion, as if mix explained all of it. }
+      new-rates: { label: "Weighted the share change by this week's rates instead of last week's. A valid convention that differs only slightly, so it is accepted.", acceptable: true }
+      whole-drop: { label: "Gave the whole change in blended conversion, as if mix explained all of it." }
       rate-effect: { label: Gave the within-platform (rate) part instead of the mix part. }
     why: Mix is the change in each platform's share times its old rate, summed. It is {{decomp.mixBps}} of the {{decomp.totalBps}} change; the rest, {{decomp.rateBps}}, is platforms converting worse, almost all of it Android.
 
@@ -153,9 +153,9 @@ questions:
     tolerance: { kind: rel, full: 0.015, half: 0.03 }
     exhibits: [gateway]
     wrongMethods:
-      last-week-baseline: { label: Used the old build's timeout rate from last week. Close to this week's, so it is accepted., acceptable: true }
-      all-timeouts: { label: Counted every timeout on the new build, including the ones that happen at the normal rate. }
-      per-payment: { label: Applied the extra timeout rate to all payments submitted, not to the challenged ones. }
+      last-week-baseline: { label: "Used the old build's timeout rate from last week. Close to this week's, so it is accepted.", acceptable: true }
+      all-timeouts: { label: "Counted every timeout on the new build, including the ones that happen at the normal rate." }
+      per-payment: { label: "Applied the extra timeout rate to all payments submitted, not to the challenged ones." }
     why: Extra timeouts = challenges on the new build × (its timeout rate − the old build's). The true loss is a little lower, {{regression.ordersLost}} orders, because some of those payments would have been declined anyway.
 
   - id: q4
@@ -174,8 +174,8 @@ synthesis:
   prompt: Give the VP of Product your read, as you would say it out loud in half a minute. What happened, why, and what should the team do this week?
   rubric:
     - { id: split, text: Separated the mix shift from the real drop in conversion., weight: 3 }
-    - { id: sized, text: Put a number on each part (in basis points, orders or money)., weight: 2 }
-    - { id: mechanism, text: Named the mechanism (3-D Secure failing on the new Android build), not only the segment., weight: 2 }
+    - { id: sized, text: "Put a number on each part (in basis points, orders or money).", weight: 2 }
+    - { id: mechanism, text: "Named the mechanism (3-D Secure failing on the new Android build), not only the segment.", weight: 2 }
     - { id: fix-first, text: Recommended fixing the regression first., weight: 2 }
     - { id: keep-campaign, text: Did not propose pausing the campaign to lift the ratio., weight: 1 }
 

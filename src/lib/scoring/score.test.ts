@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scoreParts, tier, rubricComplete } from './score.ts';
-import { completeAttempt, foldScore, localDay } from '#lib/progress/complete.ts';
+import { completeAttempt, foldScore, localDay, readCaseProgress, readHistory, reviseCompleted } from '#lib/progress/complete.ts';
 import { KEYS, type Attempt } from '#lib/progress/types.ts';
 
 const c = {
@@ -102,5 +102,42 @@ describe('completeAttempt', () => {
 	});
 	it('localDay uses the local calendar', () => {
 		expect(localDay('2026-12-13T12:00:00.000Z')).toMatch(/^2026-12-1[234]$/);
+	});
+});
+
+describe('reviseCompleted (a rubric mark changed after completion)', () => {
+	const T1 = '2026-12-13T10:00:00.000Z';
+	const T2 = '2026-12-13T11:00:00.000Z';
+	it('updates the stored record and the latest, first and best that were this attempt; keeps its time', () => {
+		const kv = memoryKV();
+		const done = completeAttempt(kv, 'x', attempt({ rubric: { r1: 0 } }), score(70, T1));
+		const revised = reviseCompleted(kv, 'x', done, { r1: 1 }, score(82, '2026-12-13T10:05:00.000Z'));
+		expect(revised.score).toMatchObject({ total: 82, at: T1 });
+		expect(revised.rubric).toEqual({ r1: 1 });
+		expect(readHistory(kv, 'x').map((h) => [h.score.total, h.rubric])).toEqual([[82, { r1: 1 }]]);
+		const p = readCaseProgress(kv, 'x')!;
+		expect([p.first?.total, p.best?.total, p.latest?.total, p.completions]).toEqual([82, 82, 82, 1]);
+		// Activity counts the completion once.
+		const act = JSON.parse(kv.getItem(KEYS.activity)!);
+		expect(Object.values(act)).toEqual([{ completed: 1, started: 0 }]);
+	});
+	it('a lowered mark drops best to the next best stored completion', () => {
+		const kv = memoryKV();
+		completeAttempt(kv, 'x', attempt(), score(75, T1));
+		const done = completeAttempt(kv, 'x', attempt(), score(90, T2));
+		reviseCompleted(kv, 'x', done, { r1: 0 }, score(60, T2));
+		const p = readCaseProgress(kv, 'x')!;
+		expect([p.first?.total, p.best?.total, p.latest?.total]).toEqual([75, 75, 60]);
+		expect(p.best?.at).toBe(T1);
+	});
+	it('a best that was another attempt stays unless the revision beats it', () => {
+		const kv = memoryKV();
+		completeAttempt(kv, 'x', attempt(), score(80, T1));
+		const done = completeAttempt(kv, 'x', attempt(), score(60, T2));
+		reviseCompleted(kv, 'x', done, {}, score(70, T2));
+		expect(readCaseProgress(kv, 'x')!.best?.total).toBe(80);
+		reviseCompleted(kv, 'x', readHistory(kv, 'x')[0], {}, score(85, T2));
+		expect(readCaseProgress(kv, 'x')!.best).toMatchObject({ total: 85, at: T2 });
+		expect(readCaseProgress(kv, 'x')!.first).toMatchObject({ total: 80, at: T1 });
 	});
 });
