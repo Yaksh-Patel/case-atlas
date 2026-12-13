@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { localDay } from '#lib/progress/complete.ts';
 import { KEYS } from '#lib/progress/types.ts';
 import { AttemptSession, NOTICE_UPDATED } from './session.svelte.ts';
 import {
@@ -140,6 +141,38 @@ describe('attempt storage', () => {
 		kv.setItem(KEYS.progress, JSON.stringify({ version: 1, cases: { [SLUG]: done } }));
 		markActive(kv, SLUG, 2, '2026-12-14T00:00:00.000Z');
 		expect(JSON.parse(kv.m.get(KEYS.progress)!).cases[SLUG]).toEqual({ ...done, lastActiveAt: '2026-12-14T00:00:00.000Z' });
+	});
+
+	it('counts a start in the day’s activity once per new attempt', () => {
+		const kv = memory();
+		const started = () => {
+			const log = JSON.parse(kv.m.get(KEYS.activity) ?? '{}');
+			return Object.values(log).reduce((s: number, d) => s + (d as { started: number }).started, 0);
+		};
+		const T = (m: number) => new Date(Date.parse(NOW) + m * 60_000).toISOString();
+		// Start: the attempt is saved, then markActive runs (the session's order).
+		saveAttempt(kv, SLUG, newAttempt(2, T(0)));
+		markActive(kv, SLUG, 2, T(0));
+		expect(started()).toBe(1);
+		// Opening cuts and committing touch the same attempt: no new start.
+		markActive(kv, SLUG, 2, T(1));
+		markActive(kv, SLUG, 2, T(2));
+		expect(started()).toBe(1);
+		// Restart, then a new attempt: counted.
+		kv.removeItem(KEYS.attempt(SLUG));
+		saveAttempt(kv, SLUG, newAttempt(2, T(5)));
+		markActive(kv, SLUG, 2, T(5));
+		expect(started()).toBe(2);
+		// Completed counts already in the log are kept.
+		kv.setItem(KEYS.activity, JSON.stringify({ [localDay(T(5))]: { completed: 3, started: 2 } }));
+		saveAttempt(kv, SLUG, newAttempt(2, T(9)));
+		markActive(kv, SLUG, 2, T(9));
+		expect(JSON.parse(kv.m.get(KEYS.activity)!)[localDay(T(9))]).toEqual({ completed: 3, started: 3 });
+		// An unreadable log is left alone for the progress store to back up.
+		kv.setItem(KEYS.activity, '[1,2]');
+		saveAttempt(kv, SLUG, newAttempt(2, T(20)));
+		markActive(kv, SLUG, 2, T(20));
+		expect(kv.m.get(KEYS.activity)).toBe('[1,2]');
 	});
 
 	it('backs up an unreadable progress file before replacing it', () => {

@@ -140,20 +140,20 @@ test('the trend readout follows the keyboard', async ({ page }, info) => {
 	const card = page.locator('#cut-demand');
 	const slider = card.getByRole('slider');
 	const readout = card.locator('.readout .rx');
-	await expect(readout).toHaveText('Sun · After');
+	await expect(readout).toHaveText('Sun · This week');
 	await slider.focus();
 	await page.keyboard.press('Home');
-	await expect(readout).toHaveText('Mon · Before');
+	await expect(readout).toHaveText('Mon · Last week');
 	await expect(slider).toHaveAttribute('aria-valuenow', '1');
 	await page.keyboard.press('ArrowRight');
-	await expect(readout).toHaveText('Tue · Before');
-	await expect(slider).toHaveAttribute('aria-valuetext', /^Tue, Before: Category demand index/);
+	await expect(readout).toHaveText('Tue · Last week');
+	await expect(slider).toHaveAttribute('aria-valuetext', /^Tue, Last week: Category demand index/);
 	await page.keyboard.press('End');
-	await expect(readout).toHaveText('Sun · After');
+	await expect(readout).toHaveText('Sun · This week');
 	// Hover picks the point under the pointer.
 	const box = (await slider.boundingBox())!;
 	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-	await expect(readout).not.toHaveText('Sun · After');
+	await expect(readout).not.toHaveText('Sun · This week');
 });
 
 test('the trend readout follows a tap and a drag', async ({ page }, info) => {
@@ -168,16 +168,16 @@ test('the trend readout follows a tap and a drag', async ({ page }, info) => {
 
 	// Tap at the far left of the plot: the first day.
 	await page.touchscreen.tap(box.x + 4, y);
-	await expect(readout).toHaveText('Mon · Before');
+	await expect(readout).toHaveText('Mon · Last week');
 
 	// Drag right across the plot: the readout follows to the last day.
 	const ev = { pointerType: 'touch', pointerId: 7, isPrimary: true, clientY: y };
 	await slider.dispatchEvent('pointerdown', { ...ev, clientX: box.x + 4 });
 	await slider.dispatchEvent('pointermove', { ...ev, clientX: box.x + box.width / 2 });
-	await expect(readout).not.toHaveText('Mon · Before');
+	await expect(readout).not.toHaveText('Mon · Last week');
 	await slider.dispatchEvent('pointermove', { ...ev, clientX: box.x + box.width - 2 });
 	await slider.dispatchEvent('pointerup', { ...ev, clientX: box.x + box.width - 2 });
-	await expect(readout).toHaveText('Sun · After');
+	await expect(readout).toHaveText('Sun · This week');
 });
 
 test('accordion cards toggle', async ({ page }, info) => {

@@ -1,6 +1,7 @@
 // The attempt in progress for one case (PRODUCT.md → What is saved, Retry and reset rules).
 // Pure functions over a small storage interface, so the rules are unit-tested in node; the
 // reactive session that the workspace uses (session.svelte.ts) is a thin layer over these.
+import { localDay } from '#lib/progress/complete.ts';
 import { KEYS, STEPS, type Attempt, type CaseProgress, type ProgressFile, type Step } from '#lib/progress/types.ts';
 
 /** The part of `Storage` the store needs. Every call may throw (private mode, blocked, full). */
@@ -180,6 +181,11 @@ function readProgress(kv: KV, now: string): ProgressFile {
 /**
  * Records that a case was started or touched, so the list can say "In progress". A completed
  * case keeps its status and scores (a retry is a new attempt, not a new case).
+ *
+ * Also counts a start in the day's activity (the progress calendar) when this is the first touch
+ * of a new attempt: no entry yet, or the saved attempt began after the entry was last touched (a
+ * retry, or a restart). The workspace saves the attempt just before calling this, so later calls
+ * for the same attempt find `startedAt <= lastActiveAt` and don't count it again.
  */
 export function markActive(kv: KV, slug: string, caseVersion: number, now: string): void {
 	const file = readProgress(kv, now);
@@ -189,6 +195,37 @@ export function markActive(kv: KV, slug: string, caseVersion: number, now: strin
 		: { status: 'in-progress', caseVersion, completions: 0, startedAt: now, lastActiveAt: now };
 	file.cases[slug] = entry;
 	kv.setItem(KEYS.progress, JSON.stringify(file));
+	if (!prev || newAttemptSince(kv, slug, prev.lastActiveAt)) countStart(kv, now);
+}
+
+function newAttemptSince(kv: KV, slug: string, lastActiveAt: string): boolean {
+	const raw = kv.getItem(KEYS.attempt(slug));
+	const a = raw === null ? null : parseAttempt(raw);
+	if (!a) return false;
+	const started = Date.parse(a.startedAt);
+	const last = Date.parse(lastActiveAt);
+	return Number.isFinite(started) && (!Number.isFinite(last) || started > last);
+}
+
+/** Adds one to today's `started` count. An unreadable activity log is left for the progress
+ * store to back up and repair; a missed count is better than a lost log. */
+function countStart(kv: KV, now: string): void {
+	const raw = kv.getItem(KEYS.activity);
+	let log: Record<string, unknown> = {};
+	if (raw !== null) {
+		try {
+			const x: unknown = JSON.parse(raw);
+			if (!isRecord(x)) return;
+			log = x;
+		} catch {
+			return;
+		}
+	}
+	const day = localDay(now);
+	const prev = isRecord(log[day]) ? (log[day] as Record<string, unknown>) : {};
+	const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+	log[day] = { completed: n(prev.completed), started: n(prev.started) + 1 };
+	kv.setItem(KEYS.activity, JSON.stringify(log));
 }
 
 /** Reset this case: its attempt, history and progress entry go (PRODUCT.md → Retry and reset rules). */
