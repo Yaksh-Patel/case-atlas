@@ -1,4 +1,4 @@
-// The cut views (chunk 5a) on the noindex /gallery/ page, in every project: layout checks, the
+// The cut views (chunk 5a) on the noindex gallery pages, in every project: layout checks, the
 // View as table toggle, the table's metric-group switcher in narrow containers, the funnel's
 // segment switcher, the trend readout (keyboard on desktop, tap and drag on touch), the accordion,
 // and axe at 1280 and 390 in both themes.
@@ -8,6 +8,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { isPhone, isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
 
 const GALLERY = 'gallery/';
+/** Case 0001's own gallery page: the click-by-click tests load one case, not all of them. */
+const FIRST = 'checkout-conversion-drop';
 /** Every built case, in gallery order. */
 const GALLERY_CASES: { id: string; slug: string }[] = JSON.parse(readFileSync(new URL('../generated/cases/index.json', import.meta.url), 'utf8'));
 /** Case 0001's funnel, from the built JSON: first-step counts this week, all platforms and Android. */
@@ -21,8 +23,9 @@ const FUNNEL = (() => {
 // The reveal is motion; reduced motion shows every card in its final state at once.
 test.use({ reducedMotion: 'reduce' });
 
-async function gallery(page: Page) {
-	await page.goto(GALLERY);
+/** One case's gallery page (case 0001 unless given). */
+async function gallery(page: Page, slug = FIRST) {
+	await page.goto(`${GALLERY}${slug}/`);
 	await expect(page.locator('h1')).toHaveText('Cut view gallery');
 	// The page is prerendered; its controls work once hydrated.
 	await expect(page.locator('.gallery[data-ready]')).toHaveCount(1);
@@ -32,11 +35,18 @@ async function gallery(page: Page) {
 const groupHeaders = (card: Locator) => card.locator('.dt th.grp').allInnerTexts();
 
 test('gallery: layout holds and every cut renders', async ({ page }, info) => {
-	await gallery(page);
+	// The full page, every case: rendering and layout only (no clicks; it is long).
+	await page.goto(GALLERY);
+	await expect(page.locator('h1')).toHaveText('Cut view gallery');
+	await expect(page.locator('section.case')).toHaveCount(GALLERY_CASES.length);
+	await expect(page.getByRole('navigation', { name: 'One case per page' }).getByRole('link')).toHaveCount(GALLERY_CASES.length);
 	const opened = page.locator('[data-mode="open"] > section');
-	expect(await opened.count()).toBeGreaterThanOrEqual(5);
+	expect(await opened.count()).toBeGreaterThanOrEqual(5 * GALLERY_CASES.length);
 	expect(await layoutFaults(page, isTouch(info))).toEqual([]);
-	// The noindex tag keeps the page out of search results.
+	// The noindex tag keeps the page out of search results; a one-case page too.
+	await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+	await gallery(page);
+	await expect(page.locator('section.case')).toHaveCount(1);
 	await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 });
 
@@ -227,8 +237,8 @@ test.describe('axe', () => {
 		);
 		expect.soft(found, `axe violations on ${state}`).toEqual([]);
 	}
-	// The gallery grows with every case (every cut in five modes), too big to scan in one go on
-	// CI's WebKit: the page chrome and each case's section are scanned as separate tests.
+	// The full gallery grows with every case (every cut in five modes), too big for CI's WebKit:
+	// each case is scanned on its own page, the page chrome on 0001's.
 	const section = (slug: string) => `section[aria-labelledby="g-${slug}"]`;
 	const [first, ...rest] = GALLERY_CASES;
 
@@ -250,7 +260,7 @@ test.describe('axe', () => {
 		for (const c of rest)
 			test(`the gallery passes axe: ${c.id} (${theme})`, async ({ page }) => {
 				await useTheme(page, theme);
-				await gallery(page);
+				await gallery(page, c.slug);
 				await scan(page, `gallery ${c.id} (${theme})`, { include: section(c.slug) });
 			});
 	}

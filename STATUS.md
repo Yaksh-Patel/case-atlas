@@ -26,6 +26,10 @@ GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
   is the `notesFolded` pref. PRODUCT.md → *Workspace notes*. Highlighting was offered and declined.
 - Tests: notes.test.ts, reset/start-over unit cases, workspace.spec "notes are kept…" and "panes
   leave room for the notes card", axe scans with notes open (1280 and 390).
+- **CI red on 2bb0a12**: phone-390 (Linux WebKit) timed out in views.spec "View as table swaps the
+  chart" on the 15-case /gallery/ (same cause as 9786b81: the page grows with every case). Fix:
+  each case now has its own gallery page, `/gallery/<slug>/` (`views/GalleryCase.svelte`); the
+  click tests and the per-case axe scans load those, and only the layout check loads the full page.
 
 
 ### Chunk 9: content batch 1, 13 new cases (2026-12-13, five parallel writers, lead merged)
