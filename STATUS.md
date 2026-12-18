@@ -16,6 +16,18 @@ GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
 
+### 2026-12-18: workspace notes (Yaksh's ask, no chunk)
+
+- A plain notes box per case (`src/lib/notes.ts` store, `notes.svelte.ts` live session,
+  `workspace/NotesField.svelte`). ≥ 1280: its own card under the case file (`.left` is now a
+  subgrid over columns 1–2); 1024–1279: the foot of the left column under either tab; < 1024: the
+  bar's Notes button opens the bottom sheet. Key `notes:<slug>`, 4,000 chars, kept by Restart,
+  cleared by Reset this case and Start over (backed up first). Not exported, not graded. The fold
+  is the `notesFolded` pref. PRODUCT.md → *Workspace notes*. Highlighting was offered and declined.
+- Tests: notes.test.ts, reset/start-over unit cases, workspace.spec "notes are kept…" and "panes
+  leave room for the notes card", axe scans with notes open (1280 and 390).
+
+
 ### Chunk 9: content batch 1, 13 new cases (2026-12-13, five parallel writers, lead merged)
 - **Engine (lead)**: `case-kit/typechecks.ts` checks EXP (`experiments`: arm units = enrolled,
   SRM, lift / CI / z / p recomputed from counts by `stats.ts` `compareArms`, `significant` agrees

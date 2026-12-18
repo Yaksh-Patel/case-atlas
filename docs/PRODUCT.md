@@ -225,18 +225,27 @@ rejected before locking ("Enter a number"), not scored as wrong.
 Not a percentile, not comparable across cases, not a pass mark. The synthesis part is your own
 judgement, and the score bar draws it differently so that's always visible.
 
+## Workspace notes (added 2026-12-18)
+
+A plain-text notes box per case, for hypotheses and numbers to check while reading and working the
+case. From 1024 it is a card under the case file (≥ 1280: its own card in column 1; 1024–1279: the
+foot of the left column, under either tab), foldable to its heading (the fold is a pref). Under
+1024 the bar's Notes button (a dot when there is text) opens it in the shared bottom sheet. Saved
+400 ms after typing stops and when the page is hidden; at most 4,000 characters; never graded or
+exported. Highlighting the case file was considered and dropped.
+
 ## Retry and reset rules
 
 - **One attempt at a time per case.** An attempt in progress survives reloads, closing the tab and
   switching apps: it resumes at the same step, with the same cuts, locked answers and drafts.
 - **Restart attempt** (workspace menu, two-step) throws the current attempt away. Available at any
-  step; it does not touch completed results.
+  step; it does not touch completed results or the case's notes.
 - **Retry case** (after completing) starts a new attempt with everything closed again. The numbers
   are the same in v1 (one seed per case).
 - Stored per case: the **first** completed score, the **best**, the **latest**, and the last 5
   completed attempts in full (so a review can be reopened). The list and home show the best.
 - Opening a completed case shows its latest Review, with Retry.
-- **Reset this case** (workspace menu, two-step) deletes that case's attempt, history and scores.
+- **Reset this case** (workspace menu, two-step) deletes that case's attempt, history, scores and notes.
 - **Start over** on `/progress/` clears everything except prefs, after a typed `reset`.
 - **A case that changed.** Every case has a `version`. An unfinished attempt on an older version is
   discarded with a notice ("This case was updated; your attempt restarted"). Completed results stay
@@ -267,10 +276,11 @@ to a backup key, never silently dropped.
 
 | Key | Shape | Notes |
 |---|---|---|
-| `…prefs` | `{ theme?, listQuery?, introSeen? }` | theme `'light' \| 'dark'` (absent = follow the OS); survives reset |
+| `…prefs` | `{ theme?, listQuery?, introSeen?, notesFolded? }` | theme `'light' \| 'dark'` (absent = follow the OS); survives reset |
 | `…progress` | `{ version, cases: { [slug]: CaseProgress } }` | one entry per case touched |
 | `…attempt:<slug>` | `Attempt` | the attempt in progress; own key so frequent writes stay small; removed on completion |
 | `…history:<slug>` | `CompletedAttempt[]` | newest first, at most 5 |
+| `…notes:<slug>` | `{ version, text, updatedAt }` | scratch notes (max 4,000 chars); kept through Restart, cleared by Reset and Start over; never exported or graded |
 | `…activity` | `{ "2026-12-13": { completed, started } }` | per local day |
 | `…progress:backup:<time>` | export-format text | written by Start over and by failed loads; not shown in the UI |
 
@@ -339,7 +349,8 @@ notice anywhere.
 - Reseeded variants (same story, new numbers on retry). The format allows it; v1 ships one seed.
 - Forecasting & capacity (FCT) cases, and any case type needing a new widget (a metric-tree
   builder, a forecast picker). MET cases use the four question types.
-- Timers, leaderboards, streak rewards, hints, bookmarks, notes, study plans / collections.
+- Timers, leaderboards, streak rewards, hints, bookmarks, study plans / collections. (Notes were
+  here too; a plain per-case notes box was added on 2026-12-18 at Yaksh's ask: see *Workspace notes*.)
 - Multi-select questions, auto-graded prose, AI feedback of any kind.
 - Cuts with different costs, and buying extra tokens.
 - Real companies, "asked at" labels, interview-round framing, employer data (never, not only v1).

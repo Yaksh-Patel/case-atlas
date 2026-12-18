@@ -310,10 +310,11 @@ function countStart(kv: KV, now: string): void {
 	kv.setItem(KEYS.activity, JSON.stringify(log));
 }
 
-/** Reset this case: its attempt, history and progress entry go (PRODUCT.md → Retry and reset rules). */
+/** Reset this case: its attempt, history, notes and progress entry go (PRODUCT.md → Retry and reset rules). */
 export function clearCase(kv: KV, slug: string, now: string): void {
 	kv.removeItem(KEYS.attempt(slug));
 	kv.removeItem(KEYS.history(slug));
+	kv.removeItem(KEYS.notes(slug));
 	const file = readProgress(kv, now);
 	if (file.cases[slug]) {
 		delete file.cases[slug];

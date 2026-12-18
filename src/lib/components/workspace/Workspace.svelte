@@ -23,6 +23,7 @@
 	import type { CaseJson } from '#lib/cases/data.ts';
 	import { cases, industryName, typeInfo } from '#lib/cases/data.ts';
 	import { AttemptSession } from '#lib/attempt/session.svelte.ts';
+	import { NotesSession } from '#lib/notes.svelte.ts';
 	import { currentStep, firstOpen, isReached, parseHash, resolveView, type Mark } from '#lib/attempt/store.ts';
 	import { ms, reducedMotion } from '#lib/motion.ts';
 	import { readPrefs, writePrefs } from '#lib/prefs.ts';
@@ -61,6 +62,7 @@
 	import ScoreCard from '#lib/components/review/ScoreCard.svelte';
 	import SummaryBox from '#lib/components/review/SummaryBox.svelte';
 	import YourAnswers from '#lib/components/review/YourAnswers.svelte';
+	import BottomSheet from '#lib/components/BottomSheet.svelte';
 	import BrandMark from '#lib/components/BrandMark.svelte';
 	import EmptyCut from '#lib/components/EmptyCut.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
@@ -71,6 +73,7 @@
 	import CommitBar from './CommitBar.svelte';
 	import CutCard from './CutCard.svelte';
 	import KpiStrip from './KpiStrip.svelte';
+	import NotesField from './NotesField.svelte';
 	import Stepper from './Stepper.svelte';
 	import WorkspaceMenu from './WorkspaceMenu.svelte';
 	import { STEP_LABEL } from './steps.ts';
@@ -89,6 +92,19 @@
 			orders: orderables(c.questions),
 			scoring: c
 		});
+	}
+
+	// Scratch notes: a card under the case file at ≥ 1024, a sheet from the bar's Notes button below.
+	const notes = makeNotes();
+	function makeNotes() {
+		return new NotesSession(c.slug);
+	}
+	let notesFolded = $state(false);
+	let notesSheet = $state(false);
+	let notesBtn = $state<HTMLButtonElement | null>(null);
+	function foldNotes() {
+		notesFolded = !notesFolded;
+		writePrefs({ notesFolded });
 	}
 
 	type Mode = 'three' | 'two' | 'stack';
@@ -192,6 +208,8 @@
 
 	onMount(() => {
 		session.load();
+		notes.load();
+		notesFolded = readPrefs().notesFolded ?? false;
 		showIntro = !readPrefs().introSeen && session.firstEver;
 
 		const three = matchMedia('(min-width: 1280px)');
@@ -240,7 +258,10 @@
 			keyboardOpen = !!vv && field && innerHeight - vv.height > 150;
 		};
 		vv?.addEventListener('resize', onViewport);
-		const flush = () => session.flush();
+		const flush = () => {
+			session.flush();
+			notes.flush();
+		};
 		addEventListener('pagehide', flush);
 		document.addEventListener('visibilitychange', flush);
 
@@ -255,6 +276,7 @@
 			root.scrollPaddingTop = '';
 			root.scrollPaddingBottom = '';
 			session.flush();
+			notes.flush();
 		};
 	});
 
@@ -404,6 +426,7 @@
 		afterClear('Attempt restarted.');
 	}
 	function reset() {
+		notes.clear();
 		session.reset();
 		afterClear('This case was reset.');
 	}
@@ -583,6 +606,7 @@
 	<style>
 		[data-ws] { height: auto !important; overflow: visible !important; }
 		[data-ws-panes] { display: block !important; max-width: calc(var(--read) + 2 * var(--gutter)); margin: 0 auto; padding: var(--sp-5) var(--gutter) var(--sp-7) !important; }
+		[data-ws-left] { display: block !important; background: none !important; border: 0 !important; box-shadow: none !important; }
 		[data-ws-pane] { display: block !important; border: 0 !important; box-shadow: none !important; background: none !important; overflow: visible !important; padding: 0 !important; }
 		[data-ws-h1] { position: static !important; width: auto !important; height: auto !important; clip-path: none !important; white-space: normal !important; margin-bottom: var(--sp-4); font-size: var(--fs-34); }
 		[data-js-only], [data-ws-pane][data-js-only] { display: none !important; }
@@ -608,6 +632,18 @@
 		<span class="pill pill--{c.difficulty} diff">{difficulty}</span>
 		<div class="steps" data-js-only><Stepper {view} {current} ongo={go} /></div>
 		<div class="tools" data-js-only>
+			<button
+				bind:this={notesBtn}
+				type="button"
+				class="notes-btn"
+				aria-label={notes.text.trim() ? 'Notes (has notes)' : 'Notes'}
+				aria-haspopup="dialog"
+				onclick={() => (notesSheet = true)}
+				data-notes-open
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M14.5 3.5V7.5h4" /><path d="M9 11.5h6M9 15h6" /></svg>
+				{#if notes.text.trim()}<span class="notes-dot" aria-hidden="true"></span>{/if}
+			</button>
 			<WorkspaceMenu canRestart={!!session.attempt} onrestart={restart} onreset={reset} />
 			<span class="bar-theme"><ThemeToggle /></span>
 		</div>
@@ -636,7 +672,7 @@
 			</div>
 		{/if}
 
-		<div class="left">
+		<div class="left" data-ws-left>
 			<div class="ltabs" role="tablist" aria-label="Case file and evidence" data-js-only>
 				<button
 					type="button"
@@ -732,6 +768,19 @@
 						</p>
 					</div>
 				{/if}
+			</section>
+
+			<section class="notes" data-js-only data-notes aria-labelledby="notes-h">
+				<div class="notes-head">
+					<h2 id="notes-h">Notes</h2>
+					{#if notesFolded && notes.text.trim()}<span class="notes-has">Has notes</span>{/if}
+					<button type="button" class="notes-fold" aria-expanded={!notesFolded} aria-controls="notes-body" onclick={foldNotes}>
+						{notesFolded ? 'Show' : 'Hide'}
+					</button>
+				</div>
+				<div id="notes-body" class="notes-body" hidden={notesFolded}>
+					<NotesField {notes} id="notes-card" />
+				</div>
 			</section>
 		</div>
 
@@ -923,6 +972,11 @@
 
 {#if mode === 'stack' && view === 'answer'}
 	<EvidenceSheet bind:open={sheetOpen} cuts={opened} periods={c.periods} trigger={sheetTrigger} />
+{/if}
+{#if mode === 'stack'}
+	<BottomSheet bind:open={notesSheet} id="notes" title="Notes" trigger={notesBtn} onclosed={() => notes.flush()}>
+		<NotesField {notes} id="notes-sheet" rows={10} />
+	</BottomSheet>
 {/if}
 
 <style>
@@ -1294,8 +1348,97 @@
 	}
 	.sticky-meter,
 	.actionbar,
-	.ltabs {
+	.ltabs,
+	.notes {
 		display: none;
+	}
+
+	/* Notes: the bar's button opens the sheet under 1024; the card takes over from 1024. */
+	.notes-btn {
+		position: relative;
+		width: 34px;
+		height: 34px;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+	.notes-btn:hover {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+	.notes-btn svg {
+		width: 18px;
+		height: 18px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.7;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.notes-dot {
+		position: absolute;
+		top: 5px;
+		right: 5px;
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--accent);
+	}
+	.notes-head {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-2);
+		margin-bottom: var(--sp-2);
+	}
+	.notes-head h2 {
+		margin: 0;
+		font-family: var(--font-mono);
+		font-size: var(--fs-12);
+		font-weight: 500;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--text-muted);
+	}
+	.notes-has {
+		font-size: var(--fs-12);
+		color: var(--accent);
+	}
+	.notes-fold {
+		margin-left: auto;
+		min-height: 28px;
+		padding: 0 var(--sp-2);
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--text-muted);
+		font-size: var(--fs-13);
+		cursor: pointer;
+	}
+	.notes-fold:hover {
+		color: var(--accent);
+	}
+	.notes:has(.notes-body[hidden]) .notes-head {
+		margin-bottom: 0;
+	}
+	@media (min-width: 1024px) {
+		.notes-btn {
+			display: none;
+		}
+		.notes {
+			display: block;
+			flex: none;
+			padding: var(--sp-3) var(--sp-4);
+		}
+	}
+	@media (max-width: 1023px) {
+		.notes-btn {
+			width: var(--tap);
+			height: var(--tap);
+		}
 	}
 
 	/* ───────── ≥ 1024: panes fill the window and scroll themselves ───────── */
@@ -1402,6 +1545,11 @@
 		.ws[data-ltab='evidence'] .casefile {
 			display: none;
 		}
+		.notes {
+			border-top: 1px solid var(--border-soft);
+			background: var(--surface-2);
+			border-radius: 0 0 var(--radius) var(--radius);
+		}
 		/* The tab already names the pane. */
 		.left .pane-head {
 			position: absolute;
@@ -1422,8 +1570,34 @@
 		.panes {
 			grid-template-columns: 320px minmax(480px, 1fr) 400px;
 		}
+		/* The case file and the Notes card share column 1; Evidence spans both rows of column 2. */
 		.left {
-			display: contents;
+			display: grid;
+			grid-column: 1 / span 2;
+			grid-template-columns: subgrid;
+			grid-template-rows: minmax(0, 1fr) auto;
+			gap: 8px;
+			background: none;
+			border: 0;
+			border-radius: 0;
+			box-shadow: none;
+		}
+		.casefile {
+			grid-column: 1;
+			grid-row: 1;
+		}
+		.evidence {
+			grid-column: 2;
+			grid-row: 1 / span 2;
+		}
+		.notes {
+			grid-column: 1;
+			grid-row: 2;
+			min-height: 0;
+			background: var(--surface);
+			border: 1px solid var(--pane-border);
+			border-radius: var(--radius);
+			box-shadow: var(--pane-depth);
 		}
 	}
 	@media (min-width: 1440px) {

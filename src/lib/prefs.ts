@@ -14,6 +14,8 @@ export interface Prefs {
 	listQuery?: string;
 	/** The "How a case works" strip was dismissed. */
 	introSeen?: boolean;
+	/** The workspace's Notes card is folded to its heading (≥ 1024). */
+	notesFolded?: boolean;
 }
 
 export function readPrefs(): Prefs {

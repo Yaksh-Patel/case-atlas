@@ -280,6 +280,94 @@ test('panes and bars per layout', async ({ page }, info) => {
 	}
 });
 
+const NOTES_KEY = 'case-atlas:v1:notes:checkout-conversion-drop';
+
+/** Opens the notes where this layout keeps them: the card from 1024, else the bar's sheet. */
+async function notesField(page: Page, w: number) {
+	if (w >= 1024) {
+		await expect(page.locator('[data-notes-open]')).toBeHidden();
+		return page.locator('#notes-card');
+	}
+	await expect(page.locator('[data-notes]')).toBeHidden();
+	await page.getByRole('button', { name: /^Notes/ }).click();
+	await expect(page.getByRole('dialog', { name: 'Notes' })).toBeVisible();
+	return page.locator('#notes-sheet');
+}
+async function closeNotes(page: Page, w: number) {
+	if (w >= 1024) return;
+	await page.getByRole('dialog', { name: 'Notes' }).getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(page.getByRole('dialog', { name: 'Notes' })).toBeHidden();
+}
+
+test('notes are kept through reload and restart, and cleared by reset', async ({ page }, info) => {
+	const w = page.viewportSize()!.width;
+	await page.goto(CASE);
+	await start(page);
+	let field = await notesField(page, w);
+	await field.fill('Android build 7.4?\nopen the gateway logs');
+	// Typing a step number in the notes doesn't switch steps.
+	await field.press('End');
+	await field.pressSequentially(' 1');
+	await expectView(page, 'investigate');
+	await field.blur();
+	await expect.poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.text, NOTES_KEY)).toBe('Android build 7.4?\nopen the gateway logs 1');
+	await closeNotes(page, w);
+	if (w < 1024) await expect(page.getByRole('button', { name: 'Notes (has notes)' })).toBeVisible();
+	await layoutOk(page, info, 'notes written');
+
+	await page.reload();
+	await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
+	field = await notesField(page, w);
+	await expect(field).toHaveValue('Android build 7.4?\nopen the gateway logs 1');
+	await closeNotes(page, w);
+
+	if (w >= 1024) {
+		// Folding keeps the card's heading and remembers the choice.
+		await page.locator('.notes-fold').click();
+		await expect(page.locator('#notes-card')).toBeHidden();
+		await expect(page.locator('[data-notes]')).toContainText('Has notes');
+		await page.reload();
+		await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
+		await expect(page.locator('#notes-card')).toBeHidden();
+		await page.locator('.notes-fold').click();
+		await expect(page.locator('#notes-card')).toBeVisible();
+	}
+
+	await page.getByRole('button', { name: 'Case menu' }).click();
+	await page.getByRole('button', { name: 'Restart attempt' }).click();
+	await page.getByRole('button', { name: 'Yes, restart' }).click();
+	await expectView(page, 'brief');
+	expect(await page.evaluate((k) => localStorage.getItem(k), NOTES_KEY)).not.toBeNull();
+
+	await page.getByRole('button', { name: 'Case menu' }).click();
+	await page.getByRole('button', { name: 'Reset this case' }).click();
+	await page.getByRole('button', { name: 'Yes, reset this case' }).click();
+	expect(await page.evaluate((k) => localStorage.getItem(k), NOTES_KEY)).toBeNull();
+	field = await notesField(page, w);
+	await expect(field).toHaveValue('');
+});
+
+test('panes leave room for the notes card at 1024 and up', async ({ page }) => {
+	const w = page.viewportSize()!.width;
+	test.skip(w < 1024, 'the card is a sheet under 1024');
+	await page.goto(CASE);
+	await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
+	const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+	const [file, notes, desk] = [await box('.casefile'), await box('[data-notes]'), await box('.desk')];
+	// Under the case file (or under both tabs), never over the desk, inside the window.
+	expect(notes.y).toBeGreaterThanOrEqual(file.y + file.height - 1);
+	expect(notes.x + notes.width).toBeLessThan(desk.x);
+	expect(notes.y + notes.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+	if (w >= 1280) {
+		const ev = await box('.evidence');
+		expect(Math.round(notes.width)).toBe(Math.round(file.width));
+		expect(ev.y + ev.height).toBeCloseTo(notes.y + notes.height, 0);
+	} else {
+		await page.getByRole('tab', { name: /Evidence/ }).click();
+		await expect(page.locator('[data-notes]')).toBeVisible();
+	}
+});
+
 for (const theme of THEMES) {
 	test(`workspace states pass axe (${theme})`, async ({ page }, info) => {
 		test.skip(!['desktop-1280', 'phone-390'].includes(info.project.name), 'axe runs at 1280 and 390');
@@ -306,5 +394,14 @@ for (const theme of THEMES) {
 		await page.getByRole('button', { name: 'Case menu' }).click();
 		await page.getByRole('button', { name: 'Restart attempt' }).click();
 		await scan('menu open, restart armed');
+		await page.keyboard.press('Escape');
+		if (page.viewportSize()!.width < 1024) {
+			await page.getByRole('button', { name: /^Notes/ }).click();
+			await page.locator('#notes-sheet').fill('A note');
+			await scan('notes sheet open');
+		} else {
+			await page.locator('#notes-card').fill('A note');
+			await scan('notes typed');
+		}
 	});
 }

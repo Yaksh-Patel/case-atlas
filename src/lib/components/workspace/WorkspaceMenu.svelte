@@ -87,7 +87,7 @@
 					{arming === 'reset' ? 'Yes, reset this case' : 'Reset this case'}
 				</button>
 				{#if arming === 'reset'}
-					<p id="{uid}-reset">Deletes this case's attempt, history and scores on this device.</p>
+					<p id="{uid}-reset">Deletes this case's attempt, history, scores and notes on this device.</p>
 				{/if}
 			</div>
 			{#if arming}

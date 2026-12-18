@@ -194,15 +194,19 @@ describe('attempt storage', () => {
 		expect(JSON.parse(kv.m.get(backups[0])!).raw).toBe('not json');
 	});
 
-	it('reset clears the attempt, history and progress entry', () => {
+	it('reset clears the attempt, history, notes and progress entry', () => {
 		const kv = memory();
 		saveAttempt(kv, SLUG, newAttempt(2, NOW));
 		kv.setItem(KEYS.history(SLUG), '[]');
+		kv.setItem(KEYS.notes(SLUG), '{"version":1,"text":"x","updatedAt":"t"}');
+		kv.setItem(KEYS.notes('other'), '{"version":1,"text":"y","updatedAt":"t"}');
 		markActive(kv, SLUG, 2, NOW);
 		markActive(kv, 'other', 1, NOW);
 		clearCase(kv, SLUG, NOW);
 		expect(kv.m.has(KEYS.attempt(SLUG))).toBe(false);
 		expect(kv.m.has(KEYS.history(SLUG))).toBe(false);
+		expect(kv.m.has(KEYS.notes(SLUG))).toBe(false);
+		expect(kv.m.has(KEYS.notes('other'))).toBe(true);
 		expect(Object.keys(JSON.parse(kv.m.get(KEYS.progress)!).cases)).toEqual(['other']);
 	});
 

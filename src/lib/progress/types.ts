@@ -7,6 +7,7 @@ export const KEYS = {
 	progress: `${STORAGE_PREFIX}progress`,
 	attempt: (slug: string) => `${STORAGE_PREFIX}attempt:${slug}`,
 	history: (slug: string) => `${STORAGE_PREFIX}history:${slug}`,
+	notes: (slug: string) => `${STORAGE_PREFIX}notes:${slug}`,
 	activity: `${STORAGE_PREFIX}activity`,
 	backup: (time: string) => `${STORAGE_PREFIX}progress:backup:${time}`
 } as const;

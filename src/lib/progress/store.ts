@@ -221,7 +221,7 @@ export function readSnapshot(kv: KV | null, slugs: Iterable<string>, now: string
 	return { snap, backups, available: true };
 }
 
-/** Case slugs that have a history or attempt key, when the storage can list its keys
+/** Case slugs that have a history, attempt or notes key, when the storage can list its keys
  * (localStorage can; the test fakes may not). */
 export function storedSlugs(kv: KV | null): string[] {
 	const list = kv as (KV & { length?: number; key?: (i: number) => string | null }) | null;
@@ -230,7 +230,7 @@ export function storedSlugs(kv: KV | null): string[] {
 	try {
 		for (let i = 0; i < list.length; i++) {
 			const k = list.key(i) ?? '';
-			for (const kind of ['history:', 'attempt:']) {
+			for (const kind of ['history:', 'attempt:', 'notes:']) {
 				const prefix = STORAGE_PREFIX + kind;
 				if (k.startsWith(prefix) && SLUG.test(k.slice(prefix.length))) out.add(k.slice(prefix.length));
 			}
@@ -397,7 +397,7 @@ export function importInto(kv: KV, slugs: Iterable<string>, file: unknown, now: 
 // ───────────────────────── Start over ─────────────────────────
 
 /**
- * Clears progress, histories, activity and unfinished attempts; prefs and earlier backups stay.
+ * Clears progress, histories, activity, unfinished attempts and notes; prefs and earlier backups stay.
  * A backup of everything cleared is written first, and nothing is cleared if that write fails.
  * Returns the backup key.
  */
@@ -405,8 +405,13 @@ export function startOver(kv: KV, slugs: Iterable<string>, now: string): string 
 	const all = new Set([...slugs, ...storedSlugs(kv)]);
 	const { snap } = readSnapshot(kv, all, now);
 	const key = KEYS.backup(`${now}:start-over`);
+	const notes: Record<string, string> = {};
+	for (const slug of all) {
+		const raw = kv.getItem(KEYS.notes(slug));
+		if (raw !== null) notes[slug] = raw;
+	}
 	try {
-		kv.setItem(key, JSON.stringify({ ...toExport(snap, now), attempts: snap.attempts }));
+		kv.setItem(key, JSON.stringify({ ...toExport(snap, now), attempts: snap.attempts, notes }));
 	} catch {
 		throw new ImportError("Couldn't keep a backup copy (storage may be full), so nothing was cleared. Export first, then try again.");
 	}
@@ -415,6 +420,7 @@ export function startOver(kv: KV, slugs: Iterable<string>, now: string): string 
 	for (const slug of all) {
 		kv.removeItem(KEYS.history(slug));
 		kv.removeItem(KEYS.attempt(slug));
+		kv.removeItem(KEYS.notes(slug));
 	}
 	return key;
 }

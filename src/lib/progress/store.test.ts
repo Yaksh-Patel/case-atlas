@@ -232,12 +232,16 @@ describe('startOver', () => {
 		markActive(kv, 'beta', 1, at(2));
 		// A history for a case this build doesn't know is found by listing keys.
 		kv.setItem(KEYS.history('retired'), '[]');
+		// Notes go too, into the backup first (found by listing keys, like the retired history).
+		const note = '{"version":1,"text":"check Android","updatedAt":"t"}';
+		kv.setItem(KEYS.notes('gamma'), note);
 		const key = startOver(kv, ['alpha'], NOW);
 		const saved = JSON.parse(kv.m.get(key)!);
 		expect(saved).toMatchObject({ app: 'case-atlas', format: 1 });
 		expect(Object.keys(saved.progress.cases).sort()).toEqual(['alpha', 'beta']);
 		expect(saved.history.alpha).toHaveLength(1);
 		expect(Object.keys(saved.attempts)).toEqual(['beta']);
+		expect(saved.notes).toEqual({ gamma: note });
 		expect([...kv.m.keys()].sort()).toEqual([KEYS.backup('old'), key, PREFS_KEY].sort());
 	});
 

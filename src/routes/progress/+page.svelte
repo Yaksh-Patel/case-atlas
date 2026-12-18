@@ -283,7 +283,7 @@
 			<form class="danger" onsubmit={resetAll}>
 				<h3>Start over</h3>
 				<p>
-					Clears every score, past attempt, unfinished attempt and day of activity in this browser. Your theme
+					Clears every score, past attempt, unfinished attempt, case note and day of activity in this browser. Your theme
 					and list settings stay, and a backup copy is kept, but it can't be restored from here: export first if you
 					might want it back.
 				</p>
