@@ -3,12 +3,15 @@
 // in node; the home and progress pages call these with localStorage after mount. What the pages
 // show from a snapshot (averages, streaks, Continue / Start) is in stats.ts.
 //
+// Drill tallies (drills/progress.ts) travel with the rest but never enter a case score.
+//
 // Stored data may be from an older build, hand-edited, or half-written, so reading is tolerant:
 // a value that can't be read at all, or that had parts dropped while cleaning, is first copied to
 // a backup key (never silently lost), then replaced by its cleaned form so the backup is taken
 // once, not on every page view. Unfinished attempts are read but never repaired here: the
 // workspace backs up and removes a broken one when its case opens (attempt/store.ts → loadAttempt).
 import { backup, parseAttempt, type KV } from '#lib/attempt/store.ts';
+import { cleanDrills, drillsFile, mergeDrill, type DrillLog } from '#lib/drills/progress.ts';
 import { HISTORY_MAX } from './complete.ts';
 import { KEYS, type Attempt, type CaseProgress, type CompletedAttempt, type ProgressFile, type Score } from './types.ts';
 import { STORAGE_PREFIX } from '#lib/prefs.ts';
@@ -26,11 +29,13 @@ export interface Snapshot {
 	/** Per case, newest first, at most HISTORY_MAX. */
 	history: Record<string, CompletedAttempt[]>;
 	activity: ActivityLog;
+	/** Quick-maths drills: a tally per kind. */
+	drills: DrillLog;
 	/** Unfinished attempts, by case. */
 	attempts: Record<string, Attempt>;
 }
 
-export const emptySnapshot = (): Snapshot => ({ progress: {}, history: {}, activity: {}, attempts: {} });
+export const emptySnapshot = (): Snapshot => ({ progress: {}, history: {}, activity: {}, drills: {}, attempts: {} });
 
 // ───────────────────────── Cleaning untrusted values ─────────────────────────
 
@@ -149,7 +154,7 @@ export interface ReadResult {
 }
 
 /**
- * Reads progress, activity, and each case's history and unfinished attempt, for `slugs` (pass
+ * Reads progress, activity, drill tallies, and each case's history and unfinished attempt, for `slugs` (pass
  * the site's cases plus `storedSlugs(kv)`, so results for cases no longer on the site still go
  * into an export).
  */
@@ -201,6 +206,15 @@ export function readSnapshot(kv: KV | null, slugs: Iterable<string>, now: string
 				},
 				(l) => Object.keys(l).length === 0
 			) ?? {};
+		snap.drills =
+			read(
+				KEYS.drills,
+				(x) => {
+					const r = cleanDrills(x);
+					return { value: drillsFile(r.log), lossy: r.lossy };
+				},
+				(f) => Object.keys(f.kinds).length === 0
+			)?.kinds ?? {};
 		for (const slug of new Set([...slugs, ...Object.keys(snap.progress)])) {
 			const h = read(
 				KEYS.history(slug),
@@ -247,8 +261,9 @@ export function storedSlugs(kv: KV | null): string[] {
 export const EXPORT_FORMAT = 1;
 export const EXPORT_APP = 'case-atlas';
 
-/** The export file and the transfer link's payload: progress, history and activity, never
- * unfinished attempts or prefs (PRODUCT.md → What is saved). */
+/** The export file and the transfer link's payload: progress, history, activity and drill
+ * tallies, never unfinished attempts or prefs (PRODUCT.md → What is saved). `drills` was added
+ * within format 1: files without it still read, and an older build ignores it. */
 export interface ExportFile {
 	app: typeof EXPORT_APP;
 	format: typeof EXPORT_FORMAT;
@@ -256,6 +271,7 @@ export interface ExportFile {
 	progress: ProgressFile;
 	history: Record<string, CompletedAttempt[]>;
 	activity: ActivityLog;
+	drills: DrillLog;
 }
 
 export type Portable = Omit<Snapshot, 'attempts'>;
@@ -267,7 +283,8 @@ export function toExport(snap: Portable, now: string): ExportFile {
 		exportedAt: now,
 		progress: { version: 1, cases: snap.progress },
 		history: snap.history,
-		activity: snap.activity
+		activity: snap.activity,
+		drills: snap.drills
 	};
 }
 
@@ -288,7 +305,7 @@ export function parseExport(x: unknown): Portable {
 			const h = cleanHistory(list).list;
 			if (SLUG.test(slug) && h.length) history[slug] = h;
 		}
-	return { progress, history, activity: cleanActivity(x.activity).log };
+	return { progress, history, activity: cleanActivity(x.activity).log, drills: cleanDrills({ version: 1, kinds: x.drills }).log };
 }
 
 const earlier = (a: Score | undefined, b: Score | undefined) => (!a ? b : !b ? a : time(b.at) < time(a.at) ? b : a);
@@ -342,15 +359,18 @@ export interface MergeReport {
 	attempts: number;
 	/** Days of activity added or raised. */
 	activityDays: number;
+	/** Drill kinds whose tally was added or raised. */
+	drills: number;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function mergePortable(local: Portable, incoming: Portable): { merged: Portable; report: MergeReport } {
-	const report: MergeReport = { added: 0, updated: 0, unchanged: 0, attempts: 0, activityDays: 0 };
+	const report: MergeReport = { added: 0, updated: 0, unchanged: 0, attempts: 0, activityDays: 0, drills: 0 };
 	const progress = { ...local.progress };
 	const history = { ...local.history };
 	const activity = { ...local.activity };
+	const drills = { ...local.drills };
 	const slugs = new Set([...Object.keys(incoming.progress), ...Object.keys(incoming.history)]);
 	for (const slug of slugs) {
 		const had = local.progress[slug];
@@ -372,15 +392,21 @@ export function mergePortable(local: Portable, incoming: Portable): { merged: Po
 		if (!same(activity[day], m)) report.activityDays++;
 		activity[day] = m;
 	}
-	return { merged: { progress, history, activity }, report };
+	for (const [kind, t] of Object.entries(incoming.drills)) {
+		const m = mergeDrill(drills[kind], t);
+		if (!same(drills[kind], m)) report.drills++;
+		drills[kind] = m;
+	}
+	return { merged: { progress, history, activity, drills }, report };
 }
 
-/** Writes progress, histories and activity (attempts and prefs are not touched). */
+/** Writes progress, histories, activity and drill tallies (attempts and prefs are not touched). */
 function writePortable(kv: KV, p: Portable, before: Portable) {
 	kv.setItem(KEYS.progress, JSON.stringify({ version: 1, cases: p.progress } satisfies ProgressFile));
 	for (const [slug, h] of Object.entries(p.history))
 		if (!same(h, before.history[slug])) kv.setItem(KEYS.history(slug), JSON.stringify(h));
 	kv.setItem(KEYS.activity, JSON.stringify(p.activity));
+	if (!same(p.drills, before.drills)) kv.setItem(KEYS.drills, JSON.stringify(drillsFile(p.drills)));
 }
 
 /** Merges an export file (already JSON-parsed, still untrusted) into storage. Throws ImportError,
@@ -397,7 +423,7 @@ export function importInto(kv: KV, slugs: Iterable<string>, file: unknown, now: 
 // ───────────────────────── Start over ─────────────────────────
 
 /**
- * Clears progress, histories, activity, unfinished attempts and notes; prefs and earlier backups stay.
+ * Clears progress, histories, activity, drill tallies, unfinished attempts and notes; prefs and earlier backups stay.
  * A backup of everything cleared is written first, and nothing is cleared if that write fails.
  * Returns the backup key.
  */
@@ -417,6 +443,7 @@ export function startOver(kv: KV, slugs: Iterable<string>, now: string): string 
 	}
 	kv.removeItem(KEYS.progress);
 	kv.removeItem(KEYS.activity);
+	kv.removeItem(KEYS.drills);
 	for (const slug of all) {
 		kv.removeItem(KEYS.history(slug));
 		kv.removeItem(KEYS.attempt(slug));
@@ -426,11 +453,12 @@ export function startOver(kv: KV, slugs: Iterable<string>, now: string): string 
 }
 
 /** For the import summary: "3 cases (2 completed)". */
-export function describeIncoming(p: Portable): { cases: number; completed: number; attempts: number } {
+export function describeIncoming(p: Portable): { cases: number; completed: number; attempts: number; drills: number } {
 	const entries = Object.values(p.progress);
 	return {
 		cases: entries.length,
 		completed: entries.filter((e) => e.status === 'completed').length,
-		attempts: Object.values(p.history).reduce((s, h) => s + h.length, 0)
+		attempts: Object.values(p.history).reduce((s, h) => s + h.length, 0),
+		drills: Object.values(p.drills).reduce((s, d) => s + d.attempts, 0)
 	};
 }

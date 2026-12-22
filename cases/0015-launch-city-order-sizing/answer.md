@@ -5,7 +5,8 @@ order monthly, but in the pilot only {{ratio.all}} of that intent turned into re
 {{mature.share}} will order, {{freq.all}} times a month. That gives {{size.topDown}}. From
 restaurants: only {{pilot.joinRate}} of the pilot's restaurants joined, mostly quick service, and
 each did about {{pilot.opw}} orders a week. That gives {{size.bottomUp}}. The two agree within
-×{{size.ratio}}. Don't halve it: the pilot levelled off inside its first year. And the growth lead's
+×{{size.ratio}}. Both lean on the one pilot, so their agreement checks the launch-city inputs, not
+the pilot itself. Don't halve it: the pilot levelled off inside its first year. And the growth lead's
 {{size.faceValue}} is the survey taken at face value.
 
 ## The working

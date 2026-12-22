@@ -1,7 +1,7 @@
 # Case 0003. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0003'
 slug: promoted-listing-bid-test
-version: 1
+version: 2
 title: A bidding test that looks too good
 type: EXP
 industry: ecommerce
@@ -105,7 +105,7 @@ cuts:
     title: Category demand and prices
     breaksDown: "Home and kitchen searches against last year, active buyers, average listed price and new listings, pre-period against test."
     view: tiles
-    caption: The spring-cleaning banner ran for the whole test period.
+    caption: "The spring-cleaning banner ran for the whole test period. Between ordinary fortnights these move by up to {{noise.searches}} (searches), {{noise.buyers}} (buyers), {{noise.price}} (price) and {{noise.newListings}} (new listings)."
     evidence:
       season: [2, demandFlat]
     takeaway: Nothing moved beyond normal noise. The banner and the season did not shift demand.
@@ -114,7 +114,7 @@ questions:
   - id: q1
     type: choice
     prompt: "The readout compares treated listings with control listings in the test period. Why does that gap overstate what the algorithm would add if every listing had it?"
-    exhibits: [readout, auctions]
+    exhibits: [readout, auctions, trend]
     options:
       - id: a
         text: "Treatment and control bid in the same auctions, so part of treatment's gain is control's loss"
@@ -145,7 +145,7 @@ questions:
       treatment-only: { label: Compared the treatment arm alone with its own pre-period. }
       diff-in-diff: { label: "Took treatment's change minus control's change, which still counts control's loss as a gain." }
       control-only: { label: Compared the control arm alone with its own pre-period. }
-    why: "Both arms together earned {{market.adrevChange|pct1}} more, with half the listings treated, against a readout gap of {{naive.adrevLift|pct1}}. In the model, treating every listing would add {{world.adrevLift|pct1}}: the readout overstates the real effect by a factor of {{naive.overstate}}."
+    why: "Both arms together earned {{market.adrevChange|pct1}} more, with half the listings treated, against a readout gap of {{naive.adrevLift|pct1}}. In the model, treating every listing would add {{world.adrevLift|pct1}}: the readout overstates the real effect by a factor of {{naive.overstate}}. A before-and-after reading is only safe here because demand was flat (see the demand cut)."
 
   - id: q3
     type: numeric
@@ -174,7 +174,7 @@ questions:
       - id: c
         text: "Randomise buyers instead of listings, and judge the test on ad revenue per buyer over a fortnight"
         mistake: ad-revenue-goal
-        explain: "Sellers' budgets are still shared across both arms, and ad revenue rewards exactly the clicks that replaced free organic ones. The goal is total GMV, with ad revenue beside it."
+        explain: "Randomising buyers would keep each auction all-treated or all-control, but ad revenue rewards exactly the clicks that replaced free organic ones. Judge on total GMV, with ad revenue beside it."
       - id: d
         text: "Switch it on for every listing, and compare the next fortnight with the fortnight before it"
         mistake: pre-post
@@ -194,14 +194,14 @@ questions:
         mistake: trusts-biased-readout
         explain: "The lift is inflated by interference. A full rollout adds {{world.adrevLift|pct1}} in ad revenue in the model, not {{naive.adrevLift|pct1}}, and the {{world.adrevHeadShare}} of it from head queries brings no extra GMV at all."
       - id: c
-        text: "Drop it entirely: GMV did not move in the test, so it adds nothing worth keeping"
+        text: "Hold it back for now, re-test on head queries only, and watch large sellers' ad costs"
         mistake: ignores-broad-gain
-        explain: "On broad queries the extra sponsored clicks are new traffic and bring real sales. Dropping it throws that away with the head-query problem."
+        explain: "On broad queries the extra sponsored clicks are new traffic and bring real sales. Holding it back throws that away, and a head-query re-test looks only where it adds nothing."
       - id: d
         text: "Ship it to small sellers first, since they gain the most from extra sponsored clicks"
         mistake: wrong-segment
         explain: "Small sellers take the steepest rise in ad cost: at full rollout their ad spend goes from {{world.smallShareNone}} to {{world.smallShareAll}} of their GMV, against {{world.largeShareNone}} to {{world.largeShareAll}} for large sellers."
-    why: "Broad queries add real GMV ({{world.gmvBroad}} a fortnight at full rollout in the model). Head queries add ad revenue only by charging sellers for clicks they had for free, which falls hardest on small sellers."
+    why: "Broad queries add real GMV ({{world.gmvBroad}} a fortnight at full rollout in the model). Head queries add ad revenue only by charging sellers for clicks they had for free, which falls hardest on small sellers. Charging sellers for clicks they had free raises their ad cost with no extra sales, which they will notice and bid down or leave; that cost is not in this test."
 
 synthesis:
   prompt: "Give the head of the ads team your read, as you would say it out loud in half a minute: what did the algorithm really add, and what should happen next?"

@@ -1,0 +1,175 @@
+# Case 0023. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0023'
+slug: reminder-add-on-discount
+version: 1
+title: Should the add-on discount stay?
+type: PRC
+industry: saas
+difficulty: easy
+minutes: 10
+skills: [break-even, unit-margin, price-response]
+seed: 23207
+currency: USD
+company:
+  name: Tarnbeck
+  blurb: "Scheduling and job-management software for small trade and service firms, sold by monthly subscription."
+budget: 3
+periods: { before: Last month, after: This month }
+
+kpis:
+  - { id: attach, label: Attach rate, before: attach.before, after: attach.after, change: attach.changePp, goodWhen: up }
+  - { id: accounts, label: Accounts with the add-on, before: accounts.before, after: accounts.after, change: accounts.growth, goodWhen: up }
+  - { id: revenue, label: Add-on revenue, before: revenue.before, after: revenue.after, change: revenue.growth, goodWhen: up }
+  - { id: eligible, label: Eligible accounts, before: eligible.before, after: eligible.after, change: eligible.growth, goodWhen: up }
+
+definitions:
+  - term: Attach rate
+    text: "Accounts with the add-on divided by eligible accounts, in the same month. Every paying account is eligible."
+  - term: Contribution
+    text: "Add-on revenue minus the messaging, billing and support costs of the accounts that have it. No other cost changes with the price."
+  - term: Held-back group
+    text: "{{held.size}} accounts picked at random that stayed on list price this month. They are left out of every other figure."
+  - term: Price test
+    text: "Last quarter seven random groups of {{test.group}} accounts were each charged a different price for the whole quarter. Attach rates were read at the end."
+
+hypotheses:
+  - { id: margin, text: "The lower price won accounts, but gave up more margin than those accounts bring in.", truth: true, weight: 3 }
+  - { id: anyway, text: "The attach rate would have risen without the offer, because of the new help page or growing demand.", truth: false, weight: 2 }
+  - { id: plans, text: "More accounts are on the bigger plans, which buy the add-on more often.", truth: false, weight: 1 }
+  - { id: heavy, text: "Accounts on the offer send more messages, so each one costs more to serve.", truth: false, weight: 1 }
+  - { id: leavers, text: "The offer drew buyers who soon switch the add-on off again.", truth: false, weight: 1 }
+
+cuts:
+  - id: economics
+    title: Add-on accounts and money by plan
+    breaksDown: "Accounts with the add-on, revenue and contribution for each plan, this month against last."
+    view: table
+    caption: Contribution is revenue minus messaging, billing and support costs.
+    evidence:
+      margin: [2, contributionDownRevenueUp]
+    takeaway: "Revenue rose {{revenue.growth|pct1}} but contribution fell from {{contribution.before}} to {{contribution.after}}, and it fell on every plan. The extra accounts didn't make up for the margin given up."
+
+  - id: test
+    title: Last quarter's price test
+    breaksDown: "Accounts in each of the seven price groups, how many had the add-on at the end, and the attach rate."
+    view: table
+    caption: Accounts were put in a group at random and each group saw one price.
+    evidence:
+      margin: [2, testLowPriceEarnsLess]
+    takeaway: "Attach rate times margin is the figure to compare. A hundred accounts at {{test.priceLow}} earned {{test.earnLow}} after costs, against {{test.earnList}} at {{price.list}}, although more of them bought."
+
+  - id: heldback
+    title: Offer accounts and the held-back group
+    breaksDown: "The attach rate for accounts given the offer and for a random group kept on list price, this month against last."
+    view: bars
+    caption: Both groups could see the rewritten help page.
+    evidence:
+      anyway: [2, heldBackFlat, offerAttachUp]
+      margin: [1, offerAttachUp]
+    takeaway: "The held-back group went from {{held.before}} to {{held.after}}, within normal noise. The rise came from the offer. Ruled out."
+
+  - id: plans
+    title: Eligible accounts by plan
+    breaksDown: "Eligible accounts on the Solo, Team and Business plans, and each plan's share, this month against last."
+    view: table
+    caption: Plan held at the end of the month.
+    evidence:
+      plans: [2, planMixFlat]
+    takeaway: Each plan's share of accounts held steady. Ruled out.
+
+  - id: usage
+    title: Messages and cost per account
+    breaksDown: "Messages sent, messaging cost, and billing and support cost for the average account with the add-on, this month against last."
+    view: tiles
+    caption: Accounts with the add-on only.
+    evidence:
+      heavy: [2, costPerAccountFlat]
+    takeaway: "Accounts send as many messages as before and cost the same {{cost.unit}} to serve. The cost didn't rise, but it didn't fall with the price either."
+
+  - id: drops
+    title: New buyers who switch the add-on off
+    breaksDown: "The share of new buyers who switched the add-on off within fourteen days, by plan, this month against last."
+    view: bars
+    caption: Buyers in the first half of each month.
+    evidence:
+      leavers: [2, dropsFlat]
+    takeaway: New buyers dropped the add-on about as often as last month's did. Ruled out.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "By what percent must the number of accounts with the add-on grow, from last month's level, for the {{price.offer}} price to earn the same contribution as {{price.list}} did? Use the costs in the brief. Answer in percent, to one decimal place."
+    unit: '%'
+    key: breakEven.pct
+    tolerance: { kind: abs, full: 1, half: 3 }
+    wrongMethods:
+      margin-pct: { label: "Kept the margin percentage the same after the price cut. That finds the growth that holds revenue level, not contribution." }
+      old-margin: { label: "Divided the margin given up by the old margin per account, not by the new one." }
+      discount: { label: "Took the discount itself as the growth needed." }
+    why: "An account left {{margin.list}} after costs at list price and leaves {{margin.offer}} now. Matching the old total takes {{margin.list}} ÷ {{margin.offer}} times as many accounts: {{breakEven.pct}}% more."
+
+  - id: q2
+    type: choice
+    prompt: Revenue rose at the offer price. Why did the add-on still earn less than at list price?
+    exhibits: [economics, heldback, usage]
+    options:
+      - id: a
+        text: The new accounts bring in less margin than the price cut gave up on the others
+        correct: true
+      - id: b
+        text: The accounts that came for the offer send more messages and cost more to serve
+        mistake: blames-cost
+        explain: "Messages and cost per account are flat. Each account still costs {{cost.unit}}; it just pays {{price.cut}} less."
+      - id: c
+        text: The margin stayed the same share of the price, but too few accounts joined
+        mistake: constant-margin
+        explain: "The margin fell from {{margin.listPct}} of the price to {{margin.offerPct}}, because the costs didn't fall with the price."
+      - id: d
+        text: The accounts that joined would have joined anyway and paid the full list price
+        mistake: ignores-held-back
+        explain: "The held-back group stayed near its old attach rate, so most of the new accounts came because of the offer."
+    why: "{{split.extra}} extra accounts at {{margin.offer}} each bring {{split.extraMargin}}. The {{split.anyway}} who would have paid list price each paid {{price.cut}} less, which gave up {{split.givenUp}}."
+
+  - id: q3
+    type: policy
+    prompt: "Set the monthly price of Text Reminders from next month, for all accounts. Aim for the most contribution. Accounts at each price are estimated from a curve fitted to the price test and matched to this month's attach rate at {{price.offer}}; the total is revealed when you lock in."
+    exhibits: [test]
+    slider: { label: Monthly price, unit: dollars an account, valueText: "Charge {value} a month" }
+    readout: "At **{price}**, **{volume}** accounts take the add-on · **{extra}** of them only because it is below list price"
+    rows: { gain: Revenue, cost: Costs }
+    components:
+      - { id: revenue, label: Add-on revenue, unit: accounts }
+      - { id: messaging, label: Messaging fees, unit: accounts }
+      - { id: support, label: Billing and support, unit: accounts }
+    why: "Contribution is attach rate times margin per account, times eligible accounts. {{policy.bestPrice}} earns the most, {{policy.bestNet|usd0}} a month. List price earns {{policy.listNet|usd0}} and the offer price {{policy.offerNet|usd0}}. Below list, margin per account shrinks faster than the attach rate grows."
+
+  - id: q4
+    type: choice
+    prompt: "Suppose attach rates at every price stay as they are. Which of these changes would move the best price?"
+    options:
+      - id: a
+        text: Messaging fees rise by {{fee.rise}} a month for each account with the add-on
+        correct: true
+      - id: b
+        text: Tarnbeck gains many more accounts, with the same mix of plans as today
+        mistake: scales-with-size
+        explain: "More accounts multiply the contribution at every price by the same amount. The best price stays where it is."
+      - id: c
+        text: The messaging supplier adds a flat monthly fee, the same for any volume
+        mistake: prices-in-fixed-cost
+        explain: "A flat fee takes the same sum off at every price. It can make the add-on worth less, but not change which price is best."
+      - id: d
+        text: Finance finds that the add-on had cost far more to build than reported
+        mistake: sunk-cost
+        explain: "That money is spent whatever the price is from next month. It doesn't change which price earns the most."
+    why: "The best price weighs margin per account against attach rate, so only a cost that comes with each account moves it. With messaging fees {{fee.rise}} higher, the best price goes from {{policy.bestPrice}} to {{fee.bestPrice}}. Fixed costs, past costs and the number of accounts leave it alone."
+
+synthesis:
+  prompt: "Give the Head of Growth your recommendation as you would say it in half a minute: did the offer work, what should the add-on cost, and why?"
+  rubric:
+    - { id: verdict, text: "Said the offer lost money: contribution fell although revenue rose.", weight: 3 }
+    - { id: break-even, text: "Compared the growth in accounts with the break-even growth, using margin per account after the cut.", weight: 3 }
+    - { id: price, text: "Named a price at or just above list, and put a number on the gain.", weight: 2 }
+    - { id: not-attach, text: "Did not defend the offer with the attach rate or revenue alone.", weight: 2 }
+
+allowNumerals: ['In 30 seconds']

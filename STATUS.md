@@ -1,9 +1,9 @@
 # Status
 
-## Start here (handoff written 2026-12-13)
+## Start here (handoff written 2026-12-22)
 
-**Chunks 1–9 done; chunk 9 waits on Yaksh's review of all 15 cases.** Next: his notes, then
-chunk 10 (hostile content review, Fable); see PLAN. Open looks from chunk 7 are under its entry.
+**Chunks 1–10 and all of v1.1 are done and live** (25 cases and `/drills/`; see `STATUS-v1.1.md`).
+Chunk 11 (UI critique) is next. Chunk 12 (launch) waits for Yaksh's go-live.
 
 Commands: `npm run dev` (builds cases, then Vite), `npm run build` (cases + site),
 `npm run build:cases -- --check` (validates every case, prints its figures), `npm test` (Vitest),

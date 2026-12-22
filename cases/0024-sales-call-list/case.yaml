@@ -1,0 +1,173 @@
+# Case 0024. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0024'
+slug: sales-call-list
+version: 1
+title: Sales can call one lead in ten
+type: POL
+industry: saas
+difficulty: medium
+minutes: 15
+skills: [expected-value, capacity, precision-recall]
+seed: 24207
+currency: USD
+company:
+  name: Tarnbeck
+  blurb: "Scheduling and job-management software for small trade and service firms. A small sales team sells the larger plans by phone."
+budget: 4
+periods: { before: Before hires, after: This month }
+
+kpis:
+  - { id: reps, label: Sales reps, before: reps.before, after: reps.after, change: reps.growth, goodWhen: up }
+  - { id: leads, label: Leads, before: leads.before, after: leads.after, change: leads.growth, goodWhen: up }
+  - { id: won, label: Contracts won, before: won.before, after: won.after, change: won.growth, goodWhen: up }
+  - { id: value, label: Contract value won, before: value.before, after: value.after, change: value.growth, goodWhen: up }
+
+definitions:
+  - term: Before hires and this month
+    text: "Before hires is the last full month before the new reps started. This month is the month just ended; the new reps are fully trained."
+  - term: Lead score
+    text: "In proportion to the chance that a lead buys if called: a lead scoring sixty is twice as likely to buy as one scoring thirty. It is not itself a percentage chance."
+  - term: Contract value
+    text: "What a firm pays in its first year. It is estimated for each lead from the size of the firm."
+  - term: Buying rate and close rate
+    text: "Buying rate is the share of a group of leads that would buy if all were called. Close rate is contracts won divided by leads the team called."
+  - term: Random sample
+    text: "In the quarter before the hires and the three months since, an outside agency called {{sample.size}} random leads in each score band. Those leads are left out of every other figure."
+
+hypotheses:
+  - { id: short-list, text: "Too few leads reach the cut to fill the bigger team's time.", truth: true, weight: 3 }
+  - { id: value-blind, text: "The score ignores contract value, so the team passes over leads that are worth more a call.", truth: true, weight: 3 }
+  - { id: score-broken, text: The score no longer tells likely buyers from unlikely ones., truth: false, weight: 2 }
+  - { id: new-reps, text: The new reps close fewer of the leads they call., truth: false, weight: 1 }
+  - { id: weak-leads, text: "The extra leads, many from trade shows, are weaker than the old ones.", truth: false, weight: 1 }
+  - { id: slow, text: "Leads wait longer for a first call than they did, and go cold.", truth: false, weight: 1 }
+
+cuts:
+  - id: bands
+    title: Leads by score band
+    breaksDown: "Leads in eight score bands and each band's share of all leads, before the hires and this month."
+    view: table
+    caption: "All leads, called or not."
+    evidence:
+      short-list: [2, listShort]
+      weak-leads: [1, scoreSharesFlat]
+    takeaway: "Only {{called.after}} leads scored {{policy.currentCut}} or more this month, and the team has time for {{capacity.after}}. The spread of scores hardly moved while the team doubled."
+
+  - id: size
+    title: Leads by firm size and score
+    breaksDown: "Leads, buying rate and average contract value for small, medium and large firms, in two score ranges."
+    view: table
+    caption: Buying rates below the cut are estimated from the random sample.
+    evidence:
+      value-blind: [2, largeLowBeatsSmallHigh]
+    takeaway: "A call to a large firm scoring under {{policy.currentCut}} earns {{earn.largeLow}} on average, against {{earn.smallHigh}} for a small firm above it. The team calls the small firm and skips the large one."
+
+  - id: buyrate
+    title: Buying rate in the random sample
+    breaksDown: "Leads called at random in four score bands, and how many bought, in the quarter before the hires and the three months since."
+    view: table
+    caption: Called by an outside agency with the same script.
+    evidence:
+      score-broken: [2, rateRisesWithScore, sampleRatesFlat]
+    takeaway: "Leads scoring {{policy.currentCut}} or more bought {{sample.highNow}} of the time since the hires, against {{sample.lowNow}} in the lowest band, and no band moved beyond normal noise. The score still works. Ruled out."
+
+  - id: time
+    title: Team time and calls
+    breaksDown: "Reps, the leads they have time to call, the leads they called, and calls made per lead."
+    view: tiles
+    caption: A rep often needs several calls to reach a lead.
+    evidence:
+      short-list: [1, teamIdle]
+    takeaway: "The team called {{called.after}} leads with time for {{capacity.after}}. It shows the idle time, but not what caused it."
+
+  - id: reps
+    title: Close rate by rep group
+    breaksDown: "Leads called, contracts won and close rate this month, for the reps from before and the new reps."
+    view: table
+    caption: Leads are shared out between reps at random.
+    evidence:
+      new-reps: [2, newRepsCloseAsWell]
+    takeaway: "New reps closed {{close.new}} of their leads and the others {{close.old}}. On this many calls that gap is within normal noise. Ruled out."
+
+  - id: source
+    title: Leads by source
+    breaksDown: "Leads from the website, partners and trade shows, and the share scoring fifty or more, before the hires and this month."
+    view: table
+    caption: Source is where the lead first left its details.
+    evidence:
+      weak-leads: [2, sourceQualityFlat]
+    takeaway: "Trade shows bring more leads than before, but the share scoring {{policy.currentCut}} or more held steady for every source. Ruled out."
+
+  - id: speed
+    title: Time to first call
+    breaksDown: "The share of called leads that got their first call the same day, the next day, or later."
+    view: bars
+    caption: Counted from when the lead arrived.
+    evidence:
+      slow: [2, speedFlat]
+    takeaway: Leads get their first call about as soon as before. Ruled out.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "How many more leads did the team have time to call this month than its rule gave it? Use the brief and the score bands. Answer in leads."
+    unit: leads
+    key: idle.leads
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [bands]
+    wrongMethods:
+      one-band: { label: "Counted only the band that starts at the cut and left out the bands above it." }
+      all-leads: { label: "Took the leads the team can't reach at all, not the calls it had time for and didn't make." }
+    why: "The team has time for {{capacity.after}} leads and only {{called.after}} scored {{policy.currentCut}} or more. That leaves time for {{idle.leads}} more, {{idle.share}} of the month."
+
+  - id: q2
+    type: ranking
+    prompt: "Rank these groups of leads by the margin one call is expected to earn, highest first."
+    exhibits: [size]
+    quantity: expected margin from one call
+    direction: desc
+    items:
+      - { id: large-low, text: "Large firms scoring {{policy.proposedCut}} up to the cut", value: earn.largeLow }
+      - { id: medium-high, text: "Medium firms scoring {{policy.currentCut}} or more", value: earn.mediumHigh }
+      - { id: medium-low, text: "Medium firms scoring {{policy.proposedCut}} up to the cut", value: earn.mediumLow }
+      - { id: small-high, text: "Small firms scoring {{policy.currentCut}} or more", value: earn.smallHigh }
+      - { id: small-low, text: "Small firms scoring {{policy.proposedCut}} up to the cut", value: earn.smallLow }
+    why: "Expected margin is buying rate × contract value × {{money.margin}}. Small firms above the cut buy {{rate.smallHigh}} of the time and large firms below it only {{rate.largeLow}}, yet a call to the large firm earns {{earn.largeLow}} against {{earn.smallHigh}}."
+
+  - id: q3
+    type: policy
+    prompt: "Set next month's call list: a cut, and whether to weight the score by contract value. Aim for the most margin after the team's cost. Assume next month's leads look like this month's. The total is revealed when you lock in."
+    slider: { label: Lead score cut, unit: points, valueText: "List leads scoring {value} or more" }
+    readout: "Lists **{flagged}** of {population} leads · **{precision}** would buy if called · holds **{recall}** of all buyers"
+    rows: { gain: Margin won, cost: Team cost }
+    toggles:
+      - { id: weight, label: Weight the score by contract value, help: "Multiplies each lead's score by its contract value ÷ {{size.mediumValue}}, the value for a medium firm. The cut then applies to the weighted score." }
+    components:
+      - { id: won, label: Margin on contracts won, unit: contracts }
+      - { id: calling, label: Team time spent calling, unit: leads }
+      - { id: idle, label: Team time idle, unit: leads not called }
+    why: "Weight by value and cut at {{policy.bestCut}}: {{policy.bestList}} leads on the list, for a team with time for {{capacity.after}}. A higher cut leaves more time idle. A lower one fills the list with leads worth less, and they take calls from the better ones. Weighting is worth {{policy.weightGain}} a month over the best cut on the score alone."
+
+  - id: q4
+    type: numeric
+    prompt: "Suppose the sales lead's plan goes ahead: list every lead scoring {{policy.proposedCut}} or more, with no weighting. What percent of the leads scoring {{policy.currentCut}} or more would then get a call, on average? Answer in percent, to one decimal place."
+    unit: '%'
+    key: reach.pct
+    tolerance: { kind: abs, full: 0.5, half: 1.5 }
+    exhibits: [bands]
+    wrongMethods:
+      all-leads: { label: "Divided the team's time by all leads, not by the leads on the list." }
+      list-share: { label: "Found the share of the list that scores above today's cut, not the share of those leads that gets called." }
+      top-first: { label: "Assumed reps start with the best leads. The brief says the leads called are picked at random." }
+    why: "The list would hold {{policy.proposedList}} leads and the team can call {{capacity.after}} of them at random, so any lead has a {{reach.pct}}% chance of a call. Today every lead scoring {{policy.currentCut}} or more gets one; then only about {{reach.leads}} of {{called.after}} would."
+
+synthesis:
+  prompt: "Give the sales lead your recommendation as you would say it in half a minute: why didn't the bigger team sell more, which leads should it call, and why not simply lower the bar?"
+  rubric:
+    - { id: cause, text: "Named the cause: too few leads reach the cut, so much of the team's time is idle.", weight: 2 }
+    - { id: value, text: "Ranked leads by chance of buying times contract value, not by chance alone.", weight: 3 }
+    - { id: capacity, text: "Set the cut where the list fills the team's time.", weight: 2 }
+    - { id: sized, text: Put a number on the gain against today's rule., weight: 1 }
+    - { id: not-lower, text: "Rejected the much lower cut, because the best leads would then often go uncalled.", weight: 2 }
+
+allowNumerals: ['In 30 seconds']

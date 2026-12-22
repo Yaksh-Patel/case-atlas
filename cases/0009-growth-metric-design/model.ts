@@ -130,9 +130,10 @@ function series(seed: number) {
 		sd: base * sd
 	});
 	return {
-		servicing: pair('servicing', 212, SD.servicing),
-		acquisition: pair('acquisition', 148, SD.acquisition),
-		ops: pair('ops', 41, SD.ops)
+		// Running costs sit outside risk-adjusted margin; kept small enough that the book still pays after them.
+		servicing: pair('servicing', 24, SD.servicing),
+		acquisition: pair('acquisition', 45, SD.acquisition),
+		ops: pair('ops', 6, SD.ops)
 	};
 }
 

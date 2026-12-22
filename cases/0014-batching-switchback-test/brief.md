@@ -9,5 +9,5 @@ The readout says batching lifted deliveries per hundred active courier-hours fro
 trips at the end of a batching block are often still finishing them when the next block starts.
 Operations adds that couriers were excited about batching in its first few days.
 
-**The ask:** is the gain real, and how big is it? Is the guardrail really fine? Should batching
+**The ask:** is the gain real, and how big is it? Does the late-rate guardrail hold? Should batching
 ship, and where?

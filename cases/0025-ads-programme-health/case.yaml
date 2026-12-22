@@ -1,0 +1,195 @@
+# Case 0025. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0025'
+slug: ads-programme-health
+version: 1
+title: A record quarter for self-serve ads
+type: MET
+industry: ads
+difficulty: medium
+minutes: 15
+skills: [north-star, guardrails, leading-lagging]
+seed: 25207
+currency: USD
+company:
+  name: Larkstile
+  blurb: "A site where households find local tradespeople. Listings are free; tradespeople can pay for sponsored places in the results through a self-serve ads tool."
+budget: 4
+periods: { before: Last quarter, after: This quarter }
+
+kpis:
+  - { id: revenue, label: Ad revenue, before: revenue.before, after: revenue.after, change: revenue.growth, goodWhen: up }
+  - { id: adoption, label: Adoption, before: adoption.before, after: adoption.after, change: adoption.changePp, goodWhen: up }
+  - { id: repeat, label: Repeat spend, before: repeat.before, after: repeat.after, change: repeat.changePp, goodWhen: up }
+  - { id: enquiries, label: Enquiries per thousand searches, before: enq.before, after: enq.after, change: enq.growth, goodWhen: up }
+
+definitions:
+  - term: This quarter, last quarter
+    text: "This quarter is April to June, the one under review. Last quarter is January to March. It is now the end of September, so three months of follow-up exist for both."
+  - term: Adoption
+    text: "Active advertisers (businesses that spent on ads in the quarter) divided by all listed businesses that could advertise."
+  - term: Repeat spend
+    text: "The share of a quarter's advertisers who spent again in the quarter after it."
+  - term: Enquiry
+    text: "A household contacts a business through Larkstile, from a sponsored or an organic (unpaid) result."
+  - term: Advertiser return
+    text: "The value of the jobs advertisers won from ad clicks divided by what they spent on ads. Below about two, most don't cover their own costs."
+  - term: One-tap campaign
+    text: "Launched in April: the business sets a budget and Larkstile picks the areas and job types. In their own campaign, advertisers pick these themselves."
+
+hypotheses:
+  - { id: one-tap, text: "One-tap campaigns bring advertisers too little work, so most of them stop spending.", truth: true, weight: 3 }
+  - { id: slots, text: "The extra sponsored slots push better organic results down, so households contact fewer businesses.", truth: true, weight: 3 }
+  - { id: newcomers, text: "First-time advertisers seldom stay, whichever campaign they use, and this quarter had more of them.", truth: false, weight: 2 }
+  - { id: demand, text: "Households had less need of tradespeople this quarter, so fewer searches ended in an enquiry.", truth: false, weight: 2 }
+  - { id: price, text: "The new minimum price made clicks dearer, so advertisers got less for their money.", truth: false, weight: 1 }
+  - { id: listings, text: "The businesses in the organic results got worse, with slower replies and fewer reviews.", truth: false, weight: 1 }
+
+cuts:
+  - id: setup
+    title: Advertisers and spend by campaign type
+    breaksDown: "Advertisers, what they spent in the quarter and what the same businesses spent in the next one, by how the campaign was set up."
+    view: table
+    caption: A business is counted once a quarter. Those with both kinds of campaign are counted under one-tap.
+    evidence:
+      one-tap: [1, tapSpendDoesNotLast]
+    takeaway: "One-tap brought in {{tap.revenue}} this quarter and {{tap.next}} in the next. Own campaigns also fell, from {{own.before}} advertisers to {{own.after}}, so some one-tap advertisers probably just moved over. In total, the quarter's advertisers went on to spend {{next.after}} against {{next.before}}. This cut can't say whether the tool or the kind of business is behind it."
+
+  - id: repeat
+    title: Repeat spend by campaign type and history
+    breaksDown: "Advertisers and the share who spent again in the next quarter, by campaign type and whether they had advertised before."
+    view: table
+    caption: "Had advertised before means any ad spend in an earlier quarter."
+    evidence:
+      one-tap: [2, tapRepeatLowInBoth]
+      newcomers: [2, ownRepeatHeld, tapRepeatLowInBoth]
+    takeaway: "First-timers with their own campaign came back as often as last quarter. Businesses that had advertised before came back {{rr.ownPast}} of the time with their own campaign and {{rr.tapPast}} with one-tap. The gap follows the campaign type, not the newcomer."
+
+  - id: clicks
+    title: What clicks cost and brought in
+    breaksDown: "The cost of a hundred clicks, the share of clicks that became enquiries and the advertiser return, by campaign type."
+    view: table
+    caption: Sponsored clicks only. Job values are as reported by the businesses.
+    evidence:
+      one-tap: [1, tapReturnLow]
+      price: [2, clickCostFlat]
+    takeaway: "Clicks cost what they did, so the minimum price didn't bite. One-tap clicks became enquiries {{tap.enq}} of the time against {{own.enq}} for own campaigns, which left one-tap advertisers a return of {{roi.tap}}."
+
+  - id: trades
+    title: Results pages by trade
+    breaksDown: "The share of result slots that are sponsored, enquiries per thousand searches and searches, for the five largest trades."
+    view: table
+    caption: Enquiries from sponsored and organic results together.
+    evidence:
+      slots: [2, enquiriesFellWhereRaised, enquiriesHeldElsewhere]
+      demand: [2, enquiriesHeldElsewhere]
+    takeaway: "Enquiries per thousand searches fell from {{raised.before}} to {{raised.after}} in the two trades where sponsored slots went up, and hardly moved in the three where they didn't ({{held.before}} to {{held.after}}). A drop in demand would show in every trade."
+
+  - id: months
+    title: Enquiries by month and source
+    breaksDown: "Enquiries per thousand searches from organic and from sponsored results, by month."
+    view: trend
+    caption: All five trades.
+    evidence:
+      slots: [1, organicStepDown]
+      demand: [1, organicStepDown]
+    takeaway: "Organic enquiries stepped down in April, from {{organic.before}} to {{organic.after}} per thousand searches, and sponsored ones didn't make up for it. The timing fits the extra slots, but a drop in demand could look the same here."
+
+  - id: demand
+    title: Who is searching
+    breaksDown: "Searches for jobs wanted soon, searches by returning households and searches on a phone, as shares of all searches."
+    view: tiles
+    caption: From a sample of searches in each quarter.
+    evidence:
+      demand: [1, demandFlat]
+    takeaway: "The same kinds of household searched, with the same urgency. Nothing here points to weaker demand."
+
+  - id: listings
+    title: Quality of organic listings
+    breaksDown: "The share of organic listings shown that reply within a day, have several reviews and show photos of past jobs."
+    view: bars
+    caption: From a sample of organic listings shown in each quarter.
+    evidence:
+      listings: [2, listingsFlat]
+    takeaway: "The organic listings are as good as they were. In two trades, they now share the page with more ads."
+
+questions:
+  - id: q1
+    type: choice
+    prompt: "Repeat spend fell from {{repeat.before}} to {{repeat.after}}. Which reading does the data support?"
+    exhibits: [repeat, clicks]
+    options:
+      - id: a
+        text: One-tap campaigns win advertisers too little work for them to spend again
+        correct: true
+      - id: b
+        text: "First-time advertisers rarely stay, and there were more of them this quarter"
+        mistake: blames-newcomers
+        explain: "First-timers with their own campaign came back {{rr.ownFirst}} of the time, against {{rr.ownFirst0}} last quarter. At last quarter's rates, the larger share of first-timers alone would have moved repeat spend {{mix.changePp}}, out of {{repeat.changePp}}."
+      - id: c
+        text: The new minimum price made clicks dearer and pushed out small advertisers
+        mistake: blames-price
+        explain: "A hundred clicks cost about the same as last quarter. What changed is how many of them became enquiries."
+      - id: d
+        text: "Advertisers of every kind are losing faith in ads, whichever way they start"
+        mistake: spreads-a-local-fall
+        explain: "Repeat spend held among businesses with their own campaign. The fall comes with one-tap."
+    why: "With the same history, one-tap advertisers came back far less often: {{rr.tapPast}} against {{rr.ownPast}} for those who had advertised before, {{rr.tapFirst}} against {{rr.ownFirst}} for first-timers. Their return was {{roi.tap}}, against {{roi.own}} for own campaigns."
+
+  - id: q2
+    type: numeric
+    prompt: "Suppose this quarter's one-tap advertisers had come back at the same rate as this quarter's own-campaign advertisers with the same history. How many more advertisers would have spent again? Answer as a whole number of advertisers."
+    unit: advertisers
+    key: lost.advertisers
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [repeat]
+    wrongMethods:
+      no-history: { label: "Used one average rate for each campaign type. One-tap has more first-timers, who come back less often anyway, so this overstates the gap." }
+      total-returning: { label: "Counted everyone who would have come back, including those who did." }
+      first-timers-only: { label: "Counted first-timers only and left out the businesses that had advertised before." }
+    why: "For each history, one-tap advertisers × the gap in repeat spend: {{rr.ownPast}} against {{rr.tapPast}}, and {{rr.ownFirst}} against {{rr.tapFirst}}. Together that is {{lost.advertisers}} advertisers out of {{tap.advertisers}}."
+
+  - id: q3
+    type: numeric
+    prompt: "In the two trades where the share of sponsored slots rose, how many more enquiries would this quarter's searches have brought at last quarter's rates? Work out each trade and add them. Answer as a whole number of enquiries."
+    unit: enquiries
+    key: lost.enquiries
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [trades]
+    wrongMethods:
+      raw-count: { label: "Compared the two quarters' enquiry counts. Searches grew, which hides part of the loss." }
+      one-trade: { label: "Counted plumbing and heating but left out electrical." }
+      all-searches: { label: "Applied the fall to searches in every trade, though the other three didn't change." }
+    why: "This quarter's searches × the fall in enquiries per thousand, for plumbing and heating and for electrical, comes to {{lost.enquiries}}. The other trades kept their sponsored share and their enquiries."
+
+  - id: q4
+    type: choice
+    prompt: "How should Larkstile judge the ads programme from now on, so that it can't look better while advertisers leave, are turned away, or households lose out?"
+    options:
+      - id: a
+        text: "By what a quarter's advertisers spend in the next, guarded by enquiries per search"
+        correct: true
+      - id: b
+        text: "By ad revenue in the quarter, guarded by the enquiries households send per search"
+        mistake: revenue-as-goal
+        explain: "Revenue rose {{revenue.growth}} while next-quarter spend moved {{next.growth}}. The guardrail protects households, but the goal still rewards spend that doesn't last."
+      - id: c
+        text: "By average advertiser return, guarded by the share of advertisers who spend again"
+        mistake: rewards-shrinking
+        explain: "Both rise if Larkstile keeps only past advertisers with their own campaigns: a return of {{veterans.roi}} and repeat spend of {{veterans.repeat}}. Next-quarter spend would be only {{veterans.next}}, against {{next.after}}."
+      - id: d
+        text: "By number of active advertisers, guarded by the average cost of a sponsored click"
+        mistake: counts-sign-ups
+        explain: "Advertisers grew {{advertisers.growth}} and click costs held, so this pair would call the quarter a success. Neither sees who leaves or what households lose."
+    why: "Next-quarter spend rises only if advertisers join and find ads worth paying for again. It says nothing about households, so it needs a guardrail on their side: enquiries per search, which falls when ads crowd out better results."
+
+synthesis:
+  prompt: "Give the Head of Ads your read in half a minute: is the programme healthy, what should change, and how should it be judged?"
+  rubric:
+    - { id: verdict, text: "Said plainly that the programme isn't healthy yet, although revenue and adoption are up.", weight: 2 }
+    - { id: one-tap, text: "Named one-tap campaigns' low return as the reason advertisers don't come back, not first-timers.", weight: 2 }
+    - { id: households, text: Said that the extra sponsored slots cost households and organic listings enquiries., weight: 2 }
+    - { id: north-star, text: Proposed a slow measure such as next-quarter spend as the goal., weight: 2 }
+    - { id: guardrail, text: "Added a guardrail for households, such as enquiries per search.", weight: 1 }
+    - { id: no-shutdown, text: "Did not propose closing the programme, or judging it on revenue alone.", weight: 1 }
+
+allowNumerals: ['In 30 seconds']

@@ -272,7 +272,7 @@ function policyTable(pop: Claim[], m: Money): PolicyExport {
 // ───────────────────────── Rule-out series (not roll-ups of the claims) ─────────────────────────
 
 function carrierSeries(seed: number) {
-	const SD = { damage: 0.03, onTime: 0.004, lost: 0.04, transit: 0.012 };
+	const SD = { damage: 0.015, onTime: 0.004, lost: 0.04, transit: 0.012 };
 	const pair = (key: string, base: number, sd: number) => ({
 		before: base * (1 + sd * z(seed, key + '|before')),
 		after: base * (1 + sd * z(seed, key + '|after')),
@@ -492,6 +492,7 @@ function build(seed: number): ModelBuild {
 
 	// ── facts
 	const F = (value: number | string, format: Fact['format']): Fact => ({ value, format });
+	const band = (x: { sd: number }) => 4 * Math.SQRT2 * x.sd;
 	const rowOf = (t: TableData, id: string) => (t.total?.id === id ? t.total : t.rows.find((r) => r.id === id)!).values;
 	const extraFromOrders = CATS.reduce((a, cat) => a + (orders('after', { cat }) - orders('before', { cat })) * (count(all, { ...B, cat }) / orders('before', { cat })), 0);
 	const few = rowOf(listingsCut, 'few');
@@ -533,6 +534,11 @@ function build(seed: number): ModelBuild {
 		'gate.lowered': F(GATE_LOWERED, 'usd0'),
 		'score.max': F(SCORE_MAX, 'int'),
 		'cost.check': F(p.cost.check, 'usd0'),
+		// The widest move between two ordinary months: the same band the flat signal tests against.
+		'noise.damage': F(`${band(S.damage).toFixed(1)} per thousand`, 'text'),
+		'noise.onTime': F(`${(100 * band(S.onTime)).toFixed(1)} points`, 'text'),
+		'noise.lost': F(`${(100 * band(S.lost)).toFixed(2)} points`, 'text'),
+		'noise.transit': F(`${band(S.transit).toFixed(1)} days`, 'text'),
 		'cost.auth': F(p.cost.auth, 'usd0'),
 		'cost.heldOther': F(p.cost.heldOther, 'usd0'),
 		'cost.heldLoyal': F(p.cost.heldLoyal, 'usd0'),
@@ -568,7 +574,7 @@ function build(seed: number): ModelBuild {
 	const catFlat = (cat: Cat) => isFlat(count(all, { ...B, cat }), orders('before', { cat }), count(all, { ...A, cat }), orders('after', { cat }));
 	const rateA = (seg: Seg) => count(all, { ...A, seg, abusive: true }) / count(all, { ...A, seg });
 	const bandGrowth = (b: Band) => count(all, { ...A, band: b }) / count(all, { ...B, band: b }) - 1;
-	const pairFlat = (x: { before: number; after: number; sd: number }) => Math.abs(x.after - x.before) <= 4 * Math.SQRT2 * x.sd;
+	const pairFlat = (x: { before: number; after: number; sd: number }) => Math.abs(x.after - x.before) <= band(x);
 	const overall = Math.log(cA / oA / (cB / oB));
 	const regionEven = REGIONS.every((r, i) => {
 		const xb = count(all, { ...B, region: r });

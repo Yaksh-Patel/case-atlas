@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The site header (not the workspace bar). Cases · Progress · About and the theme toggle; under
+	// The site header (not the workspace bar). Cases · Drills · Progress · About and the theme toggle; under
 	// 600 px the links move into a menu sheet opened from the menu button (DESIGN.md §4).
 	import { resolve } from '$app/paths';
 	import { afterNavigate } from '$app/navigation';
@@ -11,6 +11,7 @@
 
 	const links = [
 		{ route: '/cases', href: `${resolve('/cases')}/`, label: 'Cases' },
+		{ route: '/drills', href: `${resolve('/drills')}/`, label: 'Drills' },
 		{ route: '/progress', href: `${resolve('/progress')}/`, label: 'Progress' },
 		{ route: '/about', href: `${resolve('/about')}/`, label: 'About' }
 	];

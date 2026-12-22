@@ -17,13 +17,15 @@ first, and test the fix with the washout built in.
 
 Deliveries per hundred active courier-hours, averaged over blocks. Carry-over added {{bias.pp}} to
 the readout. The true effect (batching all the time against never, no switching) is
-{{true.lift}}, which the washout recovers. The control arm itself ran {{control.vsPre}} against the
-week before the test; with the washout it ran {{control.washVsPre}}, in line with it. The damage was
+{{true.lift}}, which the washout recovers. Against the week before the test, control ran
+{{control.vsPre}}; with the washout, {{control.washVsPre}}, in line with it. The damage was
 in control, not a boost in batching.
 
 Lateness: over both rushes the late rate went from {{lateRush.control}} to {{lateRush.batching}}
 ({{lateRush.diffPp}}); off-peak it moved {{lateOff.diffPp}}. All hours together: {{late.control}}
-to {{late.batching}}. The schedule was balanced, week two matched week one, and both arms completed
+to {{late.batching}}. Lateness is read on whole blocks: hour for hour, control blocks that follow a
+batching block were late on {{lateCarry.after}} of deliveries against {{lateCarry.clean}} for other
+control blocks: no sign that the carry-over reached the late rate. The schedule was balanced, week two matched week one, and both arms completed
 the same share of orders.
 
 ## What a strong answer avoids

@@ -3,7 +3,7 @@
 The on-time rate moved {{decomp.totalBps}}, but part of that isn't a problem. About
 {{decomp.mixShare}} of it ({{decomp.mixBps}}) is mix: the new client sends {{client.ruralShare}} of
 its parcels to rural addresses, so rural's share of parcels rose from {{rural.shareBefore}} to
-{{rural.shareAfter}}, and rural has always been the least on time. Within each zone the client's
+{{rural.shareAfter}}, and rural is the least on time. Within each zone the client's
 parcels are as on time as anyone's. The real problem is the rest, {{decomp.rateBps}}: since the new
 sort plan went live, the Eastern depot loads {{sort.missAfter}} of parcels onto the wrong route,
 against {{sort.missBefore}} before. That cost about {{sort.lateLost}} on-time deliveries this week.

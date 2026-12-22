@@ -1,7 +1,7 @@
 # Case 0004. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0004'
 slug: on-time-rate-drop
-version: 1
+version: 2
 title: The on-time rate fell in a record week
 type: RCA
 industry: logistics
@@ -33,7 +33,7 @@ definitions:
     text: A parcel loaded onto the wrong route at the depot's sort. It usually comes back to the depot and goes out a day late.
 
 hypotheses:
-  - { id: mix, text: "The new client's parcels shifted volume toward rural routes, which have always been the least on time.", truth: true, weight: 3 }
+  - { id: mix, text: "The new client's parcels shifted volume toward rural routes, which are the least on time.", truth: true, weight: 3 }
   - { id: sort, text: "Something at the Eastern depot's sort is sending parcels to the wrong route, so they miss their day.", truth: true, weight: 3 }
   - { id: weather, text: The storm slowed couriers across the network., truth: false, weight: 2 }
   - { id: client, text: "The new client's bulky parcels are late in themselves, wherever they go.", truth: false, weight: 2 }
@@ -48,7 +48,7 @@ cuts:
     evidence:
       mix: [2, ruralShareUp, ruralLowest]
       sort: [1, ratesDownInEveryZone]
-    takeaway: "Rural's share of parcels rose from {{rural.shareBefore}} to {{rural.shareAfter}}, and rural has always been the least on time ({{rural.rateBefore}} last week, against {{urban.rateBefore}} for urban). That alone pulls the network rate down. But every zone also fell, which a mix shift can't explain."
+    takeaway: "Rural's share of parcels rose from {{rural.shareBefore}} to {{rural.shareAfter}}, and rural is the least on time ({{rural.rateBefore}} last week, against {{urban.rateBefore}} for urban). That alone pulls the network rate down. But every zone also fell, which a mix shift can't explain."
 
   - id: depot
     title: On-time rate by depot
@@ -93,7 +93,7 @@ cuts:
     title: Courier shifts and routes
     breaksDown: "Shifts lost to absence, routes run, parcels per route and routes finished by the planned time, this week against last."
     view: tiles
-    caption: Daily averages over each week, all depots.
+    caption: "Daily averages over each week, all depots. Between ordinary weeks these move by up to {{noise.absence}} (absence), {{noise.perRoute}} (parcels per route) and {{noise.routesBack}} (routes finished by the planned time)."
     evidence:
       couriers: [2, couriersFlat]
       weather: [1, routesBackFlat]
@@ -149,13 +149,13 @@ questions:
     prompt: "At the Eastern depot, far more parcels were loaded to the wrong route this week. Using the depot's own missort rate last week as the baseline, about how many extra parcels were missorted there this week? Answer as a number of parcels."
     unit: parcels
     key: sort.excess
-    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    tolerance: { kind: rel, full: 0.015, half: 0.05 }
     exhibits: [sort]
     wrongMethods:
       other-depots: { label: "Used the other depots' missort rate this week as the baseline. Close to Eastern's own last week, so it is accepted.", acceptable: true }
       all-missorts: { label: "Counted every missort at Eastern, including the ones that happen at the normal rate." }
       network: { label: "Applied the jump in Eastern's missort rate to every parcel in the network, not only Eastern's." }
-    why: "Extra missorts = parcels sorted at Eastern × (this week's missort rate − last week's). The on-time parcels actually lost are a little fewer, {{sort.lateLost}}, because some missorted parcels are re-sorted in time to make their day."
+    why: "Extra missorts = parcels sorted at Eastern × (this week's missort rate − last week's). The on-time parcels actually lost are fewer, {{sort.lateLost}}, because some missorted parcels are re-sorted in time to make their day."
 
   - id: q4
     type: ranking

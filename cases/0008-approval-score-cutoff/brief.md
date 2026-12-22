@@ -1,7 +1,7 @@
 Brackwater Lending approves every applicant scoring {{policy.currentCutoff}} or more, about
 {{approval.after}} of the {{apps.after}} applications completed this month. The credit policy
-committee resets the cut-off next week, and the risk team has rebuilt this month's applicants with
-an outcome for each.
+committee resets the cut-off next week, and the risk team has matched this month's applicants to the
+outcomes of past applicants like them.
 
 A good loan of the usual {{loan.avg}} earns {{money.margin}} over its life; a bad one loses
 {{money.loss}} after what is repaid and recovered. Two proposals are on the table. Underwriting

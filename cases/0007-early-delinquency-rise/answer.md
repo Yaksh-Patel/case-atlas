@@ -23,8 +23,7 @@ Band C contributes {{decomp.bandCRateBps}} of the rate part; the other four band
 {{decomp.otherRateBps}}, within noise. Band C went from {{bandC.rateBefore}} to {{bandC.rateAfter}}.
 The verification table puts it on the waived loans: {{waiver.loans}} small band C loans at
 {{waiver.rate}}, against {{waiver.verifiedRate}} for checked band C loans in the same months, so about
-{{waiver.excessLate}} extra late loans. The model with the waiver against without it gives
-{{waiver.lateWorld}}.
+{{waiver.excessLate}} extra late loans.
 
 Cut by channel, comparison sites look like the cause: their rate is the highest and their share
 rose from {{comparison.shareBefore}} to {{comparison.shareAfter}}. Cut by band and channel together,
@@ -33,6 +32,6 @@ against {{other.weakShare}} elsewhere.
 
 ## What a strong answer avoids
 
-Reading the channel cut at face value and cutting comparison-site volume, which lowers the ratio by
-losing loans priced for their risk. Blaming living costs: arrears on older loans held at
+Reading the channel cut at face value and cutting comparison-site volume, which lowers the ratio
+without touching the cause. Blaming living costs: arrears on older loans held at
 {{seasoned.after}}, and the collections figures are flat.

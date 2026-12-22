@@ -9,6 +9,7 @@ test('primary navigation reaches every section', async ({ page }, info) => {
 	await page.goto('');
 	for (const [label, path, h1] of [
 		['Cases', '/case-atlas/cases/', 'Cases'],
+		['Drills', '/case-atlas/drills/', 'Quick-maths drills'],
 		['Progress', '/case-atlas/progress/', 'Your progress'],
 		['About', '/case-atlas/about/', 'About Case Atlas']
 	] as const) {

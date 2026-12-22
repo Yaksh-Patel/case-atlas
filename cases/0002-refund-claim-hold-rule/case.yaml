@@ -1,7 +1,7 @@
 # Case 0002. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0002'
 slug: refund-claim-hold-rule
-version: 2
+version: 3
 title: Refund claims jumped; set the hold rule
 type: POL
 industry: ecommerce
@@ -35,8 +35,8 @@ definitions:
     text: An account that shares a device or a delivery address with another account that has filed a claim.
 
 hypotheses:
-  - { id: ring, text: A group of linked new accounts is filing abusive claims., truth: true, weight: 3 }
-  - { id: listings, text: New sellers with poor listings are drawing more genuine not-as-described claims., truth: true, weight: 3 }
+  - { id: ring, text: A group of linked accounts is filing abusive claims., truth: true, weight: 3 }
+  - { id: listings, text: Thinly photographed listings are drawing more genuine not-as-described claims., truth: true, weight: 3 }
   - { id: volume, text: "Claims rose only because orders rose; claims per order are unchanged.", truth: false, weight: 2 }
   - { id: carrier, text: "Parcels are being damaged or delayed in transit, so more items arrive not as described.", truth: false, weight: 2 }
   - { id: region, text: A local fraud wave in one or two regions is behind the rise., truth: false, weight: 1 }
@@ -93,10 +93,10 @@ cuts:
     title: Parcel damage and delivery
     breaksDown: "Parcels scanned as damaged, on-time delivery, parcels lost and days in transit, across all carriers."
     view: tiles
-    caption: From the carriers' scans of every parcel delivered in each month.
+    caption: "From the carriers' scans of every parcel delivered in each month. Between ordinary months these move by up to {{noise.damage}} (damage), {{noise.onTime}} (on the promised day), {{noise.lost}} (lost) and {{noise.transit}} (transit)."
     evidence:
       carrier: [2, carrierFlat]
-    takeaway: Nothing moved beyond normal monthly noise. Damage in transit is ruled out.
+    takeaway: "Nothing moved beyond normal monthly noise. A carrier problem would also have raised claims outside electronics and sneakers, and those held. Damage in transit is ruled out."
 
   - id: region
     title: Claims per order by region
@@ -127,7 +127,7 @@ questions:
     exhibits: [links]
     options:
       - id: a
-        text: Linked new accounts file few of the claims but most of the abuse; loyal buyers rarely abuse
+        text: Linked accounts file a small share of the claims but the largest share of abuse; loyal buyers rarely do
         correct: true
       - id: b
         text: Buyers of two years or more file a large share of the claims, so they carry the abuse too
@@ -147,9 +147,10 @@ questions:
     type: policy
     prompt: "Set next month's hold rule: a threshold, and whether to take each proposed change. Aim for the most value for Brindlemart. The tiles compare each outcome with today's rule; the net value is revealed when you lock in."
     slider: { label: Hold threshold, unit: risk score, valueText: "Hold claims scoring {value} or more" }
+    readout: "Holds **{flagged}** of {population} · **{precision}** abusive · catches **{recall}** of abuse"
     toggles:
       - { id: fasttrack, label: Refund buyers of two years or more at once, help: Their claims are never held. }
-      - { id: gate, label: "Lower the authentication gate to {{gate.lowered}}", help: "Every claim from {{gate.lowered}} up goes to authentication, at {{cost.auth}} each." }
+      - { id: gate, label: "Lower the authentication gate to {{gate.lowered}}", help: "Every claim from {{gate.lowered}} up goes to authentication, at {{cost.auth}} each, and waits for its refund like a held claim." }
     components:
       - { id: stopped, label: Abusive refunds stopped, unit: claims }
       - { id: checks, label: Checks and inspections, unit: claims }

@@ -5,7 +5,8 @@ cities; drivers and couriers are independent and can switch between rides and de
 Searched 2026-12-13 (no such company).
 
 **Cases:** 0013 food order cancellations (RCA), 0014 order-batching switchback test (EXP),
-0015 launch-city order sizing (SIZ).
+0015 launch-city order sizing (SIZ), 0017 pickup-screen test stopped early (EXP), 0022 restaurant
+commission change (PRC).
 
 ## Vocabulary
 - *Rider* (books a ride), *eater* or *customer* (orders food), *driver*, *courier*, *restaurant*.

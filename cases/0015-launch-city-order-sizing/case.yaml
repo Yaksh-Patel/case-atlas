@@ -1,7 +1,7 @@
 # Case 0015. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0015'
 slug: launch-city-order-sizing
-version: 1
+version: 2
 title: How many food orders will the launch city do?
 type: SIZ
 industry: ride-food
@@ -65,7 +65,7 @@ cuts:
     caption: Adults with a smartphone. The pilot city's survey ran a year before its launch; the launch city's ran last month.
     evidence:
       intent: [1, launchIntentHigh]
-    takeaway: "{{said.launch}} of the launch city's smartphone adults say they would order monthly, more than the pilot's {{said.pilot}} because the city is younger. That is far above what mature cities see, which hints at overstatement but can't measure it."
+    takeaway: "{{said.launch}} of the launch city's smartphone adults say they would order monthly, more than the pilot's {{said.pilot}}, partly because the city is younger and partly because each age band says yes a little more often. That is far above what mature cities see, which hints at overstatement but can't measure it."
 
   - id: pilot
     title: "Pilot city: said against did"
@@ -100,7 +100,7 @@ questions:
     prompt: "A year after launch, what share of the launch city's adults with a smartphone will order at least monthly? Scale the launch survey's all-adults figure by the pilot's ratio of adults who ordered a year in to adults who said they would. Answer in percent, to one decimal place."
     unit: '%'
     key: mature.sharePct
-    tolerance: { kind: abs, full: 0.3, half: 0.8 }
+    tolerance: { kind: abs, full: 0.5, half: 1 }
     exhibits: [survey, pilot]
     wrongMethods:
       face-value: { label: Took the launch survey at face value. }
@@ -127,7 +127,7 @@ questions:
     exhibits: [ramp]
     options:
       - id: a
-        text: The pilot levelled off within a year, so a year-one figure is close to mature
+        text: "Keep the estimate: the pilot levelled off within a year, so year one is near mature"
         correct: true
       - id: b
         text: "Halve the estimate anyway: new cities take years to mature, whatever one pilot shows"
@@ -136,7 +136,7 @@ questions:
       - id: c
         text: "Raise the estimate: launch-city adults are better off and will order more"
         mistake: richer-decoy
-        explain: Incomes and eating-out spend are within a few percent of the pilot's. Being younger raises survey intent, which the estimate already uses.
+        explain: Incomes and eating-out spend are within a few percent of the pilot's. The city is younger and says yes a little more often, which the survey figure in the estimate already carries.
       - id: d
         text: "Raise the estimate: the pilot grew fast all year, so carry that growth on"
         mistake: extrapolates-early-growth
@@ -153,12 +153,12 @@ questions:
       - { id: restaurants, text: Counting every restaurant as a partner, value: slip.allRestaurants }
       - { id: survey, text: Taking the survey answers at face value, value: slip.faceValue }
       - { id: phones, text: Counting every adult instead of those with a smartphone, value: slip.noPhones }
-    why: "Monthly to weekly is ×{{slip.weekly}}. Counting every restaurant inflates the bottom-up route ×{{slip.allRestaurants}}, because only {{pilot.joinRate}} join. Face-value intent inflates the top-down route ×{{slip.faceValue}}. Ignoring smartphones costs only ×{{slip.noPhones}}, since most adults have one."
+    why: "Monthly to weekly is ×{{slip.weekly}}. Counting every restaurant inflates the bottom-up route ×{{slip.allRestaurants}}, because only {{pilot.joinRate}} join (not ×{{slip.allRestaurantsFlat}}, because the types that join least also sell least). Face-value intent inflates the top-down route ×{{slip.faceValue}}. Ignoring smartphones costs only ×{{slip.noPhones}}, since most adults have one."
 
 synthesis:
   prompt: Give the finance lead your estimate in half a minute. What number, how you got it, and why you trust it?
   rubric:
-    - { id: two-routes, text: "Built two independent routes (people, and restaurants) and compared them.", weight: 2 }
+    - { id: two-routes, text: "Built two routes (people, and restaurants) and compared them.", weight: 2 }
     - { id: scaled, text: "Scaled the survey down by the pilot's said-against-did ratio instead of taking it at face value.", weight: 3 }
     - { id: joined, text: "Counted only the restaurants likely to join, by type.", weight: 2 }
     - { id: bounds, text: Checked the answer against at least one sanity bound., weight: 1 }

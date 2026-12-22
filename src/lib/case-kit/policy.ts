@@ -2,7 +2,13 @@
 // find the optimum and the full-credit band, the validator to check them, and the browser to turn
 // a slider position and toggles into an outcome.
 import { policyCredit } from './scoring.ts';
-import type { PolicyExport } from './types.ts';
+import type { PolicyExport, PolicyOutcome, PolicyTrade } from './types.ts';
+
+/** A PRC setting: its trade and money components (the net is their sum; the validator ties the two). */
+export function pricingOutcome(trade: PolicyTrade, components: PolicyOutcome['components']): PolicyOutcome {
+	const net = Object.values(components).reduce((a, c) => a + c.money, 0);
+	return { counts: { tp: 0, fp: 0, tn: 0, fn: 0 }, precision: 0, recall: 0, trade, components, net };
+}
 
 /** A toggle combination's index: bit i is set when toggles[i] is on. */
 export function comboIndex(toggles: readonly string[], states: Record<string, boolean | undefined>): number {

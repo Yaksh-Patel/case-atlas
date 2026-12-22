@@ -94,7 +94,7 @@ function params(seed: number) {
 		missBase: j('miss.base', 0.005, 0.0008),
 		missEast: j('miss.east', 0.042, 0.004),
 		missOnTime: 0.12, // a missorted parcel still makes its day this often (re-sorted in time)
-		recheckCatch: j('recheck.catch', 0.55, 0.05),
+		recheckCatch: Math.round(100 * j('recheck.catch', 0.55, 0.05)) / 100, // a whole percent, as a process spec would state it
 		stormDay: 'Wednesday'
 	};
 }
@@ -359,6 +359,7 @@ function build(seed: number): ModelBuild {
 	const ruralA = sum(all, 'parcels', { ...A, zone: 'rural' });
 	const depotDropBps = (d: Depot) => (rate(all, { ...B, depot: d }) - rate(all, { ...A, depot: d })) * 10_000;
 	const F = (value: number | string, format: Fact['format']): Fact => ({ value, format });
+	const band = (x: { sd: number }) => 4 * Math.SQRT2 * x.sd;
 	const stormMm = S.rain.find((q) => q.period === 'after' && q.x === 'Wed')!.value;
 	const facts: Record<string, Fact> = {
 		'ontime.before': F(oB / pB, 'pct2'),
@@ -396,7 +397,11 @@ function build(seed: number): ModelBuild {
 		'sort.lateLost': F(lostToSort, 'int'),
 		'sort.effectBps': F(eSort * 10_000, 'bps'),
 		'client.effectBps': F(eClient * 10_000, 'bps'),
-		'recheck.catch': F(p.recheckCatch, 'pct1'),
+		'recheck.catch': F(`${Math.round(100 * p.recheckCatch)}%`, 'text'),
+		// The widest move between two ordinary weeks: the same band the flat signals test against.
+		'noise.absence': F(`${(100 * band(S.absence)).toFixed(1)} points`, 'text'),
+		'noise.perRoute': F(`${band(S.perRoute).toFixed(1)} parcels`, 'text'),
+		'noise.routesBack': F(`${(100 * band(S.routesBack)).toFixed(1)} points`, 'text'),
 		'action.rollback': F(lostToSort, 'int'),
 		'action.recheck': F(recheckGain, 'int'),
 		'action.nothing': F(0, 'int'),
@@ -413,7 +418,7 @@ function build(seed: number): ModelBuild {
 	const downRate = (f: Filter) => isDown(sum(all, 'onTime', { ...B, ...f }), sum(all, 'parcels', { ...B, ...f }), sum(all, 'onTime', { ...A, ...f }), sum(all, 'parcels', { ...A, ...f }));
 	const missFlat = (d: Depot) => isFlat(sum(all, 'missorted', { ...B, depot: d }), sum(all, 'parcels', { ...B, depot: d }), sum(all, 'missorted', { ...A, depot: d }), sum(all, 'parcels', { ...A, depot: d }));
 	const relDrop = (f: Filter) => 1 - rate(all, { ...A, ...f }) / rate(all, { ...B, ...f });
-	const pairFlat = (x: { before: number; after: number; sd: number }) => Math.abs(x.after - x.before) <= 4 * Math.SQRT2 * x.sd;
+	const pairFlat = (x: { before: number; after: number; sd: number }) => Math.abs(x.after - x.before) <= band(x);
 	const weekMean = (pts: { period: string; value: number }[], per: string) => {
 		const v = pts.filter((q) => q.period === per).map((q) => q.value);
 		return v.reduce((a, b) => a + b, 0) / v.length;

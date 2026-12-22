@@ -5,7 +5,7 @@
 //              Fernhollow's share of those parcels × the share households say they'd send to a
 //              locker × the pilot's follow-through (what pilot households really sent ÷ what they said).
 //   bottom-up  planned banks × compartments per bank × the pilot's pickups per compartment per
-//              day × days a year.
+//              week × weeks a year.
 // The answer is the top-down route; the bottom-up route is the cross-check (within ×1.5 by
 // construction). Hypotheses are the estimate's assumptions: stated intent overstates real use
 // (true), the pilot city is a fair guide (true), the launch offer propped up pilot use (false),
@@ -37,6 +37,7 @@ type Site = (typeof SITES)[number];
 const HOME_LABEL: Record<Home, string> = { flat: 'Flats', terrace: 'Terraced and semi-detached', detached: 'Detached houses' };
 const SITE_LABEL: Record<Site, string> = { supermarket: 'Supermarket car parks', station: 'Rail and bus stations', retail: 'High streets and retail parks' };
 const DAYS = 365;
+const WEEKS = DAYS / 7;
 
 function params(seed: number) {
 	const j = (key: string, base: number, spread: number) => base + uniform(seed, key, -spread, spread);
@@ -56,14 +57,15 @@ function params(seed: number) {
 		statedPilot,
 		statedNew: Object.fromEntries(HOMES.map((h) => [h, statedPilot[h] * statedRatio * j(`stated.new.${h}`, 1, 0.02)])) as Record<Home, number>,
 		follow: j('follow', 0.38, 0.025),
-		compartments: 72,
-		turnsTarget: j('turns', 1.25, 0.08),
+		compartments: 150,
+		// Pickups per compartment per day (under one: a parcel waits a day or two before pickup).
+		turnsTarget: j('turns', 0.62, 0.04),
 		ramp: { q1: 0.94, q2: 1.0, q3: 1.01, q4: 1.05 },
 		quarterDays: { q1: 90, q2: 91, q3: 92, q4: 92 },
 		siteFactor: j('siteFactor', 1.2, 0.04),
 		siteMix: { pilot: mix3('sites.pilot', SITES, [0.45, 0.3, 0.25], 0.02), new: mix3('sites.new', SITES, [0.44, 0.3, 0.26], 0.015) },
 		volGrowth: j('volGrowth', 1.03, 0.01),
-		compBase: j('comp.base', 41, 2),
+		compBase: j('comp.base', 660, 30),
 		survey: { pilot: Math.round(j('survey.pilot', 2_400, 150)), new: Math.round(j('survey.new', 2_600, 150)) }
 	};
 }
@@ -131,14 +133,14 @@ function build(seed: number): ModelBuild {
 	const banksPilot = Math.max(1, Math.round(pilotPickups / (C * DAYS * p.turnsTarget)));
 	const quarterWeights = Object.fromEntries(QUARTERS.map((q) => [q, p.quarterDays[q] * p.ramp[q]])) as Record<(typeof QUARTERS)[number], number>;
 	const pickupsQ = split(seed, 'quarters', pilotPickups, quarterWeights);
-	const compDaysQ = Object.fromEntries(QUARTERS.map((q) => [q, banksPilot * C * p.quarterDays[q]])) as Record<(typeof QUARTERS)[number], number>;
-	const turnsPilot = pilotPickups / (banksPilot * C * DAYS);
+	const compWeeksQ = Object.fromEntries(QUARTERS.map((q) => [q, (banksPilot * C * p.quarterDays[q]) / 7])) as Record<(typeof QUARTERS)[number], number>;
+	const turnsPilot = pilotPickups / (banksPilot * C * WEEKS);
 	const banksNew = Math.round(banksPilot * (hh.new / hh.pilot) * p.siteFactor);
 
 	// ── routes
 	const fhParcelsNew = hh.new * online.new * perHh.new * fh.new;
 	const topDown = fhParcelsNew * statedNewAll * follow;
-	const bottomUp = banksNew * C * turnsPilot * DAYS;
+	const bottomUp = banksNew * C * turnsPilot * WEEKS;
 	const answer = topDown;
 
 	// ── cut: the two cities side by side
@@ -206,34 +208,37 @@ function build(seed: number): ModelBuild {
 	// ── cut: pilot pickups by quarter
 	const Q_LABEL = { q1: 'First quarter (launch offer)', q2: 'Second quarter', q3: 'Third quarter', q4: 'Fourth quarter' };
 	const qRow = (id: string, label: string, qs: readonly (typeof QUARTERS)[number][]): Row => {
-		const cd = qs.reduce((a, q) => a + compDaysQ[q], 0);
+		const cd = qs.reduce((a, q) => a + compWeeksQ[q], 0);
 		const pk = qs.reduce((a, q) => a + pickupsQ[q], 0);
-		return { id, label, values: { compDays: cd, pickups: pk, turns: pk / cd } };
+		return { id, label, values: { compWeeks: cd, pickups: pk, turns: pk / cd } };
 	};
 	const quartersCut: TableData = {
 		view: 'table',
 		columns: [
-			{ id: 'compDays', label: 'Compartment-days open', group: 'Capacity', format: 'int' },
+			{ id: 'compWeeks', label: 'Compartment-weeks open', group: 'Capacity', format: 'int' },
 			{ id: 'pickups', label: 'Parcels collected', group: 'Pickups', format: 'int' },
-			{ id: 'turns', label: 'Pickups per compartment per day', group: 'Pickups', format: 'idx1', rate: { num: 'pickups', den: 'compDays' } }
+			{ id: 'turns', label: 'Pickups per compartment per week', group: 'Pickups', format: 'idx1', rate: { num: 'pickups', den: 'compWeeks' } }
 		],
 		rows: QUARTERS.map((q) => qRow(q, Q_LABEL[q], [q])),
 		total: qRow('total', 'Pilot year', QUARTERS)
 	};
 
-	// ── cut: parcels per online household, the pilot city against a comparison city without lockers
+	// ── cut: Fernhollow's own parcels per hundred households (every household, online or not), the
+	// pilot city against a comparison city it serves without lockers. New shoppers or parcels won
+	// from other carriers would both show here.
 	const sdVol = 0.006;
-	const pilotBefore = perHh.pilot / (p.volGrowth * (1 + sdVol * z(seed, 'vol.pilot')));
+	const fhPer100 = (100 * pilotParcels) / hh.pilot;
+	const pilotBefore = fhPer100 / (p.volGrowth * (1 + sdVol * z(seed, 'vol.pilot')));
 	const compAfter = p.compBase * p.volGrowth * (1 + sdVol * z(seed, 'vol.comp'));
 	const volRow = (id: string, label: string, b: number, a: number): Row => ({ id, label, values: { before: b, after: a, change: a / b - 1 } });
 	const volumeCut: TableData = {
 		view: 'table',
 		columns: [
-			{ id: 'before', label: 'Year before the pilot', group: 'Parcels a year per online household', format: 'idx1' },
-			{ id: 'after', label: 'Pilot year', group: 'Parcels a year per online household', format: 'idx1' },
-			{ id: 'change', label: 'Change', group: 'Parcels a year per online household', format: 'rel1' }
+			{ id: 'before', label: 'Year before the pilot', group: 'Fernhollow parcels a year per 100 households', format: 'idx1' },
+			{ id: 'after', label: 'Pilot year', group: 'Fernhollow parcels a year per 100 households', format: 'idx1' },
+			{ id: 'change', label: 'Change', group: 'Fernhollow parcels a year per 100 households', format: 'rel1' }
 		],
-		rows: [volRow('pilot', 'Pilot city (lockers)', pilotBefore, perHh.pilot), volRow('comparison', 'Comparison city (no lockers)', p.compBase, compAfter)]
+		rows: [volRow('pilot', 'Pilot city (lockers)', pilotBefore, fhPer100), volRow('comparison', 'Comparison city (no lockers)', p.compBase, compAfter)]
 	};
 
 	// ── cut: sites, pilot banks against the new city's plan
@@ -260,7 +265,7 @@ function build(seed: number): ModelBuild {
 	// ── sizing export
 	const fac = (id: string, label: string, value: number, format: Fact['format'], fact?: string): SizingFactor => ({ id, label, value, format, ...(fact ? { fact } : {}) });
 	const scaledPilot = (pilotPickups / hh.pilot) * hh.new;
-	const capacity = (t: number) => banksNew * C * t * DAYS;
+	const capacity = (t: number) => banksNew * C * t * WEEKS;
 	const sizing: SizingExport = {
 		answer: 'answer',
 		routes: [
@@ -289,8 +294,8 @@ function build(seed: number): ModelBuild {
 					[
 						fac('banks', 'Planned locker banks', banksNew, 'int', 'banks.new'),
 						fac('compartments', 'Compartments per bank', C, 'int', 'compartments'),
-						fac('turns', 'Pilot pickups per compartment per day', turnsPilot, 'idx1', 'turns.pilotExact'),
-						fac('days', 'Days a year', DAYS, 'int', 'days')
+						fac('turns', 'Pilot pickups per compartment per week', turnsPilot, 'idx1', 'turns.pilotExact'),
+						fac('weeks', 'Weeks a year', WEEKS, 'idx1', 'weeks')
 					]
 				],
 				value: bottomUp,
@@ -299,7 +304,7 @@ function build(seed: number): ModelBuild {
 		],
 		bounds: [
 			{ id: 'pilot-per-household', label: "The pilot's pickups per household, scaled to the new city, within a factor of two", lo: scaledPilot / 2, hi: scaledPilot * 2 },
-			{ id: 'bank-capacity', label: 'The planned banks between one pickup per compartment every two days and the house maximum of two and a half a day', lo: capacity(0.5), hi: capacity(2.5) }
+			{ id: 'bank-capacity', label: 'The planned banks between two pickups per compartment a week and seven, one a day', lo: capacity(2), hi: capacity(7) }
 		]
 	};
 
@@ -311,6 +316,8 @@ function build(seed: number): ModelBuild {
 	const wrongAllHouseholds = topDown / online.new;
 	const wrongPerBank = bottomUp / C;
 	const factor = (x: number) => Math.max(x / answer, answer / x);
+	/** A count rounded to the nearest thousand, as it would be said aloud. */
+	const thousands = (x: number) => (Math.round(x / 1000) * 1000).toLocaleString('en-US');
 	const facts: Record<string, Fact> = {
 		'households.pilot': F(hh.pilot, 'int'),
 		'households.new': F(hh.new, 'int'),
@@ -336,26 +343,29 @@ function build(seed: number): ModelBuild {
 		compartments: F(C, 'int'),
 		'turns.pilotExact': F(turnsPilot, 'idx1'),
 		'turns.pilot': F(turnsPilot.toFixed(2), 'text'),
-		'turns.q1': F(pickupsQ.q1 / compDaysQ.q1, 'idx1'),
-		'turns.q4': F(pickupsQ.q4 / compDaysQ.q4, 'idx1'),
-		days: F(DAYS, 'int'),
+		'turns.q1': F(pickupsQ.q1 / compWeeksQ.q1, 'idx1'),
+		'turns.q4': F(pickupsQ.q4 / compWeeksQ.q4, 'idx1'),
+		weeks: F(WEEKS, 'idx1'),
 		'pilot.pickups': F(pilotPickups, 'int'),
 		topDown: F(topDown, 'int'),
 		bottomUp: F(bottomUp, 'int'),
 		answer: F(answer, 'int'),
+		'answer.round': F(thousands(answer), 'text'),
+		'bottomUp.round': F(thousands(bottomUp), 'text'),
+		'wrong.statedRound': F(thousands(wrongStated), 'text'),
 		'routes.ratio': F((Math.max(topDown, bottomUp) / Math.min(topDown, bottomUp)).toFixed(2), 'text'),
 		'bound.pilotLo': F(scaledPilot / 2, 'int'),
 		'bound.pilotHi': F(scaledPilot * 2, 'int'),
 		'bound.scaledPilot': F(scaledPilot, 'int'),
-		'bound.capLo': F(capacity(0.5), 'int'),
-		'bound.capHi': F(capacity(2.5), 'int'),
-		'answer.turns': F((answer / (banksNew * C * DAYS)).toFixed(2), 'text'),
+		'bound.capLo': F(capacity(2), 'int'),
+		'bound.capHi': F(capacity(7), 'int'),
+		'answer.turns': F((answer / (banksNew * C * WEEKS)).toFixed(1), 'text'),
 		'wrong.stated': F(wrongStated, 'int'),
 		'rank.perBank': F(factor(wrongPerBank), 'idx1'),
 		'rank.carrier': F(factor(wrongAllParcels), 'idx1'),
 		'rank.stated': F(factor(wrongStated), 'idx1'),
 		'rank.households': F(factor(wrongAllHouseholds), 'idx1'),
-		'vol.pilotChange': F(perHh.pilot / pilotBefore - 1, 'rel1'),
+		'vol.pilotChange': F(fhPer100 / pilotBefore - 1, 'rel1'),
 		'vol.compChange': F(compAfter / p.compBase - 1, 'rel1')
 	};
 
@@ -366,8 +376,8 @@ function build(seed: number): ModelBuild {
 		statedAlike: HOMES.every((h) => within(p.statedNew[h], p.statedPilot[h], 0.12)),
 		siteMixAlike: SITES.every((s) => Math.abs(sitesNew[s] / banksNew - sitesPilot[s] / banksPilot) <= 0.12),
 		actualFarBelowStated: HOMES.every((h) => pickupsPilot[h] / parcelsPilot[h] <= 0.5 * p.statedPilot[h]) && follow <= 0.45,
-		useHeldAfterOffer: (['q2', 'q3', 'q4'] as const).every((q) => pickupsQ[q] / compDaysQ[q] > pickupsQ.q1 / compDaysQ.q1),
-		noExtraParcels: Math.abs(perHh.pilot / pilotBefore - compAfter / p.compBase) <= 4 * Math.SQRT2 * sdVol * p.volGrowth
+		useHeldAfterOffer: (['q2', 'q3', 'q4'] as const).every((q) => pickupsQ[q] / compWeeksQ[q] > pickupsQ.q1 / compWeeksQ.q1),
+		noExtraParcels: Math.abs(fhPer100 / pilotBefore - compAfter / p.compBase) <= 4 * Math.SQRT2 * sdVol * p.volGrowth
 	};
 
 	// ── checks
@@ -375,7 +385,8 @@ function build(seed: number): ModelBuild {
 	const eq = (name: string, a: number, b: number, tol = 1e-9) => checks.push({ name, ok: Math.abs(a - b) <= tol, detail: `${a} vs ${b}` });
 	eq('pilot table households = pilot households', pilotCut.total!.values.households as number, hh.pilot);
 	eq('quarters pickups = pilot pickups', quartersCut.total!.values.pickups as number, pilotPickups);
-	eq('quarters compartment-days = banks × compartments × days', quartersCut.total!.values.compDays as number, banksPilot * C * DAYS);
+	eq('quarters compartment-weeks = banks × compartments × weeks', quartersCut.total!.values.compWeeks as number, banksPilot * C * WEEKS, 1e-6);
+	eq('volume cut (pilot year) = pilot parcels per hundred households', volumeCut.rows[0].values.after as number, (100 * (pilotCut.total!.values.parcels as number)) / hh.pilot);
 	eq('city table stated (pilot) = pilot table stated', cityCut.rows[0].values.stated as number, pilotCut.total!.values.stated as number, 1e-12);
 	eq('sites total = planned banks', sitesCut.total!.values.banksNew as number, banksNew);
 	checks.push({ name: 'routes agree within ×1.25 (so either earns full credit)', ok: factor(bottomUp) <= 1.25, detail: factor(bottomUp).toFixed(3) });
@@ -389,7 +400,7 @@ function build(seed: number): ModelBuild {
 		q2: {
 			fromDisplay: (d) => td(d) * followShown(d),
 			wrong: {
-				'bottom-up': (d) => banksNew * C * d.cell('quarters', 'total', 'turns') * DAYS,
+				'bottom-up': (d) => banksNew * C * d.cell('quarters', 'total', 'turns') * WEEKS,
 				stated: (d) => td(d),
 				'all-parcels': (d) => (td(d) * followShown(d)) / city(d, 'fh'),
 				'per-day': (d) => (td(d) * followShown(d)) / DAYS
@@ -399,8 +410,8 @@ function build(seed: number): ModelBuild {
 
 	const report = [
 		`top-down ${Math.round(topDown)}, bottom-up ${Math.round(bottomUp)} (×${factor(bottomUp).toFixed(3)}); stated ${(100 * statedNewAll).toFixed(1)}%, follow ${(100 * follow).toFixed(1)}%`,
-		`pilot: ${pilotPickups} pickups, ${banksPilot} banks, turns ${turnsPilot.toFixed(3)} (q1 ${(pickupsQ.q1 / compDaysQ.q1).toFixed(3)}, q4 ${(pickupsQ.q4 / compDaysQ.q4).toFixed(3)}); new banks ${banksNew}`,
-		`answer as turns on planned banks ${(answer / (banksNew * C * DAYS)).toFixed(3)}; scaled pilot ${Math.round(scaledPilot)} (answer ×${(answer / scaledPilot).toFixed(3)})`
+		`pilot: ${pilotPickups} pickups, ${banksPilot} banks, turns a week ${turnsPilot.toFixed(3)} (q1 ${(pickupsQ.q1 / compWeeksQ.q1).toFixed(3)}, q4 ${(pickupsQ.q4 / compWeeksQ.q4).toFixed(3)}); new banks ${banksNew}`,
+		`answer as turns a week on planned banks ${(answer / (banksNew * C * WEEKS)).toFixed(3)}; scaled pilot ${Math.round(scaledPilot)} (answer ×${(answer / scaledPilot).toFixed(3)})`
 	];
 
 	return {

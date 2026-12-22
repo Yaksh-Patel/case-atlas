@@ -5,7 +5,7 @@ buyers hate waiting. A new returns form also went live this month.
 
 Today every claim under {{gate.current}} that scores {{policy.currentThreshold}} or more is held
 for a check; claims of {{gate.current}} or more always go to authentication. A check costs
-{{cost.check}}. Holding an abusive claim saves {{value.caught}} on average. Holding a genuine
+{{cost.check}}. Holding an abusive claim saves {{value.caught}} on average (take it as the same for every claim). Holding a genuine
 buyer costs {{cost.heldOther}} in lost future margin and chargeback fees, or {{cost.heldLoyal}}
 for a buyer of two years or more. Two changes are proposed: refund buyers of two years or more at
 once, and lower the authentication gate to {{gate.lowered}}, at {{cost.auth}} an inspection.

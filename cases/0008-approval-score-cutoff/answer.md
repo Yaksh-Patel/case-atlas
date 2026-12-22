@@ -5,7 +5,7 @@ against {{money.loss}} of loss. Today's lowest approved band goes bad {{band.low
 so the cut-off is too low. Raise it to {{policy.bestCutoff}}, and send thin files to manual review:
 their score understates them, and review is worth {{policy.reviewGain}} a month. Together that nets
 {{policy.bestNet}} a month against {{policy.currentNet}} today. Don't make counter-offers: a smaller
-loan carries the same risk for far less margin, and would cost {{policy.counterCost}} a month.
+loan earns far less margin and shows no sign of being safer, and would cost {{policy.counterCost}} a month.
 Fraud and score drift are both flat.
 
 ## The working
@@ -27,8 +27,8 @@ today's cut-off nets {{policy.reviewAtCurrent}}.
 
 A counter-offer's break-even is only {{breakEven.smallPct}}% ({{money.marginSmall}} ÷
 ({{money.marginSmall}} + {{money.lossSmall}})), and applicants under the cut-off go bad more often
-than the full-size break-even. Loan size doesn't change their risk, so every counter-offer loses
-money.
+than the full-size break-even. A smaller loan would have to roughly halve their bad rate to pay,
+and among funded loans small ones go bad as often as large ones. Every counter-offer loses money.
 
 ## What a strong answer avoids
 

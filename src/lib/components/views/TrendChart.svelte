@@ -33,6 +33,8 @@
 
 	/** Approximate advance of a 12 px mono glyph, for laying out SVG text without measuring it. */
 	const CH = 7.3;
+	/** The same for a period name (upper case, letter-spaced). */
+	const PCH = 7.8;
 
 	let w = $state(0);
 	const W = $derived(Math.round(w || 640));
@@ -62,16 +64,24 @@
 		endLabels: boolean;
 	}
 
+	// Ticks stand apart from the panels: the left margin needs them, and the panels' heights need the
+	// left margin (through `stacked`), so reading them from the panels would go round in a circle.
+	const groupTicks = $derived(
+		groups.map((g) => {
+			const values = g.flatMap((s) => s.points.map((p) => p.value));
+			return yTicks(Math.min(...values), Math.max(...values));
+		})
+	);
+
 	const panels: Panel[] = $derived(
 		groups.map((g, gi) => {
-			const values = g.flatMap((s) => s.points.map((p) => p.value));
 			const last = gi === groups.length - 1;
 			const multi = groups.length > 1;
 			return {
 				series: g.map((s) => ({ s, index: series.indexOf(s) })),
-				ticks: yTicks(Math.min(...values), Math.max(...values)),
-				top: gi === 0 && split > 0 ? 24 : 10,
-				height: multi ? (narrow ? 132 : 150) : narrow ? 180 : 220,
+				ticks: groupTicks[gi],
+				top: gi === 0 && split > 0 ? (stacked ? 40 : 24) : 10,
+				height: (multi ? (narrow ? 132 : 150) : narrow ? 180 : 220) + (gi === 0 && stacked ? 16 : 0),
 				bottom: last ? 26 : 8,
 				// One series per panel: its name heads the panel. Two on one axis: end labels.
 				heading: g.length === 1,
@@ -81,11 +91,11 @@
 	);
 
 	const fmtTick = (v: number) => display(v, data.format);
-	const left = $derived(Math.max(...panels.flatMap((p) => p.ticks.map((t) => fmtTick(t).length))) * CH + 12);
+	const left = $derived(Math.max(...groupTicks.flatMap((ts) => ts.map((t) => fmtTick(t).length))) * CH + 12);
 	/** End labels wrap to the room on the right; at most 18 characters a line. */
 	const endChars = $derived(narrow ? 11 : 18);
 	const right = $derived(
-		panels.some((p) => p.endLabels)
+		groups.some((g) => g.length > 1)
 			? Math.min(endChars, Math.max(...series.flatMap((s) => wrapWords(s.label, endChars).map((l) => l.length)))) * CH + 16
 			: 14
 	);
@@ -93,6 +103,10 @@
 	const x = (i: number) => left + (n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW);
 	const every = $derived(labelEvery(n, plotW, xLabelPx));
 	const splitX = $derived(split > 0 ? (x(split - 1) + x(split)) / 2 : 0);
+	/** Period names too long for their side of the divider go on two rows, never over each other. */
+	const beforeFits = $derived(periods.before.length * PCH + 8 <= splitX - left);
+	const afterFits = $derived(periods.after.length * PCH + 8 <= W - splitX);
+	const stacked = $derived(split > 0 && !(beforeFits && afterFits));
 	/** Trend axes may skip zero (DESIGN.md §4); when one does, the chart says so, and which. */
 	const nonZeroNote = $derived.by(() => {
 		const off = panels.map((p) => p.ticks[0] > 0);
@@ -200,10 +214,10 @@
 				<svg class="chart" width={W} height={p.height} viewBox="0 0 {W} {p.height}" aria-hidden="true" focusable="false">
 					{#if split > 0}
 						<rect class="after-band" x={splitX} y={p.top - (pi === 0 ? 0 : 4)} width={left + plotW - splitX} height={bottomY - p.top + (pi === 0 ? 0 : 4)} />
-						<line class="divider" x1={splitX} x2={splitX} y1={pi === 0 ? 4 : 0} y2={bottomY} />
+						<line class="divider" x1={splitX} x2={splitX} y1={pi === 0 ? (stacked ? 34 : 4) : 0} y2={bottomY} />
 						{#if pi === 0}
 							<text class="period" x={left} y="14">{periods.before}</text>
-							<text class="period" x={splitX + 6} y="14">{periods.after}</text>
+							<text class="period" x={afterFits ? splitX + 6 : W - 2} y={stacked ? 30 : 14} text-anchor={afterFits ? 'start' : 'end'}>{periods.after}</text>
 						{/if}
 					{/if}
 					{#each p.ticks as t, ti (ti)}

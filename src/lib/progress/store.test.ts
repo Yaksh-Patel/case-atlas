@@ -146,13 +146,13 @@ describe('export and import', () => {
 
 		const b = memory();
 		b.setItem(PREFS_KEY, '{"theme":"dark"}');
-		expect(importInto(b, [], file, NOW)).toEqual({ added: 2, updated: 0, unchanged: 0, attempts: 3, activityDays: 3 });
+		expect(importInto(b, [], file, NOW)).toEqual({ added: 2, updated: 0, unchanged: 0, attempts: 3, activityDays: 3, drills: 0 });
 		const got = readSnapshot(b, ['alpha', 'beta', 'gamma'], NOW).snap;
 		const want = readSnapshot(a, ['alpha', 'beta', 'gamma'], NOW).snap;
 		expect(got).toEqual({ ...want, attempts: {} });
 		expect(b.m.get(PREFS_KEY)).toBe('{"theme":"dark"}');
 
-		expect(importInto(b, [], file, NOW)).toEqual({ added: 0, updated: 0, unchanged: 2, attempts: 0, activityDays: 0 });
+		expect(importInto(b, [], file, NOW)).toEqual({ added: 0, updated: 0, unchanged: 2, attempts: 0, activityDays: 0, drills: 0 });
 	});
 
 	it('rejects files that are not exports', () => {
@@ -163,7 +163,8 @@ describe('export and import', () => {
 		expect(parseExport({ app: 'case-atlas', format: 1, progress: 'x', history: { alpha: [{ bad: 1 }] }, activity: { '2026-12-01': { completed: 2 } } })).toEqual({
 			progress: {},
 			history: {},
-			activity: { '2026-12-01': { completed: 2, started: 0 } }
+			activity: { '2026-12-01': { completed: 2, started: 0 } },
+			drills: {}
 		});
 	});
 });

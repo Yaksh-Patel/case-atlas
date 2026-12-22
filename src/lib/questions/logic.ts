@@ -12,6 +12,8 @@ export type Question = CaseJson['questions'][number];
 // The JSON's `type` field is typed as the whole union (build.ts spreads a shared base), so the
 // shapes are told apart by the fields only they carry.
 export type NumericQ = Extract<Question, { unit: unknown }>;
+/** What the numeric widget needs: a case question, or a drill (drills/generate.ts). */
+export type NumericSpec = Pick<NumericQ, 'unit' | 'key' | 'keyText' | 'tolerance'>;
 export type ChoiceQ = Extract<Question, { options: unknown }>;
 export type RankingQ = Extract<Question, { items: unknown }>;
 
@@ -91,6 +93,13 @@ export function sliderText(p: Pick<PolicyData, 'slider'>, stop: number): string 
 	return p.slider.valueText.replace('{value}', p.slider.stops[stop]?.text ?? '');
 }
 
+/** The line under the slider: the case's sentence with this setting's figures; **bold** parts are marked. */
+export function readoutParts(p: PolicyData, s: PolicySetting): { text: string; strong: boolean }[] {
+	const says = outcomeAt(p, s).says as Record<string, string>;
+	const text = p.readout.replace(/\{(\w+)\}/g, (_, k: string) => says[k] ?? '');
+	return text.split('**').map((t, i) => ({ text: t, strong: i % 2 === 1 })).filter((x) => x.text);
+}
+
 /** The whole setting in words: the slider, then each toggle that is on (or "no changes"). */
 export function settingText(p: Pick<PolicyData, 'slider' | 'toggles'>, s: PolicySetting): string {
 	const on = p.toggles.filter((t) => s.toggles[t.id]).map((t) => t.label.charAt(0).toLowerCase() + t.label.slice(1));
@@ -125,7 +134,7 @@ export const verdictKind = (credit: number): VerdictKind => (credit >= 1 ? 'pass
  * A numeric answer with the wrong sign (the key isn't zero). `nearMiss` when the size alone would
  * have earned credit: the feedback then says "right size, wrong sign" (CONTENT.md §4, Numeric).
  */
-export function wrongSign(q: NumericQ, value: number): { nearMiss: boolean } | null {
+export function wrongSign(q: Pick<NumericSpec, 'key' | 'tolerance'>, value: number): { nearMiss: boolean } | null {
 	const key = q.key as number;
 	if (key === 0 || value === 0 || Math.sign(value) === Math.sign(key)) return null;
 	return { nearMiss: numericCredit(-value, key, q.tolerance as Tolerance) > 0 };
@@ -262,7 +271,7 @@ export function withUnit(text: string, unit: string): string {
 }
 
 /** The key as text, with the unit unless the key's own text already carries it ("−47 bps"). */
-export function keyWithUnit(q: NumericQ): string {
+export function keyWithUnit(q: Pick<NumericSpec, 'unit' | 'key' | 'keyText'>): string {
 	return withUnit(q.keyText ?? String(q.key), q.unit);
 }
 

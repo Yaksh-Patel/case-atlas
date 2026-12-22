@@ -1,0 +1,167 @@
+# Case 0016. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0016'
+slug: trial-onboarding-test-plan
+version: 1
+title: A test that has to finish this quarter
+type: EXP
+industry: saas
+difficulty: easy
+minutes: 10
+skills: [sample-size, test-length, experiment-design]
+seed: 16207
+currency: USD
+company:
+  name: Tarnbeck
+  blurb: "Scheduling and job-management software for small trade and service firms, sold by the seat each month after a free trial."
+budget: 3
+periods: { before: Last quarter, after: This quarter so far }
+
+kpis:
+  - { id: starts, label: Self-serve trials started a day, before: starts.last, after: starts.this, change: starts.change, goodWhen: up }
+  - { id: activation, label: Activation rate, before: act.last, after: act.this, change: act.change, goodWhen: up }
+  - { id: paid, label: Trial-to-paid rate, before: paid.last, after: paid.this, change: paid.change, goodWhen: up }
+
+definitions:
+  - term: Self-serve and sales-assisted trials
+    text: "A self-serve trial sets itself up. In a sales-assisted trial a Tarnbeck person does the set-up, so it can't be in this test. The rates here count self-serve trials only."
+  - term: Activation rate
+    text: "Trials that finish the set-up steps within {{days.window}} days of starting ÷ trials started. Only trials that have had their full {{days.window}} days are counted."
+  - term: Trial-to-paid rate
+    text: "Trials that start paying within a fortnight ÷ trials started, counting only trials that have had the full fortnight."
+  - term: Smallest gain worth finding
+    text: "{{plan.mdePp}} percentage points of activation. Finance worked out that a smaller gain wouldn't cover the cost of running the guided set-up."
+  - term: How sure the plan must be
+    text: "If the guided set-up makes no difference, the test should wrongly report one no more than one time in twenty. If it adds the smallest gain worth finding, the test should detect it four times in five."
+
+hypotheses:
+  - { id: split, text: "The uneven split starves the guided arm, so the test needs far more trials than it has to.", truth: true, weight: 3 }
+  - { id: risk, text: "The guided set-up is risky enough that only a few trials should see it, so a long test is unavoidable.", truth: false, weight: 2 }
+  - { id: traffic, text: "Self-serve sign-ups are slowing, so there are too few trials for any test this quarter.", truth: false, weight: 2 }
+  - { id: effect, text: "The target gain is set too fine; the team could plan for one twice as large and finish sooner.", truth: false, weight: 2 }
+  - { id: baseline, text: "Activation has been drifting, so the plan starts from the wrong rate.", truth: false, weight: 1 }
+  - { id: window, text: "Waiting for each trial's result is what pushes the finish past the end of the quarter.", truth: false, weight: 1 }
+
+cuts:
+  - id: splits
+    title: Trials needed by split
+    breaksDown: "Trials the test needs in each arm, for five ways of dividing them between the guided and current set-ups."
+    view: table
+    caption: "Same starting rate, smallest gain and error rates in every row. Only the split changes."
+    evidence:
+      split: [2, draftFarTooLong, evenFinishesInTime]
+    takeaway: "The draft split needs {{split.ratio}} times as many trials as an even one. Every step towards half and half brings the total down."
+
+  - id: starts
+    title: Trial starts by route
+    breaksDown: "Trials started through the website, the phone app and the sales team, in total and as a daily average."
+    view: table
+    caption: The trade show was in the second week of this quarter.
+    evidence:
+      traffic: [2, selfServeSteady]
+    takeaway: "Self-serve sign-ups are steady at {{starts.this}} a day. The rise is in sales-assisted trials ({{assisted.change}} a day), which can't join the test."
+
+  - id: weekly
+    title: Activation by week
+    breaksDown: Activation rate of self-serve trials by the week they started.
+    view: trend
+    caption: "The latest week is left out, because its trials haven't had {{days.window}} days yet."
+    evidence:
+      baseline: [2, activationSteady]
+    takeaway: "Activation moves a little from week to week with no drift. {{act.last}} is a sound starting rate for the plan."
+
+  - id: pilot
+    title: Support tickets and failed imports in the pilot
+    breaksDown: "Trials that raised a support ticket or had a data import fail, on the current and guided set-ups."
+    view: table
+    caption: "From a pilot earlier this year. Firms chose whether to join, so it wasn't a random split. A trial can be moved back to the current set-up the same day."
+    evidence:
+      risk: [2, pilotNoHarm]
+    takeaway: "The guided set-up brought no clear rise in tickets or failed imports, and it can be switched off quickly. Nothing here calls for keeping it from nine trials in ten."
+
+  - id: earlier
+    title: Results of earlier onboarding tests
+    breaksDown: "Activation rate with and without each of the last five onboarding changes, and the trials in each arm."
+    view: table
+    caption: Each test split its trials half and half.
+    evidence:
+      effect: [2, earlierGainsBelowTarget]
+    takeaway: "The best earlier change moved activation by {{earlier.bestPp}}, short of the {{plan.mdePp}} points in the plan. Planning for {{plan.doublePp}} points means planning for a gain the team has never seen."
+
+  - id: speed
+    title: How soon trials finish their set-up
+    breaksDown: "Share of self-serve trials that have finished the set-up steps by a given day after starting."
+    view: bars
+    caption: Counts trials that started at least a fortnight ago.
+    evidence:
+      window: [2, windowIsSmallPart, manyFinishAfterDayThree]
+    takeaway: "By day three {{speed.d3}} have finished, against {{speed.d7}} by day seven. A shorter wait would miss many of them and save only a few of the draft's {{draft.readDays}} days."
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "Suppose the team splits self-serve trials half and half, and they keep starting at this quarter's daily average. How many days after launch will the last trial the test needs have had its full {{days.window}} days? Round enrolment up to whole days, then add the {{days.window}}."
+    unit: days
+    key: even.readDays
+    tolerance: { kind: abs, full: 1, half: 2 }
+    exhibits: [splits, starts]
+    wrongMethods:
+      no-window: { label: "Stopped at the end of enrolment. The last trials still need their full window." }
+      one-arm: { label: "Used the trials needed in one arm. Both arms fill from the same daily sign-ups." }
+      all-trials: { label: "Counted sales-assisted trials, which can't be in the test." }
+      draft-split: { label: "Used the draft's one-in-ten split instead of an even one." }
+    why: "{{even.total}} trials at {{starts.this}} a day take {{even.enrolDays}} days, and {{days.window}} more for the last one makes {{even.readDays}}. That leaves {{even.spare}} days before the quarter ends."
+
+  - id: q2
+    type: choice
+    prompt: Why does the draft split need so many more trials than an even one?
+    exhibits: [splits]
+    options:
+      - id: a
+        text: "The guided rate rests on so few trials that extra trials on the current set-up can't steady the gap"
+        correct: true
+      - id: b
+        text: "The guided set-up needs just as many trials as in an even split, and they arrive more slowly"
+        mistake: fixed-arm-size
+        explain: "It needs fewer: {{draft.guided}} guided trials against {{even.arm}}. The large current arm helps a little, but not enough."
+      - id: c
+        text: "Showing the change to fewer firms makes its effect on activation smaller and harder to detect"
+        mistake: split-changes-effect
+        explain: "The split doesn't change what the set-up does for a firm that sees it. Every row plans for the same {{plan.mdePp}}-point gain."
+      - id: d
+        text: "The uneven split lets more false wins through, and extra trials are needed to cancel them out"
+        mistake: split-changes-error-rate
+        explain: "The false-win rate is fixed at one in twenty in every row. An uneven split costs precision, not honesty."
+    why: "The gap between two rates is only as steady as the shakier rate. With one trial in ten guided, that arm is small, so the total has to grow to {{split.ratio}} times the even split's before the gap is clear enough."
+
+  - id: q3
+    type: choice
+    prompt: Which plan should the Head of Growth approve?
+    exhibits: [pilot, earlier]
+    options:
+      - id: a
+        text: "Split trials half and half, keep the same target gain, and read the result once at the end"
+        correct: true
+      - id: b
+        text: "Keep one trial in ten guided, but plan for a gain twice as large so that it ends in time"
+        mistake: effect-to-fit-the-date
+        explain: "It would end in time and find a real {{plan.mdePp}}-point gain only {{coarse.power}} of the time. No earlier change came near {{plan.doublePp}} points."
+      - id: c
+        text: "Keep one trial in ten guided, and take whatever result there is when the quarter ends"
+        mistake: underpowered
+        explain: "Read in time for the quarter's end, it would find a real {{plan.mdePp}}-point gain only {{draft.powerInTime}} of the time."
+      - id: d
+        text: "Split trials half and half, and check every day so it can stop once a gain is clear"
+        mistake: peeking
+        explain: "Stopping at the first good day makes false wins much more likely than one in twenty. The even split already ends with {{even.spare}} days to spare."
+    why: "The even split answers the same question by day {{even.readDays}}. The pilot, though firms chose to join it, showed no sign of harm, and even a set-up {{plan.mdePp}} points worse would cost about {{even.worstCase}} activations over the whole test."
+
+synthesis:
+  prompt: "Give the Head of Growth your read in half a minute: can the test finish this quarter, and what should change in the plan?"
+  rubric:
+    - { id: split, text: "Named the one-in-ten split as the reason the draft takes too long.", weight: 3 }
+    - { id: length, text: "Gave the length of the proposed test in days, including the wait for the last trials.", weight: 2 }
+    - { id: why, text: "Explained that the small arm sets how precise the comparison is.", weight: 2 }
+    - { id: risk, text: "Dealt with the safety worry using the pilot or the small cost of a bad result.", weight: 2 }
+    - { id: no-bend, text: "Did not propose a larger target gain or an early stop to meet the date.", weight: 1 }
+
+allowNumerals: ['In 30 seconds']

@@ -1,5 +1,5 @@
-Fernhollow Parcel ranks its four depots every month on stops per courier-hour, and depot managers'
-bonuses follow the league table. This month stops per courier-hour rose from {{sph.before}} to
+Fernhollow Parcel ranks its four depots every month on stops per courier-hour, and from this
+month depot managers' bonuses follow the league table. This month stops per courier-hour rose from {{sph.before}} to
 {{sph.after}} ({{sph.change}}), a record. Over the same month the first-attempt delivery rate fell
 from {{fa.before}} to {{fa.after}}, and the on-time rate from {{ontime.before}} to
 {{ontime.after}}.

@@ -1,7 +1,7 @@
 # Case 0011. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0011'
 slug: fraud-block-threshold
-version: 1
+version: 2
 title: Fraud jumped; set the block threshold
 type: POL
 industry: payments
@@ -24,13 +24,13 @@ kpis:
 
 definitions:
   - term: Confirmed fraud
-    text: "A payment later confirmed as made without the cardholder's consent, by a fraud chargeback or the issuer's fraud report. Counted in the month of the payment."
+    text: "A payment later confirmed as made without the cardholder's consent, by a fraud chargeback or the issuer's fraud report. Counted in the month of the payment. It includes payments Corvelle blocked, when the issuer later reported the card as stolen."
   - term: Fraud rate
     text: "Confirmed fraud payments divided by payments, all merchants, in the same month. This month is the calendar month just ended; last month is the one before."
   - term: Fraud score
     text: "A score from zero to {{score.max}} that Corvelle's model gives every payment as it happens. Higher means more likely to be fraud."
   - term: 3-D Secure
-    text: An extra check by the card issuer before a payment is approved, often a code sent to the cardholder's phone. Asking for it on a risky payment instead of blocking it is called a step-up.
+    text: An extra check by the card issuer before a payment is approved, often a code sent to the cardholder's phone. Asking for it on a risky payment instead of blocking it is called a step-up. Here, fraud that gets past the challenge costs the merchant as much as any other fraud let through.
 
 hypotheses:
   - { id: digital, text: Fraudsters with stolen cards hit merchants selling digital goods such as gift cards and top-ups., truth: true, weight: 3 }
@@ -47,13 +47,13 @@ cuts:
     evidence:
       digital: [2, digitalFraudUp, otherCategoriesFlat]
       volume: [2, fraudRateUp]
-    takeaway: "The fraud rate at digital-goods merchants rose from {{digital.rateBefore}} to {{digital.rateAfter}}; every other category held steady. They account for {{digital.shareOfRise}} of the rise. The overall rate rose too, so this is not just more payments."
+    takeaway: "The fraud rate at digital-goods merchants rose from {{digital.rateBefore}} to {{digital.rateAfter}}; every other category held steady. They account for all of the rise, give or take noise. The overall rate rose too, so this is not just more payments."
 
   - id: scores
     title: Fraud by score band
     breaksDown: "This month's payments and confirmed fraud in each band of fraud score, and each band's share of all fraud, this month and last."
     view: table
-    caption: The score is the one each payment got when it was made.
+    caption: "The score is the one each payment got when it was made. Payments scoring {{policy.currentThreshold}} or more were blocked; they count as fraud when the issuer later reported the card as stolen."
     evidence:
       drift: [2, fraudStillScoresHigh]
     takeaway: "Fraud still scores high: {{high.shareAfter}} of it scored {{score.highFrom}} or more this month, against {{high.shareBefore}} last month, and each band is more often fraud than the one below. The score works; the threshold is the lever."
@@ -65,17 +65,17 @@ cuts:
     caption: "A card is new to Corvelle if none of its merchants has taken a payment on it before."
     evidence:
       digital: [1, newCardFraudUp]
-      friendly: [1, newCardFraudUp]
-    takeaway: "The rise is all on cards new to Corvelle, which fits stolen cards rather than regular customers disputing their own purchases. It doesn't say which merchants were hit."
+      friendly: [2, newCardFraudUp]
+    takeaway: "The rise is all on cards new to Corvelle. Regular customers falsely claiming fraud on their own purchases would show on cards seen before, and those are flat. This fits stolen cards, but it doesn't say which merchants were hit."
 
   - id: reasons
     title: Chargebacks by reason
     breaksDown: Chargebacks per ten thousand payments for each reason the cardholder gave.
     view: bars
-    caption: "Chargebacks counted in the month of the payment. Fraud chargebacks are part of confirmed fraud."
+    caption: "Chargebacks on payments that went through, counted in the month of the payment. Fraud chargebacks are part of confirmed fraud."
     evidence:
-      friendly: [2, nonFraudReasonsFlat]
-    takeaway: Disputes about real purchases (not received, not as described) held steady. Only fraud chargebacks rose.
+      friendly: [1, nonFraudReasonsFlat]
+    takeaway: "Disputes about real purchases (not received, not as described) held steady, so customers are not disputing more in general. A customer falsely claiming fraud would be filed as fraud, so this cut alone can't rule that out; card history does."
 
   - id: volume
     title: Payments and fraud value
@@ -98,7 +98,7 @@ questions:
       - id: b
         text: The score has stopped spotting fraud, so moving the threshold will not help much
         mistake: blames-model
-        explain: "{{high.shareAfter}} of this month's fraud scored {{score.highFrom}} or more, as last month. The score still ranks fraud well."
+        explain: "Fraud is spread across the score bands as it was last month, and each band is more often fraud than the one below. The score still ranks fraud well."
       - id: c
         text: Fraud rose only because payments grew, so the fraud rate is the same as last month
         mistake: volume-not-rate
@@ -106,13 +106,14 @@ questions:
       - id: d
         text: Most of the new chargebacks are customers disputing purchases that they really made
         mistake: friendly-fraud
-        explain: Disputes about real purchases are flat. The rise is fraud on cards new to Corvelle.
-    why: "Digital-goods merchants carry {{digital.shareOfRise}} of the rise, and the score still puts {{high.shareAfter}} of fraud at {{score.highFrom}} or more. A threshold can catch it."
+        explain: "The rise is all on cards Corvelle had never seen, not on regular customers' cards."
+    why: "Digital-goods merchants carry all of the rise. Fraud is spread across the score bands as it was last month, and each band is more often fraud than the one below. A threshold can catch it."
 
   - id: q2
     type: policy
     prompt: "Set next month's block rule: a threshold, and whether to step up to 3-D Secure in the band below it. Aim for the lowest total cost of fraud let through and genuine customers lost. The tiles compare each outcome with today's rule; the total is revealed when you lock in."
     slider: { label: Block threshold, unit: fraud score, valueText: "Block payments scoring {value} or more" }
+    readout: "Blocks **{flagged}** of {population} payments · **{precision}** are fraud · stops **{recall}** of fraud"
     toggles:
       - { id: stepup, label: Step up to 3-D Secure below the threshold, help: "Payments scoring up to {{stepup.width}} points below the threshold get a challenge instead of going straight through." }
     components:

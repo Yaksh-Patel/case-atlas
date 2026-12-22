@@ -1,7 +1,7 @@
 # Case 0012. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0012'
 slug: checkout-test-sample-ratio
-version: 1
+version: 2
 title: A checkout test with a big win
 type: EXP
 industry: payments
@@ -18,8 +18,8 @@ periods: { before: Control, after: Treatment }
 
 kpis:
   - { id: conv, label: Checkout conversion, before: conv.control, after: conv.treatment, change: conv.lift, goodWhen: up }
-  - { id: sessions, label: Sessions logged, before: sessions.control, after: sessions.treatment, change: sessions.gapRel, goodWhen: up }
-  - { id: payments, label: Payments completed, before: payments.control, after: payments.treatment, change: payments.gapRel, goodWhen: up }
+  - { id: avg, label: Average payment, before: avg.control, after: avg.treatment, change: avg.changeRel, goodWhen: up }
+  - { id: retried, label: Payments retried after a decline, before: retried.control, after: retried.treatment, change: retried.diffPp, goodWhen: down }
 
 definitions:
   - term: Control, treatment
@@ -27,7 +27,7 @@ definitions:
   - term: Checkout conversion
     text: Payments completed divided by checkout sessions logged, in each arm, over the whole test.
   - term: Session logged
-    text: "A checkout session counted in analytics. The page sends an assignment event from the payer's device; a session whose event never arrives is not counted."
+    text: "A checkout session counted in analytics. The page sends an assignment event from the payer's device; a session whose event never arrives is not counted. Payments are tied to an arm only through the logged session; the server log keeps page counts by arm but not which payment followed which page."
   - term: Pages served
     text: "The server's own count of payment pages it sent in each arm. The server picks the arm, so this count doesn't depend on the payer's device."
   - term: In-app checkout
@@ -58,7 +58,7 @@ cuts:
     evidence:
       srm: [2, olderAppMissing]
       real: [2, loggedSegmentsFlat]
-    takeaway: "Treatment logged no sessions at all from older in-app versions, which convert lowest ({{old.convControl}} in control). Everywhere both arms logged, they convert the same. The lift is the missing low converters, not the page."
+    takeaway: "Treatment logged no sessions at all from older in-app versions, which convert lowest ({{old.convControl}} in control). Everywhere both arms logged, the gap is within noise ({{logged.convControl}} against {{logged.convTreatment}} over those three groups). The lift is the missing low converters, not the page."
 
   - id: events
     title: Pages served against sessions logged
@@ -100,7 +100,7 @@ cuts:
 questions:
   - id: q1
     type: numeric
-    prompt: "The server split pages evenly. Taking control's share of pages logged as normal, how many treatment sessions are missing from analytics? Answer as a whole number of sessions."
+    prompt: "The server split pages evenly. If treatment had logged the same share of its pages as control, how many more sessions would it have logged? Answer as a whole number of sessions."
     unit: sessions
     key: srm.missing
     tolerance: { kind: rel, full: 0.02, half: 0.05 }
@@ -122,7 +122,7 @@ questions:
       - id: b
         text: The new page really converts better, since p is tiny and the gap shows on every day
         mistake: trusts-p
-        explain: "A p-value from unbalanced arms means nothing. Where both arms logged sessions, they convert the same."
+        explain: "A p-value from unbalanced arms means nothing. Where both arms logged sessions, the gap is within noise."
       - id: c
         text: It is a novelty effect, as payers try the new page early on and the gain will fade
         mistake: novelty
@@ -131,7 +131,7 @@ questions:
         text: Randomisation sent more payers from large merchants, who convert higher, into treatment
         mistake: merchant-mix
         explain: Both arms hold the same mix of merchant sizes. The difference is a missing device group.
-    why: "Treatment logged no older in-app sessions, which convert at {{old.convControl}}. On desktop web, phone web and current app versions, the arms convert alike ({{desktop.convControl}} against {{desktop.convTreatment}} on desktop)."
+    why: "Treatment logged no older in-app sessions, which convert at {{old.convControl}}. On desktop web, phone web and current app versions, the gap between the arms is within noise ({{desktop.convControl}} against {{desktop.convTreatment}} on desktop)."
 
   - id: q3
     type: choice

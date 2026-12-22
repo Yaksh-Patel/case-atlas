@@ -32,7 +32,7 @@ flow and colours of ML Atlas / SQL Atlas. Design and system layout by Fable 5.2;
 | 7 | Policy simulator component (POL/PRC cases) ✅ | Opus | |
 | 8 | Progress store (localStorage), home, progress page ✅ | Opus | |
 | 9 | Content batch 1: 15 cases, industries 1–5 (parallel writers) ✅ | Opus write | ✅ review |
-| 10 | Hostile content review: numbers, realism, gameable questions | **Fable** | ✅ approve fixes |
+| 10 | Hostile content review: numbers, realism, gameable questions ✅ | **Fable** | ✅ approve fixes |
 | 11 | UI critique + fixes (as done for the other Atlases) | **Fable** critique, Opus fixes | ✅ final look |
 | 12 | Launch: Resources band on the personal site, sitemap, README | Opus | ✅ go-live |
 

@@ -6,8 +6,9 @@ The blended rate moved {{decomp.totalBps}}, but most of that isn't a fault. Abou
 authorised lower. Those are extra approvals, not lost ones. The real problem is the rest,
 {{decomp.rateBps}}: since {{routing.day}}, Issuer C declines its cards on the South connection as
 do not honour. They approve at {{route.southC}} there against {{route.northC}} on North. That cost
-about {{routing.approvalsLost}} approvals and {{routing.valueLost}} of payments this week. Send
-Issuer C back through North now. Don't slow the merchant's sales abroad.
+about {{route.excessDeclines}} approvals and {{routing.valueLost}} of payments this week. South's
+lower cost per payment doesn't make up for that: a declined payment earns Corvelle no fee and costs
+its merchant the sale. Send Issuer C back through North now. Don't slow the merchant's sales abroad.
 
 ## The working
 
@@ -23,8 +24,7 @@ Cross-border cards held their rate ({{cross.rateBefore}} → {{cross.rateAfter}}
 fell from {{domestic.rateBefore}} to {{domestic.rateAfter}}, all of it at Issuer C
 ({{issuerC.rateBefore}} → {{issuerC.rateAfter}}). By connection, Issuer C's
 {{route.southCAttempts}} attempts on South approved at {{route.southC}}, against {{route.northC}}
-for its cards still on North, so about {{route.excessDeclines}} approvals were lost. The model with
-and without the change agrees: {{routing.approvalsLost}}. Do-not-honour declines on domestic cards
+for its cards still on North, so about {{route.excessDeclines}} approvals were lost. Do-not-honour declines on domestic cards
 rose from {{dnh.domBefore}} to {{dnh.domAfter}}; suspected-fraud and technical declines, and the
 gateway's health, did not move.
 

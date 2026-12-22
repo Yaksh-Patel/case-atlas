@@ -1,8 +1,8 @@
 # Case 0014. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0014'
 slug: batching-switchback-test
-version: 1
-title: The batching test that looked too good
+version: 2
+title: An order-batching switchback test
 type: EXP
 industry: ride-food
 difficulty: hard
@@ -27,7 +27,7 @@ definitions:
   - term: Switchback test
     text: "The whole city flips between batching on (batching blocks) and off (control blocks), one hour at a time, from eight in the morning to midnight. The block, not the order, is the unit: the readout averages blocks."
   - term: Deliveries per active courier-hour
-    text: "Deliveries completed in a block divided by the hours couriers spent on jobs in it, from accepting an offer to the last drop-off. Shown per hundred active hours."
+    text: "Deliveries from offers accepted in a block divided by the hours couriers spent on those jobs, from accepting the offer to the last drop-off. A delivery counts in the block where its offer was accepted. Shown per hundred active hours."
   - term: Late
     text: "Delivered more than ten minutes after the time promised at ordering. The late rate is late deliveries divided by deliveries."
   - term: Rushes
@@ -48,13 +48,13 @@ cuts:
     caption: Every block of the two weeks. Efficiency is the average of the blocks; the late rate is over all deliveries.
     evidence:
       rush-late: [1, lateAllUnderGuard]
-    takeaway: "This is the readout the team saw: a big gain ({{dph.lift}}) and a late rate that moved only {{late.diffPp}}, inside the guardrail. Both numbers mislead. The gain is inflated by carry-over, and the all-hours late rate averages a rush-hour rise with an off-peak fall."
+    takeaway: "This is the readout the team saw: a clear gain ({{dph.lift}}) and a late rate that moved only {{late.diffPp}}, inside the guardrail. Both numbers mislead. The gain is inflated by carry-over, and the all-hours late rate averages a rush-hour rise with an off-peak fall."
 
   - id: minutes
     title: Efficiency by minutes into the block
     breaksDown: "Deliveries per hundred active hours in the first twenty minutes of each block and in the rest, split by what the block before was."
     view: table
-    caption: Averages of blocks. The first block of each day follows the night, when the city is closed, and counts with control.
+    caption: Averages of blocks. The first twenty minutes are the jobs accepted in them. The first block of each day follows the night, when the city is closed, and counts with control.
     evidence:
       carryover: [2, carryDip, cleanWindows]
     takeaway: "Control blocks that follow a batching block run {{carry.dip}} slower in their first twenty minutes than in the rest of the hour. No other kind of block dips. Couriers are still out of position after double trips, so control is dragged down and the lift inflated. Dropping the first twenty minutes removes it."
@@ -181,9 +181,9 @@ questions:
         text: "Keep the switchback, and leave the first twenty minutes of every block out of the readout"
         correct: true
       - id: b
-        text: "Split couriers in two, let one half batch, and compare the halves in the same hours"
+        text: "Split couriers in two, let one half batch, and drop each hour's first twenty minutes"
         mistake: courier-interference
-        explain: "Both halves serve the same orders and restaurants. Batching couriers clear nearby pairs and leave the rest to the others, so the halves aren't independent."
+        explain: "Both halves serve the same orders and restaurants. Batching couriers clear nearby pairs and leave the rest to the others, so the halves aren't independent, and no washout fixes that."
       - id: c
         text: "Batch a random half of the orders, and compare them with the unbatched half"
         mistake: order-unit

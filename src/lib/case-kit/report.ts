@@ -34,7 +34,7 @@ export function printReport(lc: LoadedCase, b: Built) {
 		const money = (x: number) => display(x, p.moneyFormat);
 		const on = (c: number) => p.toggles.filter((_, i) => c & (1 << i)).join(' + ') || 'no toggles';
 		const band = a.bands[a.best.combo].map((s) => p.stops[s]);
-		line(`Policy ${id} (${p.stops.length} stops, ${p.toggles.length} toggles, population ${p.population})`);
+		line(`Policy ${id} (${p.stops.length} stops, ${p.toggles.length} toggles${p.population ? `, population ${p.population}` : ''})`);
 		line(`  optimum: stop ${p.stops[a.best.stop]}, ${on(a.best.combo)}, net ${money(a.best.net)}; current: stop ${p.stops[a.current.stop]}, ${on(a.current.combo)}, net ${money(a.current.net)}`);
 		line(`  full-credit band (≤ 5% regret): ${band.join(', ')} (${band.length} of ${p.stops.length} stops)`);
 		a.bestByCombo.forEach((b, c) => {

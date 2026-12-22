@@ -5,7 +5,7 @@ and a gap that size is not chance (p {{srm.pText}}). The server split pages even
 the logging: on older versions of the in-app checkout, the new page never sends its assignment event,
 so about {{srm.missing}} treatment sessions are missing. Those payers convert lowest
 ({{old.convControl}}), so dropping them makes treatment look better. Where both arms logged sessions,
-they convert the same. Fix the event, check the split is even, and rerun the test.
+the gap is within noise. Fix the event, check the split is even, and rerun the test.
 
 ## The working
 
@@ -21,7 +21,8 @@ The dashboard reads {{conv.control}} against {{conv.treatment}}, a lift of {{con
 Missing treatment sessions = pages served × control's logged share − sessions logged =
 {{srm.missing}}. By device, every one is from older in-app versions: control logged
 {{old.sessionsControl}} of those ({{old.shareControl}} of the arm), treatment none. Within the groups
-both arms logged, conversion matches: desktop web {{desktop.convControl}} against
+both arms logged, conversion matches within noise ({{logged.convControl}} against
+{{logged.convTreatment}} over the three together): desktop web {{desktop.convControl}} against
 {{desktop.convTreatment}}, phone web {{mobile.convControl}} against {{mobile.convTreatment}}, current
 app versions {{appNew.convControl}} against {{appNew.convTreatment}}.
 

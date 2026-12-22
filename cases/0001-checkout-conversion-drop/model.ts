@@ -382,6 +382,7 @@ function build(seed: number): ModelBuild {
 	const androidB = sum(all, 'sessions', { ...B, platform: 'android' });
 	const androidA = sum(all, 'sessions', { ...A, platform: 'android' });
 	const F = (value: number | string, format: Fact['format']): Fact => ({ value, format });
+	const band = (x: { sd: number }) => 4 * Math.SQRT2 * x.sd;
 	const facts: Record<string, Fact> = {
 		'cvr.before': F(oB / sB, 'pct2'),
 		'cvr.after': F(oA / sA, 'pct2'),
@@ -402,6 +403,11 @@ function build(seed: number): ModelBuild {
 		'android.cvrBefore': F(cvr(all, { ...B, platform: 'android' }), 'pct2'),
 		'android.cvrAfter': F(cvr(all, { ...A, platform: 'android' }), 'pct2'),
 		'release.day': F(p.releaseDay, 'text'),
+		// The widest move between two ordinary weeks: the same band the flat signals test against.
+		'noise.inStock': F(`${(100 * band(S.inStock)).toFixed(1)} points`, 'text'),
+		'noise.onTime': F(`${(100 * band(S.onTime)).toFixed(1)} points`, 'text'),
+		'noise.promiseDays': F(`${band(S.promiseDays).toFixed(1)} days`, 'text'),
+		'noise.sellers': F(Math.round(band(S.sellers)).toLocaleString('en-US'), 'text'),
 		'tier.low': F(50, 'usd0'),
 		'tier.high': F(150, 'usd0'),
 		'decomp.totalBps': F(dec.total * 10_000, 'bps'),
@@ -435,7 +441,7 @@ function build(seed: number): ModelBuild {
 	const relDrop = (f: Filter) => 1 - cvr(all, { ...A, ...f }) / cvr(all, { ...B, ...f });
 	const bpsDrop = (f: Filter) => (cvr(all, { ...B, ...f }) - cvr(all, { ...A, ...f })) * 10_000;
 	// Flat = within 4 sd of the difference (draws are capped at ±2.5 sd, so a no-change pair can't fail).
-	const pairFlat = (x: { before: number; after: number; sd: number }) => Math.abs(x.after - x.before) <= 4 * Math.SQRT2 * x.sd;
+	const pairFlat = (x: { before: number; after: number; sd: number }) => Math.abs(x.after - x.before) <= band(x);
 	const weekMean = (pts: { period: string; value: number }[], per: string) => {
 		const v = pts.filter((q) => q.period === per).map((q) => q.value);
 		return v.reduce((a, b) => a + b, 0) / v.length;

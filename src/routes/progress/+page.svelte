@@ -49,14 +49,15 @@
 	let fileInput: HTMLInputElement | undefined = $state();
 
 	/** A transfer link opened on this page, waiting for a yes. */
-	let incoming: { file: unknown; cases: number; completed: number; attempts: number } | null = $state(null);
+	let incoming: { file: unknown; cases: number; completed: number; attempts: number; drills: number } | null = $state(null);
 
 	function describe(r: MergeReport): string {
 		const parts = [
 			r.added && `${plural(r.added, 'new case')}`,
 			r.updated && `${plural(r.updated, 'case')} updated`,
 			r.attempts && `${plural(r.attempts, 'past attempt')}`,
-			r.activityDays && `${plural(r.activityDays, 'day')} of activity`
+			r.activityDays && `${plural(r.activityDays, 'day')} of activity`,
+			r.drills && `the tally of ${plural(r.drills, 'drill skill')}`
 		].filter(Boolean);
 		if (!parts.length) return 'Nothing new: this browser already had everything in it.';
 		const same = r.unchanged ? ` (${plural(r.unchanged, 'case')} already up to date)` : '';
@@ -152,7 +153,7 @@
 			startOver(kv, allSlugs(kv), new Date().toISOString());
 			resetText = '';
 			link = '';
-			note = { kind: 'ok', text: 'Started over. Your scores, history and activity are cleared; a backup copy stays in this browser.' };
+			note = { kind: 'ok', text: 'Started over. Your scores, history, activity and drill tallies are cleared; a backup copy stays in this browser.' };
 		} catch (err) {
 			note = { kind: 'error', text: (err as Error).message };
 		}
@@ -195,7 +196,7 @@
 			<p>
 				This link carries {plural(incoming.cases, 'case')} ({incoming.completed} completed){incoming.attempts
 					? ` and ${plural(incoming.attempts, 'past attempt')}`
-					: ''}. Importing merges it into this browser: nothing here is lost, and the higher best score is kept.
+					: ''}{incoming.drills ? `, plus ${plural(incoming.drills, 'drill answer')}` : ''}. Importing merges it into this browser: nothing here is lost, and the higher best score is kept.
 			</p>
 			<div class="actions">
 				<button type="button" class="btn btn--primary" onclick={confirmIncoming}>Import</button>
@@ -250,7 +251,7 @@
 			<div class="tools">
 				<div class="tool">
 					<button type="button" class="btn" onclick={exportFile}>Export progress</button>
-					<p>Downloads a file with your scores, the last five attempts of each case, and your activity.</p>
+					<p>Downloads a file with your scores, the last five attempts of each case, your activity and your drill tallies.</p>
 				</div>
 				<div class="tool">
 					<button type="button" class="btn" onclick={() => fileInput?.click()}>Import a file</button>
@@ -283,7 +284,7 @@
 			<form class="danger" onsubmit={resetAll}>
 				<h3>Start over</h3>
 				<p>
-					Clears every score, past attempt, unfinished attempt, case note and day of activity in this browser. Your theme
+					Clears every score, past attempt, unfinished attempt, case note, drill tally and day of activity in this browser. Your theme
 					and list settings stay, and a backup copy is kept, but it can't be restored from here: export first if you
 					might want it back.
 				</p>

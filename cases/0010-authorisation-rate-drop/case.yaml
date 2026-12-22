@@ -1,7 +1,7 @@
 # Case 0010. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0010'
 slug: authorisation-rate-drop
-version: 1
+version: 2
 title: The authorisation rate fell week on week
 type: RCA
 industry: payments
@@ -113,7 +113,7 @@ questions:
     tolerance: { kind: abs, full: 3, half: 8 }
     exhibits: [region]
     wrongMethods:
-      new-rates: { label: "Weighted the share change by this week's rates instead of last week's. A valid convention that differs only slightly, so it is accepted.", acceptable: true }
+      new-rates: { label: "Weighted the share change by this week's rates; the question holds rates at last week's level." }
       whole-drop: { label: "Gave the whole change in the blended rate, as if mix explained all of it." }
       rate-effect: { label: Gave the within-group (rate) part instead of the mix part. }
     why: "Mix is each group's change in share times its old rate, summed. It is {{decomp.mixBps}} of the {{decomp.totalBps}} change; the rest, {{decomp.rateBps}}, is domestic cards authorising worse."
@@ -121,7 +121,7 @@ questions:
   - id: q2
     type: choice
     prompt: Set the mix shift aside. Which statement about the rest of the fall does the data support?
-    exhibits: [issuer, routing]
+    exhibits: [issuer, routing, declines]
     options:
       - id: a
         text: Issuer C declines its cards sent through South, coded as do not honour
@@ -151,7 +151,7 @@ questions:
       last-week-baseline: { label: "Used Issuer C's North rate from last week. It is close to this week's, so it is accepted.", acceptable: true }
       all-declines: { label: "Counted every decline on South, including the ones that happen at the normal rate." }
       all-issuer-c: { label: "Applied the gap to all of Issuer C's attempts, including those still on North." }
-    why: "Lost approvals = Issuer C's attempts on South × (North rate − South rate). The world with and without the change gives {{routing.approvalsLost}}, worth {{routing.valueLost}} of payments."
+    why: "Lost approvals = Issuer C's attempts on South × (North rate − South rate). That is about {{routing.valueLost}} of payments."
 
   - id: q4
     type: choice
@@ -172,7 +172,7 @@ questions:
         text: Tighten the fraud rules on every card to fend off the card attack
         mistake: chases-decoy
         explain: There is no attack in the data. Tighter rules would block genuine payments on top of the routing loss.
-    why: "Reverting the routing recovers about {{routing.approvalsLost}} approvals a week at once. The cross-border mix is extra business, not a fault."
+    why: "Reverting the routing stops the loss at once: about {{route.excessDeclines}} approvals in this week's five days on South. The cross-border mix is extra business, not a fault."
 
 synthesis:
   prompt: "Give the Head of Payments your read as you would say it out loud in half a minute. What happened, why, and what should Corvelle do this week?"

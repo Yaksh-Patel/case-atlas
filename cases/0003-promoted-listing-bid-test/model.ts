@@ -415,6 +415,7 @@ function build(seed: number): ModelBuild {
 
 	// ── facts
 	const F = (value: number | string, format: Fact['format']): Fact => ({ value, format });
+	const band = (x: { sd: number }) => 4 * Math.SQRT2 * x.sd;
 	const kpi = (m: Measure) => ({ b: sum(split, m, B), a: sum(split, m, A) });
 	const S = kpi('sponsored');
 	const O = kpi('organic');
@@ -425,6 +426,11 @@ function build(seed: number): ModelBuild {
 		'exp.control': F(p.units.control, 'int'),
 		'exp.treatment': F(p.units.treatment, 'int'),
 		'exp.days': F(DAYS, 'int'),
+		// The widest move between two ordinary fortnights: the same band the flat signal tests against.
+		'noise.searches': F(`${band(D.searches).toFixed(1)} index points`, 'text'),
+		'noise.buyers': F(Math.round(band(D.buyers)).toLocaleString('en-US'), 'text'),
+		'noise.price': F(`$${band(D.price).toFixed(2)}`, 'text'),
+		'noise.newListings': F(Math.round(band(D.newListings)).toLocaleString('en-US'), 'text'),
 		'srm.p': F(srm.p, 'pct1'),
 		'srm.controlShare': F(p.units.control / p.N, 'pct1'),
 		'srm.treatmentShare': F(p.units.treatment / p.N, 'pct1'),
@@ -504,7 +510,7 @@ function build(seed: number): ModelBuild {
 		buyerConversionHeld: !isDown(ordersB, sessions.before, ordersA, sessions.after),
 		clickRateHeld: isFlat(clicked.before, sessions.before, clicked.after, sessions.after),
 		sessionsFlat: Math.abs(sessions.after - sessions.before) <= 4 * Math.sqrt(sessions.after + sessions.before),
-		demandFlat: (Object.keys(D) as (keyof typeof D)[]).every((k) => Math.abs(D[k].after - D[k].before) <= 4 * Math.SQRT2 * D[k].sd)
+		demandFlat: (Object.keys(D) as (keyof typeof D)[]).every((k) => Math.abs(D[k].after - D[k].before) <= band(D[k]))
 	};
 
 	// ── identity checks (CONTENT.md §6, every case and EXP)

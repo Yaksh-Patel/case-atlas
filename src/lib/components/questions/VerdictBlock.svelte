@@ -7,8 +7,8 @@
 
 	let {
 		kind,
-		earned,
-		max,
+		earned = null,
+		max = null,
 		keyText = null,
 		keyLabel = 'Answer',
 		keyProse = false,
@@ -16,8 +16,9 @@
 		why
 	}: {
 		kind: VerdictKind;
-		earned: number;
-		max: number;
+		/** Points earned and possible; left out where nothing is scored (drills). */
+		earned?: number | null;
+		max?: number | null;
 		/** The key as text (numeric); choice and ranking show it in the widget. */
 		keyText?: string | null;
 		/** What the key is called ("Best rule" for a policy). */
@@ -44,7 +45,7 @@
 			</svg>
 			{VERDICT_WORD[kind]}
 		</span>
-		<span class="pts">{fmtPoints(earned)} of {fmtPoints(max)} points</span>
+		{#if earned !== null && max !== null}<span class="pts">{fmtPoints(earned)} of {fmtPoints(max)} points</span>{/if}
 	</p>
 	{#if keyText}
 		<p class="key" class:prose-key={keyProse}><span class="lbl">{keyLabel}</span> <strong data-verdict-key>{keyText}</strong></p>

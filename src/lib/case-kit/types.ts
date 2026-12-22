@@ -1,6 +1,7 @@
 import type { Fmt } from './format.ts';
 import type { Strength } from './information.ts';
 import type { Tolerance } from './scoring.ts';
+import type { Adjusted, GroupMeans, Interaction, PairedArm } from './design.ts';
 import type { ArmComparison, ArmStats } from './stats.ts';
 
 // ───────────────────────── Cut data (what the view components draw) ─────────────────────────
@@ -94,8 +95,12 @@ export interface ModelBuild {
 	report?: string[];
 	/** POL / PRC: the simulator's outcome table, by policy question id. */
 	policy?: Record<string, PolicyExport>;
-	/** EXP: each experiment the case reads, by id (at least one). */
+	/** EXP: each experiment the case reads, by id. An EXP case exports at least one of the next three. */
 	experiments?: Record<string, ExperimentExport>;
+	/** EXP: test plans the case compares (sample size and length), by id. */
+	plans?: Record<string, PlanExport>;
+	/** EXP without random assignment: difference-in-differences readings, by id. */
+	did?: Record<string, DidExport>;
 	/** MET: the metric tree, the candidate metrics and the scenarios that break the bad ones. */
 	metrics?: MetricExport;
 	/** SIZ: the estimate's routes (top-down and bottom-up) and its sanity bounds. */
@@ -135,6 +140,74 @@ export interface ExperimentExport {
 	/** The sample-ratio test (`srmTest`), recomputed by the validator. */
 	srm: { chi2: number; p: number; fact?: string };
 	metrics: ExperimentMetric[];
+	/** Repeated looks at the running result, and the false-positive rate that comes with them. */
+	looks?: LooksExport[];
+	/** "Does the effect differ in this segment?": tests on a metric's `segments`. */
+	interactions?: InteractionExport[];
+	/** A mean metric re-read after adjusting each unit by its own pre-period value. */
+	adjusted?: AdjustedExport[];
+}
+
+export interface LooksExport {
+	id: string;
+	/** Share of the planned sample at each look, ascending, ending at 1 or less. */
+	fractions: number[];
+	/** The |z| that would stop the test at each look. */
+	bounds: number[];
+	/** Chance of a false win at any look (`crossingProbability`). */
+	falsePositive: number;
+	fact?: string;
+}
+
+export interface InteractionExport {
+	metric: string;
+	segment: string;
+	/** Segment effect − effect in all the other segments pooled (`interactionTest`). */
+	result: Interaction;
+	/** How many segments were looked at, and the Bonferroni-corrected p. */
+	comparisons: number;
+	pCorrected: number;
+	facts?: { diff?: string; p?: string; pCorrected?: string };
+}
+
+export interface AdjustedExport {
+	/** The `mean` metric re-read; its arms must be these arms' y. */
+	metric: string;
+	control: PairedArm;
+	treatment: PairedArm;
+	result: Adjusted;
+	facts?: { removed?: string; diff?: string; ciLow?: string; ciHigh?: string; p?: string };
+}
+
+export interface PlanExport {
+	kind: 'proportion' | 'mean';
+	/** Control rate or mean. */
+	baseline: number;
+	/** Per-unit standard deviation (mean metrics only; a rate's comes from the rate). */
+	sd?: number;
+	/** Smallest effect worth detecting, absolute. */
+	mde: number;
+	alpha: number;
+	power: number;
+	treatmentShare: number;
+	/** Eligible units entering the test a day. */
+	unitsPerDay: number;
+	/** `sampleSize(…).total`, and the whole days it takes. */
+	total: number;
+	days: number;
+	facts?: { total?: string; days?: string };
+}
+
+export interface DidExport {
+	/** Period means; when `series` is given they must be its averages. */
+	treated: GroupMeans;
+	comparison: GroupMeans;
+	effect: number;
+	/** Per period, both groups; the first `pre` points come before the change. */
+	series: { pre: number; treated: number[]; comparison: number[] };
+	/** The claim the case makes about the pre-period; recomputed by `preTrend`. */
+	parallel: boolean;
+	facts?: { effect?: string };
 }
 
 // ───────────────────────── Metric design (MET): CONTENT.md §6 ─────────────────────────
@@ -221,12 +294,31 @@ export interface PolicyCounts {
 	fn: number;
 }
 
+/** Price, volume and money at one PRC setting. Units are whatever is sold (orders, seats, months). */
+export interface PolicyTrade {
+	/** What the seller earns per unit before cost (price, or a fee per order). */
+	price: number;
+	unitCost: number;
+	volume: number;
+	/** Costs that don't move with volume. */
+	fixed: number;
+	/** Of the volume: units that would have been bought anyway, here or as another product. */
+	displaced: number;
+	/** Of the volume: units that exist only because of this setting (volume = displaced + extra). */
+	extra: number;
+	/** Money outside the trade itself: supplier funding, later purchases, sales lost elsewhere. */
+	other: number;
+}
+
 export interface PolicyOutcome {
+	/** POL. A PRC outcome has zeros here: build it with `pricingOutcome` (policy.ts). */
 	counts: PolicyCounts;
 	/** tp / (tp + fp); 0 when nothing is flagged. */
 	precision: number;
 	/** tp / (tp + fn); 0 when there is nothing to catch. */
 	recall: number;
+	/** PRC: the trade behind this setting (required there, absent in POL). */
+	trade?: PolicyTrade;
 	/** By component id: a count in the component's unit, and money (+ a gain, − a cost). */
 	components: Record<string, { units: number; money: number }>;
 	/** The objective: the sum of the components' money. */
@@ -242,6 +334,7 @@ export interface PolicyExport {
 	toggles: string[];
 	/** outcomes[combination][stop]: every outcome at every setting, so the browser only looks up. */
 	outcomes: PolicyOutcome[][];
+	/** Everyone the rule is applied to (POL); 0 in PRC. */
 	population: number;
 	/** The policy running today: a stop index and each toggle's state. */
 	current: { stop: number; toggles: Record<string, boolean> };
@@ -321,6 +414,15 @@ export interface PolicyQuestion extends QuestionBase {
 	type: 'policy';
 	/** `valueText` is read out with the value: "Hold claims scoring {value} or more". */
 	slider: { label: string; unit: string; valueText: string };
+	/**
+	 * The line under the slider. Tokens: {flagged} {population} {precision} {recall} (POL), {volume}
+	 * {price} {extra} {displaced} (PRC); **bold** marks a figure.
+	 */
+	readout: string;
+	/** Names of the bar's two rows. Default Saved / Spent. */
+	rows?: { gain: string; cost: string };
+	/** The period the net covers, after "Net". Default "a month". */
+	per?: string;
 	toggles?: { id: string; label: string; help?: string; scored?: boolean }[];
 	/** The outcome tiles, in order (3–5): each shows units and money. */
 	components: { id: string; label: string; unit: string }[];

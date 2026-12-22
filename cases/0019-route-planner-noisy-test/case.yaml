@@ -1,0 +1,215 @@
+# Case 0019. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0019'
+slug: route-planner-noisy-test
+version: 1
+title: The route-planner test nobody could call
+type: EXP
+industry: logistics
+difficulty: hard
+minutes: 22
+skills: [variance-reduction, experiment-readout, experiment-design]
+seed: 19207
+currency: USD
+company:
+  name: Fernhollow Parcel
+  blurb: A regional parcel carrier doing last-mile delivery for online retailers from four depots.
+budget: 4
+periods: { before: Control, after: New planner }
+
+kpis:
+  - { id: stops, label: Stops per shift, before: stops.control, after: stops.planner, change: stops.lift, goodWhen: up }
+  - { id: driving, label: Driving minutes a shift, before: time.control1, after: time.planner1, change: time.lift, goodWhen: down }
+  - { id: first, label: Stops delivered at the first attempt, before: first.control, after: first.planner, change: first.diffPp, goodWhen: up }
+
+definitions:
+  - term: Stops per shift
+    text: "A courier's stops divided by hours worked, times eight, so long and short shifts compare. Each courier has one figure for the four weeks of the test and one for the four weeks before. An arm's figure is the average of its couriers."
+  - term: Control, new planner
+    text: "Every courier was drawn at random into one arm for the whole test. Control kept the old route planner. Couriers kept their usual depot and zone."
+  - term: Interval
+    text: "The ninety-five per cent confidence interval on the gap between the arms: the effects that fit the data reasonably well."
+  - term: Adjusting
+    text: "Couriers with a high value of some other measure tend to make more, or fewer, stops. Adjusting takes out the part of each courier's stops that the other measure predicts, then compares the arms on what is left."
+  - term: Share of variance removed
+    text: "Variance is the square of the standard deviation. This is the part of the courier-to-courier variance in stops per shift that an adjustment takes out."
+
+hypotheses:
+  - { id: spread, text: "The planner does add stops, but large differences between couriers, there long before the test, hide the gain.", truth: true, weight: 3 }
+  - { id: driving, text: "The planner works by cutting the time couriers spend driving, so driving time is part of its effect.", truth: true, weight: 3 }
+  - { id: nothing, text: "The planner does nothing, and the small gap is chance.", truth: false, weight: 2 }
+  - { id: split, text: "The random draw went wrong, and the arms hold different kinds of courier.", truth: false, weight: 2 }
+  - { id: novelty, text: "Couriers tried harder in the first weeks, and the gain is wearing off.", truth: false, weight: 1 }
+  - { id: corners, text: "The extra stops come from corners cut at the door, not from better routes.", truth: false, weight: 1 }
+
+cuts:
+  - id: readout
+    title: Readout by arm
+    breaksDown: "Couriers, average stops per shift and the standard deviation between couriers, in each arm."
+    view: table
+    caption: One figure per courier over the four weeks of the test.
+    evidence:
+      spread: [1, rawNotSignificant]
+    takeaway: "The arms differ by {{raw.diff}} stops while couriers within an arm differ by a standard deviation of {{sd.control}}. The readout can't separate a useful gain from none, and it can't say where the spread comes from."
+
+  - id: groups
+    title: Couriers grouped by their stops before the test
+    breaksDown: "Stops per shift before and during the test in each arm, for four equal groups of couriers ranked on the four weeks before."
+    view: table
+    caption: Averages of couriers. The groups were formed on both arms together.
+    evidence:
+      spread: [2, spreadThereBefore, plannerGainsOnOwnPast]
+      nothing: [2, plannerGainsOnOwnPast]
+    takeaway: "The fastest quarter made {{quarter.fast}} stops a shift before the test and the slowest {{quarter.slow}}: the spread was there all along. Against their own past, couriers on the planner gained clearly more than control couriers did. The planner arm also started {{pre.short}} stops behind, by chance."
+
+  - id: time
+    title: Where the shift goes
+    breaksDown: "Minutes spent driving in a shift and seconds at the door per stop, before and during the test, in each arm."
+    view: table
+    caption: From the handhelds' location and scan times. Averages of couriers.
+    evidence:
+      driving: [2, drivingDownWithPlanner, drivingFlatInControl, doorTimeFlat]
+      nothing: [1, drivingDownWithPlanner]
+    takeaway: "Driving fell from {{time.planner0}} to {{time.planner1}} minutes a shift on the planner and held in control. Time at the door didn't move. The planner turns driving into stops, so driving time in the test is a result of the planner."
+
+  - id: readings
+    title: The same test adjusted for different measures
+    breaksDown: "The gap between the arms and its interval, with no adjustment and adjusted for each of three measures, one at a time."
+    view: table
+    caption: Each row uses the same couriers and the same four weeks of stops.
+    evidence:
+      spread: [2, preAdjustedClear]
+      driving: [1, driveAdjustedNearZero]
+      nothing: [1, preAdjustedClear]
+    takeaway: "Adjusted for each courier's own past, the gain is {{pre.diff}} stops, from {{pre.lo}} to {{pre.hi}}. Adjusted for driving in the test it all but vanishes. The two can't both be right, and this table alone doesn't say why."
+
+  - id: weeks
+    title: Stops per shift by week of the test
+    breaksDown: Average stops per shift in each arm in each of the four weeks.
+    view: bars
+    caption: Every courier worked in all four weeks. Base is couriers.
+    evidence:
+      novelty: [2, gapSteady]
+    takeaway: "The gap between the arms moves a little from week to week and shows no fade beyond noise, and the handheld update in week two left no mark on it. Novelty is ruled out."
+
+  - id: split
+    title: Who is in each arm
+    breaksDown: "Couriers and their average months in the job, by the zone they deliver in."
+    view: table
+    caption: Zone and months in the job are as recorded on the day of the draw.
+    evidence:
+      split: [2, armsAlike]
+    takeaway: "Each arm holds nearly the same number of urban, suburban and rural couriers, with similar experience. The draw worked. Any gap left between the arms at the start is the small kind that chance leaves."
+
+  - id: quality
+    title: Quality at the door
+    breaksDown: "Stops delivered at the first attempt, stops failed after a very short visit, and stops with a doorstep photo."
+    view: tiles
+    caption: "Share of all stops made in the test, by arm."
+    evidence:
+      corners: [2, qualityFlat]
+    takeaway: "First-attempt deliveries, quick failures and photos are the same in both arms. Couriers on the planner didn't buy speed with worse service."
+
+questions:
+  - id: q1
+    type: choice
+    prompt: "The unadjusted gap is {{raw.diff}} stops a shift, with an interval from {{raw.lo}} to {{raw.hi}}. The licence pays for itself at {{worth}} stops. What does this readout tell the Head of Operations?"
+    exhibits: [readout]
+    options:
+      - id: a
+        text: "The interval is too wide: a zero gain fits the data, and so does one that easily pays"
+        correct: true
+      - id: b
+        text: "The planner doesn't work: the interval includes zero, so the true gain is nil"
+        mistake: absence-of-evidence
+        explain: "An interval that includes zero hasn't shown the effect is zero. This one also includes gains well above {{worth}} stops."
+      - id: c
+        text: "The planner adds stops: the measured gap is the best guess, so plan on it"
+        mistake: ignores-uncertainty
+        explain: "The gap is only the middle of a wide range. The interval runs down to {{raw.lo}}, so a loss fits the data too."
+      - id: d
+        text: "The test is broken: arms with this much spread can't be compared fairly"
+        mistake: noise-is-not-bias
+        explain: "Spread makes a comparison imprecise, not unfair. The couriers were drawn at random, and the arms hold the same kinds of courier."
+    why: "The interval runs from below zero to far above the {{worth}} stops that pay for the licence. With a standard deviation of {{sd.control}} stops between couriers, a gap of {{raw.diff}} can't be read either way."
+
+  - id: q2
+    type: numeric
+    prompt: "The arms weren't quite level before the test. Across couriers, each extra stop a shift before the test goes with {{pre.theta}} extra stops during it. Use the all-couriers row to take the arms' starting gap out of the result. How many stops a shift does the planner add? Answer to one decimal place."
+    unit: stops
+    key: pre.diff
+    tolerance: { kind: abs, full: 0.3, half: 0.6 }
+    exhibits: [groups]
+    wrongMethods:
+      raw: { label: "Gave the gap during the test, without allowing for where the arms started." }
+      wrong-way: { label: "Adjusted in the wrong direction: the planner arm started behind, so its gain is larger than the raw gap, not smaller." }
+      planner-only: { label: "Compared the planner arm's result with control's starting level." }
+      full-gap: { label: "Took out the whole starting gap instead of the part that carries over. The slope is close to one, so it is accepted.", acceptable: true }
+    why: "The planner arm started {{pre.short}} stops behind. At {{pre.theta}} stops carried over for each one, that hid part of its gain: the raw gap of {{raw.diff}} becomes {{pre.diff}} stops a shift."
+
+  - id: q3
+    type: numeric
+    prompt: "Compare the interval adjusted for stops in the four weeks before with the unadjusted one. By what percentage is it narrower? Answer in percent, as a positive number, to the nearest whole number."
+    unit: '%'
+    key: pre.narrower
+    tolerance: { kind: abs, full: 2, half: 4 }
+    exhibits: [readings]
+    wrongMethods:
+      variance: { label: "Gave the share of variance removed. An interval's width follows the standard deviation, the square root of the variance." }
+      remaining: { label: "Gave the width that is left, not the part that has gone." }
+      wrong-row: { label: "Used the row adjusted for months in the job." }
+    why: "The width shrinks by {{pre.narrowerPct}}, less than the {{pre.removed}} cut in variance, because width follows the square root. Without the adjustment, the same precision would take about {{pre.equivalent}} couriers. The test had {{exp.couriers}}."
+
+  - id: q4
+    type: choice
+    prompt: "Adjusting for driving minutes in the test removes the most variance of all, and leaves a gap of {{drive.diff}} stops. What should the team do with that reading?"
+    exhibits: [time, readings]
+    options:
+      - id: a
+        text: "Set it aside: the planner itself cut driving, so this takes out its own effect"
+        correct: true
+      - id: b
+        text: "Prefer it: it removes the most variance, so it gives the most precise answer"
+        mistake: precision-over-validity
+        explain: "It is a precise answer to another question: what the planner adds if driving time doesn't change. Cutting driving is how it works."
+      - id: c
+        text: "Combine it: adjust for past stops and driving together to use all the data"
+        mistake: adjusts-for-everything
+        explain: "Adding the past doesn't repair it. With both in, the gain reads {{both.diff}} stops against {{pre.diff}} for the past alone: driving still takes out much of the planner's effect."
+      - id: d
+        text: "Believe it: it shows the gap came from routes that needed less driving"
+        mistake: reads-effect-as-confounder
+        explain: "Before the test, the planner arm drove {{time.planner0}} minutes a shift against control's {{time.control0}}. Its routes weren't easier. Its driving fell once the planner was on."
+    why: "On the planner, driving went from {{time.planner0}} to {{time.planner1}} minutes a shift; in control it went from {{time.control0}} to {{time.control1}}. Only adjust for things fixed before the test starts, which the treatment can't have changed."
+
+  - id: q5
+    type: choice
+    prompt: What should Fernhollow do now?
+    options:
+      - id: a
+        text: "Roll the planner out, and write this adjustment into the next test's plan"
+        correct: true
+      - id: b
+        text: "Run on for another month, until the unadjusted gap becomes significant"
+        mistake: waits-for-weeks
+        explain: "More weeks steady each courier's own figure, but the spread is between couriers and was {{sd.pre}} stops before the test began. It would still be there."
+      - id: c
+        text: "Keep the old planner, because the first readout was not significant"
+        mistake: ignores-the-better-reading
+        explain: "The adjusted interval starts at {{pre.lo}} stops, above the {{worth}} that pay for the licence. It uses the same random draw, with less noise."
+      - id: d
+        text: "Roll it out only to the couriers whose own stops rose most in the test"
+        mistake: picks-winners-from-noise
+        explain: "One courier's rise is mostly their own noise. Picking the biggest risers rewards luck, and nothing here shows that the gain differs by courier."
+    why: "The whole adjusted interval, {{pre.lo}} to {{pre.hi}} stops, is above the {{worth}} that pay for the licence, and service held. Naming the adjustment before the next test starts means nobody can pick the reading they like."
+
+synthesis:
+  prompt: "Give the Head of Operations your read in half a minute: does the planner work, how sure are you, and why do the two adjusted readings disagree?"
+  rubric:
+    - { id: unclear, text: "Said the first readout was too noisy to call, not proof of no effect.", weight: 2 }
+    - { id: own-past, text: "Compared couriers with their own past, and explained that this removes differences that were there before.", weight: 2 }
+    - { id: sized, text: Gave the adjusted gain with its interval and set it against the stops that pay for the licence., weight: 2 }
+    - { id: driving, text: "Explained that the planner changed driving time, so adjusting for it removes the effect.", weight: 2 }
+    - { id: decision, text: Recommended the rollout and fixing the adjustment in advance next time., weight: 1 }
+    - { id: no-shopping, text: Did not pick a reading because it removed the most variance or gave the result someone wanted., weight: 1 }
+
+allowNumerals: ['In 30 seconds']

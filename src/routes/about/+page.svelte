@@ -40,6 +40,13 @@
 		model answer. Prose is never graded by the site.
 	</p>
 
+	<h2>Quick-maths drills</h2>
+	<p>
+		<a href={`${resolve('/drills')}/`}>Drills</a> are one-question exercises on the sums cases lean on:
+		break-even volume, weighted averages, mix against rate and more. Each has new numbers every time, a
+		worked solution and no timer. They are tallied by skill and never count towards a case score.
+	</p>
+
 	<h2>Numbers that add up</h2>
 	<p>
 		Every number in a case is computed from a seeded model of the company's data, never typed in.
@@ -49,7 +56,7 @@
 
 	<h2>What is saved</h2>
 	<p>
-		Your attempts, scores and theme choice are saved in this browser's local storage, under keys that
+		Your attempts, scores, drill tallies and theme choice are saved in this browser's local storage, under keys that
 		start with <code>case-atlas:v1:</code>. Nothing is sent anywhere: there is no server and no
 		analytics.
 	</p>

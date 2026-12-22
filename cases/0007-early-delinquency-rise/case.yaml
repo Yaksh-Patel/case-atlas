@@ -1,7 +1,7 @@
 # Case 0007. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0007'
 slug: early-delinquency-rise
-version: 1
+version: 2
 title: Early arrears rose on new loans
 type: RCA
 industry: lending
@@ -150,13 +150,13 @@ questions:
     prompt: "Small band C loans in recent vintages had no payslip check. If they had gone late at the same rate as band C loans over the limit in the same months, how many fewer loans would have been 30+ days late at month 3? Answer as a whole number of loans."
     unit: loans
     key: waiver.excessLate
-    tolerance: { kind: rel, full: 0.03, half: 0.08 }
+    tolerance: { kind: rel, full: 0.06, half: 0.1 }
     exhibits: [route]
     wrongMethods:
       earlier-baseline: { label: "Used small band C loans' rate from the earlier vintages as the baseline. Also a fair baseline, so it is accepted.", acceptable: true }
       all-late: { label: "Counted every late small band C loan, including those that would have gone late anyway." }
       all-band-c: { label: "Applied the gap to every band C loan, including the checked ones over the limit." }
-    why: "Extra late loans = small band C loans × (their late rate − the checked band C rate). The model with and without the waiver gives {{waiver.lateWorld}}; the gap is ordinary noise in the baseline rate."
+    why: "Extra late loans = small band C loans × (their late rate − the checked band C rate). Using small band C loans' own earlier rate as the baseline gives about the same."
 
   - id: q4
     type: choice
@@ -185,12 +185,12 @@ questions:
     prompt: What should Brackwater do first?
     options:
       - id: a
-        text: Bring back the payslip check for small band C loans and keep growing comparison sites
+        text: Bring back the payslip check for small band C loans and leave comparison sites alone
         correct: true
       - id: b
         text: Cut comparison-site volume back to its earlier share until the late rate comes down
         mistake: fixes-ratio-by-cutting-volume
-        explain: "Comparison-site loans repay like other loans in the same band and are priced for it. Cutting them lowers the ratio by losing sound loans."
+        explain: "Comparison-site loans repay like other loans in the same band. Cutting them lowers the ratio without fixing anything."
       - id: c
         text: Raise the score cut-off for every applicant until the blended late rate recovers
         mistake: blanket-fix
@@ -199,7 +199,7 @@ questions:
         text: Wait a quarter before acting, since the pressure from living costs should ease
         mistake: macro
         explain: "Living costs are ruled out. Waiting leaves the waiver running, at about {{waiver.excessLate}} extra late loans a quarter."
-    why: "The only real deterioration is the waiver, about {{waiver.excessLate}} extra late loans a quarter. The mix shift needs no fix: it is more loans in bands priced for their risk."
+    why: "The only real deterioration is the waiver, about {{waiver.excessLate}} extra late loans a quarter. The mix shift is not a change in how anyone repays; whether bands D and E earn enough to cover their arrears is a pricing question, not a reason to cut the channel."
 
 synthesis:
   prompt: "Give the Head of Credit Risk your read, as you would say it out loud in half a minute. What happened, why, and what should Brackwater do?"

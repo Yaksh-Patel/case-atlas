@@ -1,7 +1,7 @@
 # Case 0008. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0008'
 slug: approval-score-cutoff
-version: 1
+version: 2
 title: Set the approval score cut-off
 type: POL
 industry: lending
@@ -30,9 +30,9 @@ definitions:
   - term: Thin file
     text: "An applicant with little credit history, such as few past loans or cards. The score has less to go on."
   - term: The month's applicants
-    text: "The risk team rebuilt this month's completed applications with an outcome for each. Outcomes below today's cut-off come from a small test group that was approved anyway."
+    text: "The risk team gave each of this month's completed applications the outcome that past applicants with the same score and file type went on to have. Below today's cut-off, that history comes from a small test group that was approved anyway."
   - term: Net value
-    text: "Margin earned on good loans, minus losses on bad loans, minus the cost of any manual reviews."
+    text: "Margin earned on good loans, minus losses on bad loans, minus the cost of any manual reviews. Every approved applicant is counted as taking the loan."
 
 hypotheses:
   - { id: marginal, text: Loans just above today's cut-off go bad too often to pay for themselves., truth: true, weight: 3 }
@@ -46,7 +46,7 @@ cuts:
     title: Applicants and outcomes by score band
     breaksDown: "This month's applicants in seven score bands, with how many would repay and how many would be charged off."
     view: table
-    caption: All completed applications this month, approved or not. Outcomes as rebuilt by the risk team.
+    caption: All completed applications this month, approved or not. Outcomes as matched by the risk team.
     evidence:
       marginal: [2, lowBandAboveBreakEven]
     takeaway: "Applicants in today's lowest approved band go bad {{band.lowRate}} of the time, above the {{breakEven.pct}}% break-even, so that band loses money. The band above it goes bad {{band.nextRate}} of the time and pays."
@@ -77,7 +77,7 @@ cuts:
     caption: Loan amount as funded. Twelve-month bad rates.
     evidence:
       small-loans: [2, sizeFlatWithinBand]
-    takeaway: "Within a score band, small loans go bad as often as large ones. A smaller loan earns less but carries the same risk of default."
+    takeaway: "Among funded loans in the same score band, small loans go bad as often as large ones: no sign that a smaller loan is safer."
 
   - id: fraud
     title: Fraud indicators
@@ -90,7 +90,7 @@ cuts:
 
   - id: funnel
     title: Application funnel by file type
-    breaksDown: "Applications completed, approved and funded under today's cut-off, for thin and thick files."
+    breaksDown: "Applications completed and approved under today's cut-off, for thin and thick files."
     view: funnel
     caption: Last month against this month. Switch file type to compare.
     evidence:
@@ -129,13 +129,15 @@ questions:
       - id: d
         text: The score ranks thin and thick files equally well, so one cut-off is right for both
         mistake: pools-segments
-        explain: "The thin-file bad rate barely changes with the score. The score separates thin files poorly, so a single cut-off misjudges them."
+        explain: "From the lowest band to the one at the cut-off, the thin-file bad rate moves from {{thin.rateBottom}} to {{thin.rateMid}}, the thick-file rate from {{thick.rateBottom}} to {{thick.rateMid}}. The score separates thin files poorly, so a single cut-off misjudges them."
     why: "At the same score, thin files go bad {{thin.rateLow}} of the time against {{thick.rateLow}} for thick files. The score has little history to go on, so it understates them, and a cut-off alone declines most of the good ones."
 
   - id: q3
     type: policy
     prompt: "Set next month's approval rule: a cut-off, and whether to take each proposal. Aim for the most net value for Brackwater. The tiles compare each outcome with today's rule; the net value is revealed when you lock in."
     slider: { label: Approval cut-off, unit: credit score, valueText: "Approve applicants scoring {value} or more" }
+    readout: "Approves **{flagged}** of {population} applicants · **{precision}** repay · reaches **{recall}** of good applicants"
+    rows: { gain: Earned, cost: Lost }
     toggles:
       - { id: review, label: Send every thin-file applicant to manual review, help: "An underwriter checks bank statements instead of using the score, at {{money.review}} an application." }
       - { id: counter, label: "Offer a {{loan.small}} loan just under the cut-off", help: "Applicants up to {{counter.width}} points under the cut-off get the smaller loan instead of a decline." }
@@ -143,7 +145,7 @@ questions:
       - { id: repaid, label: Good loans approved, unit: loans }
       - { id: defaulted, label: Bad loans approved, unit: loans }
       - { id: reviews, label: Manual reviews, unit: applications }
-    why: "Put the cut-off where applicants just under it go bad more often than break-even and those just above it less often. Review thin files, because their score understates them: that is worth {{policy.reviewGain}} a month. Don't make counter-offers: a smaller loan earns too little to cover the same risk, and costs {{policy.counterCost}} a month at the best cut-off."
+    why: "Put the cut-off where applicants just under it go bad more often than break-even and those just above it less often. Review thin files, because their score understates them: that is worth {{policy.reviewGain}} a month. Don't make counter-offers: a smaller loan earns too little to cover the risk of applicants under the cut-off, and costs {{policy.counterCost}} a month at the best cut-off."
 
   - id: q4
     type: numeric
@@ -162,7 +164,7 @@ synthesis:
   rubric:
     - { id: break-even, text: "Set the cut-off where the marginal applicant's bad rate meets break-even, and said what break-even is.", weight: 3 }
     - { id: thin, text: "Sent thin files to review because the score understates them.", weight: 2 }
-    - { id: no-counter, text: "Rejected counter-offers: a smaller loan carries the same risk for less margin.", weight: 2 }
+    - { id: no-counter, text: "Rejected counter-offers: their break-even is lower, and nothing shows a smaller loan is safer.", weight: 2 }
     - { id: sized, text: "Put a number on the gain against today's rule.", weight: 1 }
     - { id: not-volume, text: "Did not argue for the cut-off from approval rate or volume alone.", weight: 2 }
 

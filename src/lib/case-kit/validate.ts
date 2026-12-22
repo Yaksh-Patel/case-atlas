@@ -1,4 +1,5 @@
 import { makeDisplayed, displayedTable } from './displayed.ts';
+import { designChecks, didChecks, planChecks, pricingChecks } from './designchecks.ts';
 import { round, type Fmt } from './format.ts';
 import { analyseBudget, type BudgetAnalysis, type EvidenceMatrix, type Strength } from './information.ts';
 import { analysePolicy, type PolicyAnalysis } from './policy.ts';
@@ -181,7 +182,7 @@ export function validate(lc: LoadedCase, build: ModelBuild, tax: Taxonomy): Vali
 			fail(`${q.id}: a policy question must be followed by a numeric or choice question on why the optimum sits where it does`);
 		const p = build.policy?.[q.id];
 		if (!p) fail(`${q.id}: model exports no policy table for this question`);
-		else policy[q.id] = policyChecks(q, p, fail);
+		else policy[q.id] = policyChecks(q, p, spec.type === 'PRC', fail);
 	});
 	for (const q of spec.questions) {
 		for (const e of q.exhibits ?? []) if (!cutIds.has(e)) fail(`${q.id}: exhibit ${e} is not a cut`);
@@ -262,7 +263,12 @@ export function validate(lc: LoadedCase, build: ModelBuild, tax: Taxonomy): Vali
 
 	// ── identities by case type (EXP, MET, SIZ; POL is checked with its policy question above)
 	requiredExports(spec, build, fail);
-	for (const [id, e] of Object.entries(build.experiments ?? {})) experimentChecks(id, e, facts, fail);
+	for (const [id, e] of Object.entries(build.experiments ?? {})) {
+		experimentChecks(id, e, facts, fail);
+		designChecks(id, e, facts, fail);
+	}
+	for (const [id, p] of Object.entries(build.plans ?? {})) planChecks(id, p, facts, fail);
+	for (const [id, d] of Object.entries(build.did ?? {})) didChecks(id, d, facts, fail);
 	if (build.metrics) metricChecks(build.metrics, fail);
 	if (build.sizing) sizingChecks(build.sizing, spec, facts, fail);
 
@@ -299,14 +305,22 @@ function policyShape(q: PolicyQuestion, p: PolicyExport, fail: (m: string) => vo
 	return ok;
 }
 
-function policyChecks(q: PolicyQuestion, p: PolicyExport, fail: (m: string) => void): PolicyAnalysis {
+function policyChecks(q: PolicyQuestion, p: PolicyExport, pricing: boolean, fail: (m: string) => void): PolicyAnalysis {
 	if (!policyShape(q, p, fail)) return analysePolicy({ toggles: [], outcomes: [], current: { stop: 0, toggles: {} } });
 	const n = p.stops.length;
 	const label = (c: number, s: number) => `${q.id} [combination ${c}, stop ${p.stops[s]}]`;
+	const known = pricing ? ['volume', 'price', 'extra', 'displaced'] : ['flagged', 'population', 'precision', 'recall'];
+	for (const [, t] of (q.readout ?? '').matchAll(/\{(\w+)\}/g)) if (!known.includes(t)) fail(`${q.id}: the readout has an unknown token {${t}} (use ${known.join(', ')})`);
+	if (!q.readout) fail(`${q.id}: a policy question needs a readout line`);
+	if (pricing) pricingChecks(q.id, p, fail);
 	const isCount = (x: number) => Number.isInteger(x) && x >= 0;
 	p.outcomes.forEach((row, c) => {
 		let prevFlagged = Infinity;
 		row.forEach((o, s) => {
+			const sum = q.components.reduce((a, comp) => a + (o.components[comp.id]?.money ?? 0), 0);
+			if (Math.abs(sum - o.net) > 1e-6) fail(`${label(c, s)}: net ${o.net} ≠ the sum of the money components ${sum}`);
+			if (!Number.isFinite(o.net)) fail(`${label(c, s)}: net is not finite`);
+			if (pricing) return;
 			const { tp, fp, tn, fn } = o.counts;
 			if (![tp, fp, tn, fn].every(isCount)) fail(`${label(c, s)}: counts must be whole and non-negative`);
 			if (tp + fp + tn + fn !== p.population) fail(`${label(c, s)}: TP + FP + TN + FN = ${tp + fp + tn + fn}, not the population ${p.population}`);
@@ -317,9 +331,6 @@ function policyChecks(q: PolicyQuestion, p: PolicyExport, fail: (m: string) => v
 			const recall = tp + fn ? tp / (tp + fn) : 0;
 			if (Math.abs(o.precision - precision) > 1e-12) fail(`${label(c, s)}: precision ${o.precision} ≠ TP ÷ (TP + FP) = ${precision}`);
 			if (Math.abs(o.recall - recall) > 1e-12) fail(`${label(c, s)}: recall ${o.recall} ≠ TP ÷ (TP + FN) = ${recall}`);
-			const sum = q.components.reduce((a, comp) => a + (o.components[comp.id]?.money ?? 0), 0);
-			if (Math.abs(sum - o.net) > 1e-6) fail(`${label(c, s)}: net ${o.net} ≠ the sum of the money components ${sum}`);
-			if (!Number.isFinite(o.net)) fail(`${label(c, s)}: net is not finite`);
 		});
 	});
 
@@ -356,18 +367,20 @@ function policyChecks(q: PolicyQuestion, p: PolicyExport, fail: (m: string) => v
 	return a;
 }
 
+/**
+ * Widen a tolerance to take in an accepted method. A tenth is added on top, because the same method
+ * worked from other displayed figures, or rounded as the prompt asks, lands a little further out.
+ */
 function widen(tol: Tolerance, value: number, key: number): Tolerance {
+	const m = 1.1;
+	const to = (r: number) => ({ ...tol, full: Math.max(tol.full, r), half: Math.max(tol.half, r) });
 	switch (tol.kind) {
 		case 'abs':
-			return { ...tol, full: Math.max(tol.full, Math.abs(value - key)), half: Math.max(tol.half, Math.abs(value - key)) };
-		case 'rel': {
-			const r = Math.abs(value - key) / Math.abs(key);
-			return { ...tol, full: Math.max(tol.full, r), half: Math.max(tol.half, r) };
-		}
-		case 'factor': {
-			const r = Math.max(value / key, key / value);
-			return { ...tol, full: Math.max(tol.full, r), half: Math.max(tol.half, r) };
-		}
+			return to(m * Math.abs(value - key));
+		case 'rel':
+			return to((m * Math.abs(value - key)) / Math.abs(key));
+		case 'factor':
+			return to(1 + m * (Math.max(value / key, key / value) - 1));
 	}
 }
 

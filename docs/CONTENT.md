@@ -123,7 +123,7 @@ answer can't be worked out from the brief alone).
 - Checked by the build: the answer recomputed **from the rounded figures the exhibits display**
   lands inside `full`; and every named wrong method (e.g. the other decomposition convention,
   forgetting the denominator changed) lands outside `half`, unless the author marks it
-  `acceptable`, which widens `full` to include it.
+  `acceptable`, which widens `full` to include it, with a tenth to spare for rounding.
 - Credit 1 / 0.5 / 0. A right magnitude with the wrong sign is 0, and the feedback says so.
 
 ### Ranking
@@ -153,6 +153,14 @@ answer can't be worked out from the brief alone).
   stop × toggle combination, so the browser only looks values up.
 - The brief states the cost of each outcome and the current policy. The net is not shown before
   Lock in. Credit by regret (`PRODUCT.md` → Scoring).
+- `readout` is the line under the slider, in the case's own words: tokens `{flagged}` `{population}`
+  `{precision}` `{recall}` (POL) or `{volume}` `{price}` `{extra}` `{displaced}` (PRC), `**bold**`
+  marks figures. `rows` names the bar's two rows (default Saved / Spent) and `per` the net's period
+  (default "a month").
+- PRC: build each outcome with `pricingOutcome(trade, components)`. Demand never rises with price.
+- **Limited capacity** (a team that can work N items) needs no special rule: below the cut that
+  fills the team they work a random N of those above it, above it they sit idle, so the best cut is
+  interior. State both in the brief.
 - Follow with at least one numeric or choice question on *why* the optimum sits where it does.
 
 ### Synthesis and rubric (self-graded, never auto-graded)
@@ -206,6 +214,8 @@ cases/0001-checkout-conversion-drop/
 | `signals` | named booleans | evidence claims and the story's assertions |
 | `checks` | the identities of §6 for this case | run in Vitest and in the build |
 | `policy` (POL / PRC) | the outcome table per stop × toggles, the objective, the current policy | simulator and regret |
+| `plans` (EXP) | test plans: baseline, smallest effect, alpha, power, split, daily units, the total and days | planning identities (§6) |
+| `did` (EXP) | per reading: both groups' series, period means, the effect, whether the pre-period is parallel | difference-in-differences identities (§6) |
 | `experiments` (EXP) | per experiment: arm units and planned split, the SRM test, each metric's arm counts, its `compareArms` result, optional segments / daily rows and fact links | EXP identities (§6) |
 | `metrics` (MET) | the metric tree (values per period, combine rule), candidate metrics with a role, scenarios that break each `bad` one | MET identities (§6) |
 | `sizing` (SIZ) | routes (top-down, bottom-up) as sums of factor products, the answer fact, sanity bounds | SIZ identities (§6) |
@@ -266,7 +276,8 @@ seed; `--seed` must be able to rebuild a case and pass every check.
 | RCA | mix effect + rate effect = total change exactly, with mix = Σ Δshare × old rate and rate = Σ new share × Δrate (the site's one convention); segment contributions sum to the total; funnels are monotone, step rates multiply to the overall rate, the last step equals the orders KPI, segment funnels sum to the total funnel; each effect's world-diff is reported, and the effects plus their interaction equal the total |
 | EXP | arm counts sum to the enrolled total; lift, interval and p-value are computed from counts by the shared stats module (never typed) and agree with any word like "significant"; the sample-ratio test is computed; segment effects weight back to the overall effect; daily series aggregate to the totals; where interference is the story, the control arm's shift against the pre-period is computed and the corrected effect is the world-diff |
 | POL | at every stop TP + FP + TN + FN = population; flagged count is monotone in the threshold; precision and recall come from the counts; net = the sum of the money components; the optimum is interior, the current policy is outside the full-credit band, and the band covers ≤ 20 % of stops; a scored toggle moves the optimum or the net by a stated minimum |
-| PRC | volume is non-increasing in price; revenue = price × volume; margin = (price − unit cost) × volume − fixed; own + cannibalised = total; optimum interior, as for POL |
+| PRC | volume is non-increasing in price; revenue = price × volume; margin = (price − unit cost) × volume − fixed; own + cannibalised = total; optimum interior, as for POL. **As built:** each outcome's `trade` gives net = (price − unit cost) × volume − fixed + other, and displaced + extra = volume (`pricingChecks`) |
+| EXP designs | sample size and days recomputed from baseline, effect, alpha, power and split; the false-positive rate of repeated looks from their bounds; an interaction test recomputed from segment counts, with the number of segments looked at declared and the p corrected for it; the pre-period adjustment recomputed from sums, its variance cut = ρ²; difference-in-differences means and effect from the series, with the "parallel" claim tested (all in `design.ts`, checked by `designchecks.ts`) |
 | MET | every metric-tree parent equals the stated combination of its children on the model's numbers; each "bad metric" has a computed scenario where it improves while the goal worsens |
 | SIZ | the answer is the product / sum of the model's stated factors; a top-down and a bottom-up route are both computed and agree within ×1.5; the sanity bounds quoted in the answer hold |
 
@@ -331,3 +342,29 @@ POL × 3, MET × 2, SIZ × 2; PRC arrives in batch 2. Difficulty 5 Easy / 7 Medi
    wrong. Fix the wording or widen the tolerance on purpose (`acceptable`).
 9. **The lesson is one sentence** and the case earns it (case 0001: don't fix a ratio by killing
    incremental volume; separate mix from rate first).
+
+## 10. Quick-maths drills
+
+A drill is a small generator, not a case: `src/lib/drills/scenarios.ts` holds seven kinds with at
+least two situations each. `makeDrill(kind, seed)` is pure: the same pair always gives the same
+question. A situation draws its numbers, returns `null` if they don't come out clean, and returns:
+
+| Field | What |
+|---|---|
+| `setup`, `table?`, `ask` | the situation, at most one small table, and the question with its sign convention and rounding in words |
+| `unit`, `answer`, `answerText`, `tolerance` | §4's numeric rules: rel 2 % / 5 % for counts and money, abs 0.2 / 0.5 for rates and points to one decimal, abs $0.05 / $0.15 for an average in cents |
+| `steps` | the working, one sum per line, ending at the answer |
+| `rule` | the lesson in a sentence or two, without figures |
+| `wrong` | one or two named wrong methods: the value each gives and what to say when it is typed |
+| `given` | every figure the question shows, exactly as displayed |
+
+- **Numbers suit paper**: draw round inputs and reject a draw whose answer isn't exact at the
+  precision asked for. The generator also rejects a zero answer, a wrong method inside half credit
+  and two wrong methods too close to tell apart.
+- Mix and rate follow the site's one convention (§6); the question states which side is held still.
+- §9 applies: invented situations, no company names, plain words, no typed figures.
+- **Checked on 300 seeds per kind** (`generate.test.ts`): the answer worked again by another route
+  from the displayed figures is inside full credit; every figure shown is in `given`; each wrong
+  method is outside half credit and gets its own message; every printed sum is right; the answer
+  is in a sensible range; the same seed gives the same drill. A new situation needs a solver and a
+  range there.

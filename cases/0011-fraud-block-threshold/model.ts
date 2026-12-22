@@ -304,7 +304,9 @@ function build(seed: number): ModelBuild {
 
 	// ── cut: disputes by reason (per ten thousand payments)
 	const reasonCount = (per: Period, key: keyof Params['reasons']) => draw(seed, `reason|${per}|${key}`, per === 'before' ? payB : payA, p.reasons[key]);
-	const fraudCb = (per: Period) => draw(seed, `reason|${per}|fraud`, per === 'before' ? frB : frA, p.fraudChargebackShare);
+	// Only a payment that went through can be charged back: fraud scoring below today's threshold.
+	const passedFraud = (per: Period) => inBand(per === 'before' ? fB : fA, 0, CURRENT_THRESHOLD - 1);
+	const fraudCb = (per: Period) => draw(seed, `reason|${per}|fraud`, passedFraud(per), p.fraudChargebackShare);
 	const REASONS = [
 		['fraud', 'Fraud: cardholder did not make the payment'],
 		['notReceived', 'Item or service not received'],
@@ -375,6 +377,18 @@ function build(seed: number): ModelBuild {
 	const bo = policy.outcomes[best.combo][best.stop];
 	const co = policy.outcomes[0][cur];
 	const lowest = policy.outcomes[0][0];
+	// The same sums without step-up on other populations: last month's payments, and this month's
+	// with one threshold for digital goods and another for the rest.
+	const bestNoStepup = (g: number[], f: number[]) => {
+		const empty = new Array(SCORE_MAX).fill(0);
+		const outs = STOPS.map((t) => outcome({ g, f, fail: empty, abandon: empty }, money, t, false));
+		const i = outs.reduce((b, o, k) => (o.net > outs[b].net ? k : b), 0);
+		return { stop: STOPS[i], cost: -outs[i].net };
+	};
+	const lastMonth = bestNoStepup(byScore(all, 'genuineByScore', B), fB);
+	const others = CATS.filter((c) => c !== 'digital');
+	const splitDigital = bestNoStepup(byScore(all, 'genuineByScore', { ...A, cat: 'digital' }), byScore(all, 'fraudByScore', { ...A, cat: 'digital' }));
+	const splitOther = bestNoStepup(byScore(all, 'genuineByScore', { ...A, cats: others }), byScore(all, 'fraudByScore', { ...A, cats: others }));
 
 	// ── facts
 	const F = (value: number | string, format: Fact['format']): Fact => ({ value, format });
@@ -432,6 +446,10 @@ function build(seed: number): ModelBuild {
 		'policy.noStepupThreshold': F(STOPS[bestOff], 'int'),
 		'policy.noStepupCost': F(-net(0, bestOff), 'usdc'),
 		'policy.stepupGain': F(bestNet - net(0, bestOff), 'usdc'),
+		'policy.lastMonthThreshold': F(lastMonth.stop, 'int'),
+		'policy.splitDigital': F(splitDigital.stop, 'int'),
+		'policy.splitOther': F(splitOther.stop, 'int'),
+		'policy.splitCost': F(splitDigital.cost + splitOther.cost, 'usdc'),
 		'policy.marginBelow': F(marginal(0, bestOff - 1, bestOff), 'pct1'),
 		'policy.marginAbove': F(marginal(0, bestOff, bestOff + 1), 'pct1'),
 		'policy.lowestThreshold': F(STOPS[0], 'int'),
@@ -492,6 +510,11 @@ function build(seed: number): ModelBuild {
 	});
 	checks.push({ name: 'blocking at the lowest threshold earns no credit (regret ≥ 50%)', ok: (bestNet - lowest.net) / span >= 0.5, detail: ((bestNet - lowest.net) / span).toFixed(2) });
 	checks.push({ name: 'today’s threshold lets through more fraud than the best rule', ok: co.counts.fn > bo.counts.fn });
+	checks.push({ name: 'fraud chargebacks ≤ fraud let through today', ok: fraudCb('after') <= co.counts.fn && fraudCb('before') <= passedFraud('before'), detail: `${fraudCb('after')} vs ${co.counts.fn}` });
+	checks.push({ name: 'last month’s best threshold was already well under today’s, and within three stops of this month’s', ok: lastMonth.stop <= CURRENT_THRESHOLD - 8 && Math.abs(lastMonth.stop - STOPS[bestOff]) <= 6, detail: `${lastMonth.stop} vs ${STOPS[bestOff]}` });
+	checks.push({ name: 'a separate digital threshold is lower and costs less than one threshold', ok: splitDigital.stop < splitOther.stop && splitDigital.cost + splitOther.cost < -net(0, bestOff), detail: `${splitDigital.stop} / ${splitOther.stop}` });
+	const riseShare = ((dig.fraudA as number) - (dig.fraudB as number)) / (frA - frB);
+	checks.push({ name: 'digital goods carry all of the rise, give or take noise', ok: riseShare >= 0.9 && riseShare <= 1.1, detail: riseShare.toFixed(3) });
 
 	// ── numeric question: working from the brief's figures, and the named wrong methods
 	const shown = (name: string) => round(facts[name].value as number, facts[name].format);

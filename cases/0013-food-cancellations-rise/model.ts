@@ -27,7 +27,6 @@ import {
 	type ModelCheck,
 	type Row,
 	type TableData,
-	type TilesData,
 	type TrendData
 } from '../../src/lib/case-kit/index.ts';
 
@@ -91,7 +90,9 @@ function params(seed: number) {
 		cutAcceptance: j('cutAcc', 0.76, 0.015),
 		/** No-courier rate scales with (1 − acceptance) to this power. */
 		gamma: 3.2,
-		boostCut: 1.5 // dollars of lunchtime boost per delivery removed in East and South
+		boostCut: 1, // dollars of lunchtime boost per delivery removed in East and South
+		/** What finance says an order cancelled for want of a courier costs: lost margin, the refund and credit, and the let-down customer's later orders. */
+		lostValue: Math.round(j('lostValue', 21, 1.4))
 	};
 }
 type Params = ReturnType<typeof params>;
@@ -116,10 +117,13 @@ function generate(seed: number, p: Params, w: World): Cell[] {
 					const placed = Math.round(zonePart * cohortShare * growth * (1 + 0.004 * z(seed, k + '|placed')));
 					const acc = acceptanceOf(p, w, period, zone, part);
 					// More offers go out per order when couriers turn them down.
-					const offers = Math.round((placed * 0.985) / acc.now);
-					const accepted = draw(seed, k + '|accepted', offers, acc.now);
 					const ncRate = p.noCourierBase * ((1 - acc.now) / (1 - acc.base)) ** p.gamma * ((1 - acc.base) / 0.22);
 					const cancelNoCourier = draw(seed, k + '|nc', placed, ncRate);
+					// An order that finds a courier is accepted once; every other order is "no courier found".
+					// The offers it took follow from the acceptance rate, with sampling noise.
+					const accepted = placed - cancelNoCourier;
+					const offers0 = Math.round(accepted / acc.now);
+					const offers = Math.round((accepted * offers0) / Math.max(1, draw(seed, k + '|accepted', offers0, acc.now)));
 					const cancelRestaurant = draw(seed, k + '|rest', placed, p.restaurant[cohort]);
 					const cancelCustomer = draw(seed, k + '|cust', placed, p.customer[part]);
 					const cancelled = cancelNoCourier + cancelRestaurant + cancelCustomer;
@@ -145,9 +149,11 @@ function sum(cells: Cell[], m: Measure, f: Filter = {}): number {
 	return t;
 }
 
+const KITCHEN_ROWS = ['central', 'north', 'east', 'south', 'other'] as const;
+
 // Non-roll-up series for the rule-out cuts: flat by construction, with stated noise.
 function series(seed: number) {
-	const SD = { prep: 0.012, pickup: 0.02, readyLate: 0.025, online: 0.008, rain: 1.6, rainHours: 1.1 };
+	const SD = { prep: 0.012, pickup: 0.02, readyLate: 0.025, rain: 1.6, rainHours: 1.6 };
 	const flatPair = (key: string, base: number, sd: number) => ({
 		before: base * (1 + sd * z(seed, key + '|before')),
 		after: base * (1 + sd * z(seed, key + '|after')),
@@ -156,15 +162,17 @@ function series(seed: number) {
 	const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 	const rainBase = 2.4 + uniform(seed, 'rainBase', -0.4, 0.4);
 	const rain = PERIODS.flatMap((period) => days.map((d, i) => ({ x: d, period, value: Math.max(0, rainBase + SD.rain * z(seed, `rain|${period}|${i}`)) })));
-	const rainHours = PERIODS.flatMap((period) =>
-		days.map((d, i) => ({ x: d, period, value: Math.max(0, 2.2 + SD.rainHours * z(seed, `rainHours|${period}|${i}`)) }))
-	);
+	// Hours with rain follow the day's rainfall (a dry day has none), with a little spread.
+	const rainHours = rain.map((r, i) => ({ x: r.x, period: r.period, value: r.value * 0.9 * (1 + 0.15 * z(seed, `rainHours|${r.period}|${i % 7}`)) }));
 	return {
 		SD,
-		prep: flatPair('prep', 14.6 + uniform(seed, 'prepBase', -0.8, 0.8), SD.prep),
-		pickup: flatPair('pickup', 4.1 + uniform(seed, 'pickupBase', -0.3, 0.3), SD.pickup),
-		readyLate: flatPair('readyLate', 0.118, SD.readyLate),
-		online: flatPair('online', 1_460 + uniform(seed, 'onlineBase', -60, 60), SD.online),
+		// Kitchen measures by zone at lunch and for all other hours: flat in every row.
+		kitchen: KITCHEN_ROWS.map((row) => ({
+			row,
+			prep: flatPair(`prep|${row}`, (row === 'other' ? 14.2 : 15.3) + uniform(seed, `prepBase|${row}`, -0.8, 0.8), SD.prep),
+			pickup: flatPair(`pickup|${row}`, (row === 'other' ? 3.9 : 4.4) + uniform(seed, `pickupBase|${row}`, -0.3, 0.3), SD.pickup),
+			readyLate: flatPair(`readyLate|${row}`, (row === 'other' ? 0.112 : 0.128) + uniform(seed, `lateBase|${row}`, -0.008, 0.008), SD.readyLate)
+		})),
 		rain,
 		rainHours
 	};
@@ -201,7 +209,6 @@ function build(seed: number): ModelBuild {
 			values: {
 				placedB: pb,
 				placedA: pa,
-				shareB: isTotal ? null : pb / totalB,
 				shareA: isTotal ? null : pa / totalA,
 				cancelB: cb,
 				cancelA: ca,
@@ -216,7 +223,6 @@ function build(seed: number): ModelBuild {
 		columns: [
 			{ id: 'placedB', label: 'Last week', group: 'Orders placed', format: 'int' },
 			{ id: 'placedA', label: 'This week', group: 'Orders placed', format: 'int' },
-			{ id: 'shareB', label: 'Share, last week', group: 'Orders placed', format: 'pct1', share: true },
 			{ id: 'shareA', label: 'Share, this week', group: 'Orders placed', format: 'pct1', share: true },
 			{ id: 'cancelB', label: 'Last week', group: 'Cancelled', format: 'int' },
 			{ id: 'cancelA', label: 'This week', group: 'Cancelled', format: 'int' },
@@ -286,15 +292,24 @@ function build(seed: number): ModelBuild {
 	};
 
 	// ── rule-out cuts
-	const kitchenCut: TilesData = {
-		view: 'tiles',
-		tiles: [
-			{ id: 'prep', label: 'Average prep time, minutes', format: 'idx1', before: S.prep.before, after: S.prep.after },
-			{ id: 'pickup', label: 'Average courier wait at pickup, minutes', format: 'idx1', before: S.pickup.before, after: S.pickup.after },
-			{ id: 'readyLate', label: 'Orders ready after the promised time', format: 'pct1', before: S.readyLate.before, after: S.readyLate.after },
-			{ id: 'online', label: 'Restaurants online at lunch, daily average', format: 'int', before: S.online.before, after: S.online.after }
-		]
+	const kitchenCut: TableData = {
+		view: 'table',
+		columns: [
+			{ id: 'prepB', label: 'Last week', group: 'Prep time, minutes', format: 'idx1' },
+			{ id: 'prepA', label: 'This week', group: 'Prep time, minutes', format: 'idx1' },
+			{ id: 'pickupB', label: 'Last week', group: 'Courier wait at pickup, minutes', format: 'idx1' },
+			{ id: 'pickupA', label: 'This week', group: 'Courier wait at pickup, minutes', format: 'idx1' },
+			{ id: 'lateB', label: 'Last week', group: 'Orders ready late', format: 'pct1' },
+			{ id: 'lateA', label: 'This week', group: 'Orders ready late', format: 'pct1' }
+		],
+		rows: S.kitchen.map((k) => ({
+			id: k.row === 'other' ? 'other' : `${k.row}-lunch`,
+			label: k.row === 'other' ? 'All zones, other hours' : `${ZONE_LABEL[k.row]}, lunch`,
+			values: { prepB: k.prep.before, prepA: k.prep.after, pickupB: k.pickup.before, pickupA: k.pickup.after, lateB: k.readyLate.before, lateA: k.readyLate.after }
+		}))
 	};
+	// Prep time at lunch in East and South (the mean of the two rows).
+	const hitPrep = (per: 'before' | 'after') => AFFECTED.reduce((a, zn) => a + S.kitchen.find((k) => k.row === zn)!.prep[per], 0) / AFFECTED.length;
 	const weatherCut: TrendData = {
 		view: 'trend',
 		format: 'idx1',
@@ -319,6 +334,9 @@ function build(seed: number): ModelBuild {
 	const ordersLost = completedA(none) - completedA(all);
 	const extraNoCourier = sum(all, 'cancelNoCourier', A) - sum(none, 'cancelNoCourier', A);
 	const boostSaved = p.boostCut * sum(all, 'completed', { ...A, ...hit });
+	// Putting the boost back pays it on every lunch delivery there, the recovered ones included.
+	const restoreCost = p.boostCut * sum(none, 'completed', { ...A, ...hit });
+	const lossTotal = ordersLost * p.lostValue;
 
 	// ── facts
 	const cB = sum(all, 'cancelled', B);
@@ -362,10 +380,15 @@ function build(seed: number): ModelBuild {
 		'pay.extraNoCourier': F(extraNoCourier, 'int'),
 		'pay.boostCut': F(p.boostCut, 'usd0'),
 		'pay.boostSaved': F(boostSaved, 'usdc'),
-		'prep.before': F(S.prep.before, 'idx1'),
-		'prep.after': F(S.prep.after, 'idx1')
+		'pay.restoreCost': F(restoreCost, 'usdc'),
+		'pay.lostValue': F(p.lostValue, 'usd0'),
+		'pay.lossTotal': F(lossTotal, 'usdc'),
+		'pay.netGain': F(lossTotal - restoreCost, 'usdc'),
+		'pay.costPerOrder': F(restoreCost / ordersLost, 'usd0'),
+		'prep.hitBefore': F(hitPrep('before'), 'idx1'),
+		'prep.hitAfter': F(hitPrep('after'), 'idx1')
 	};
-	// usd0 would show $2 for $1.50; keep the boost as a plain-text dollar figure.
+	// Keep the boost as a plain-text dollar figure with its cents.
 	facts['pay.boostCut'] = F(`$${p.boostCut.toFixed(2)}`, 'text');
 
 	// ── signals
@@ -390,7 +413,7 @@ function build(seed: number): ModelBuild {
 		centralFlat: PARTS.every((part) => flat('cancelled', { zone: 'central', part })),
 		hitAcceptanceDown: AFFECTED.every((zone) => accDown({ zone, part: 'lunch' })),
 		otherAcceptanceFlat: accFlat({ zone: 'central', part: 'lunch' }) && accFlat({ zone: 'north', part: 'lunch' }) && accFlat({ part: 'other' }),
-		kitchenFlat: pairFlat(S.prep) && pairFlat(S.pickup) && pairFlat(S.readyLate) && pairFlat(S.online),
+		kitchenFlat: S.kitchen.every((k) => pairFlat(k.prep) && pairFlat(k.pickup) && pairFlat(k.readyLate)),
 		weatherFlat:
 			Math.abs(weekMean(S.rain, 'after') - weekMean(S.rain, 'before')) <= 4 * S.SD.rain * Math.sqrt(2 / 7) &&
 			Math.abs(weekMean(S.rainHours, 'after') - weekMean(S.rainHours, 'before')) <= 4 * S.SD.rainHours * Math.sqrt(2 / 7),
@@ -411,6 +434,13 @@ function build(seed: number): ModelBuild {
 	eq('reasons sum to the cancellation rate (this week)', reasonCut.categories.reduce((a, c) => a + c.after, 0), crA, 1e-12);
 	eq('cohort bars placed sum to KPI', newrestCut.categories.reduce((a, c) => a + (c.nAfter ?? 0), 0), totalA);
 	eq('world-diff: orders lost = extra no-courier cancellations', ordersLost, extraNoCourier);
+	checks.push({ name: 'every order is accepted once or cancelled with no courier found (all cells)', ok: all.every((c) => c.accepted + c.cancelNoCourier === c.placed && c.offers >= c.accepted) });
+	checks.push({
+		name: 'fewer offers were accepted at lunch in East and South than last week',
+		ok: AFFECTED.every((zone) => sum(all, 'accepted', { ...A, zone, part: 'lunch' }) < sum(all, 'accepted', { ...B, zone, part: 'lunch' }))
+	});
+	checks.push({ name: 'restoring the boost pays at finance’s value of a lost order (≥ 1.1 × its cost)', ok: lossTotal >= 1.1 * restoreCost, detail: `${Math.round(lossTotal)} vs ${Math.round(restoreCost)}` });
+	checks.push({ name: 'a dry day has no hours of rain', ok: S.rain.every((r, i) => r.value > 0 || S.rainHours[i].value === 0) });
 	const noneFlat = isFlat(sum(none, 'cancelled', B), sum(none, 'placed', B), sum(none, 'cancelled', A), sum(none, 'placed', A));
 	checks.push({ name: 'with no pay cut the cancellation rate is flat (the story is the effect)', ok: noneFlat });
 	const se = seDiff(crB, totalB, crA, totalA);
@@ -423,7 +453,7 @@ function build(seed: number): ModelBuild {
 		q1: {
 			fromDisplay: (d: Displayed) => 10_000 * hitRows.reduce((a, r) => a + d.cell('zones', r, 'shareA') * (d.cell('zones', r, 'rateA') - d.cell('zones', r, 'rateB')), 0),
 			wrong: {
-				'old-share': (d) => 10_000 * hitRows.reduce((a, r) => a + d.cell('zones', r, 'shareB') * (d.cell('zones', r, 'rateA') - d.cell('zones', r, 'rateB')), 0),
+				'old-share': (d) => 10_000 * hitRows.reduce((a, r) => a + (d.cell('zones', r, 'placedB') / d.cell('zones', 'total', 'placedB')) * (d.cell('zones', r, 'rateA') - d.cell('zones', r, 'rateB')), 0),
 				unweighted: (d) => hitRows.reduce((a, r) => a + d.cell('zones', r, 'change'), 0),
 				'one-zone': (d) => 10_000 * d.cell('zones', 'east-lunch', 'shareA') * (d.cell('zones', 'east-lunch', 'rateA') - d.cell('zones', 'east-lunch', 'rateB'))
 			}

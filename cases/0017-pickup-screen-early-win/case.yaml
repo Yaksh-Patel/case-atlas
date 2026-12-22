@@ -1,0 +1,184 @@
+# Case 0017. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0017'
+slug: pickup-screen-early-win
+version: 1
+title: The pickup screen that was ahead on day four
+type: EXP
+industry: ride-food
+difficulty: medium
+minutes: 14
+skills: [peeking, stopping-rules, experiment-readout]
+seed: 17207
+currency: USD
+company:
+  name: Hustlebee
+  blurb: A two-sided app for rides and restaurant food delivery in mid-sized cities. Riders choose a pickup point each time they book a ride.
+budget: 4
+periods: { before: By day four, after: By day fourteen }
+
+kpis:
+  - { id: gap, label: "Gap in pickup completion, new minus old", before: early.gapPp, after: final.gapPp, change: change.gap, goodWhen: up }
+  - { id: new, label: "Pickup completion, new screen", before: early.new, after: final.new, change: change.new, goodWhen: up }
+  - { id: old, label: "Pickup completion, old screen", before: early.old, after: final.old, change: change.old, goodWhen: up }
+
+definitions:
+  - term: Pickup completion
+    text: "The share of riders whose first ride request in the test ended with the rider in the car. Each rider counts once, on the day they enter the test."
+  - term: Entering the test
+    text: "Each day {{plan.perDay}} riders who haven't been in the test yet are added at random and split evenly between the two screens. A rider keeps the same screen to the end."
+  - term: Gap in standard errors
+    text: "The gap between the screens divided by its standard error, the usual size of a chance gap with that many riders. The dashboard turns green when the gap is more than {{bar.ordinary}} standard errors from zero, which is the same as p below {{level.pct}}%."
+  - term: By day four, by day fourteen
+    text: Running totals from the first day of the test to the end of that day. The test began on a Monday.
+
+hypotheses:
+  - { id: chance, text: "The new screen changes nothing; checking every day gave chance many tries at a green result, and one came up on day four.", truth: true, weight: 3 }
+  - { id: novelty, text: "The new screen helped while it was unfamiliar, and the gain faded as riders got used to it.", truth: false, weight: 2 }
+  - { id: commuters, text: "The new screen helps weekday commuters, and the weekend's riders then watered the gain down.", truth: false, weight: 2 }
+  - { id: fault, text: "Something broke in the new screen after day four and hid a real gain.", truth: false, weight: 1 }
+  - { id: split, text: "Riders were not split evenly, so the two groups can't be compared.", truth: false, weight: 1 }
+
+cuts:
+  - id: running
+    title: Running result by day
+    breaksDown: "The gap between the screens in standard errors, at the end of each day, counting every rider so far."
+    view: trend
+    caption: "Above zero, the new screen is ahead. The dashboard turns green beyond {{bar.ordinary}} either way."
+    evidence:
+      chance: [1, crossedOnDayFourOnly]
+    takeaway: "The running gap wandered. It passed the dashboard's bar on day four only ({{early.z}} standard errors) and ended at {{final.z}}. That is what chance looks like when someone checks daily, though a gain that faded could draw a similar line."
+
+  - id: entry
+    title: Pickup completion by day of entry
+    breaksDown: "Riders, completed pickups and pickup completion on each screen, for riders who entered in three stretches of the test."
+    view: table
+    caption: Each rider is counted once, in the stretch when they entered.
+    evidence:
+      chance: [2, laterRidersNoGain]
+      novelty: [1, laterRidersNoGain]
+    takeaway: "Riders who entered after day four are fresh evidence, and they show no gain ({{late.gapPp}}). They were also seeing the new screen for the first time, so a novelty gain should have shown up in them too."
+
+  - id: rules
+    title: Ways to check a fourteen-day test
+    breaksDown: "Five checking routines: how many checks, how often a change that does nothing gets called a real effect, and the bar at day four and day fourteen."
+    view: table
+    caption: "Worked out for a change with no effect and a steady number of riders a day. The bar is how far from zero the gap must be to stop."
+    evidence:
+      chance: [1, dailyChecksInflate]
+    takeaway: "Checking daily at the ordinary bar calls {{fp.daily}} of do-nothing changes real, against {{fp.once}} for one check at the end. Setting the check days and stricter bars in advance brings it back to {{fp.planned}}. It shows how easily chance does this, not that it did so here."
+
+  - id: rides
+    title: Pickup completion by ride number
+    breaksDown: "Requests and completed pickups on each screen for riders' first, second, third and later requests in the test."
+    view: table
+    caption: The test's own metric uses first requests only.
+    evidence:
+      novelty: [2, noGainAnyRide]
+    takeaway: "A novelty gain would be large on the first request and shrink after it. The screens match on first requests and on every later one."
+
+  - id: slots
+    title: Pickup completion by time of the week
+    breaksDown: "Requests and completed pickups on each screen in weekday commute hours, the rest of the weekday and the weekend, with weekdays split at day four."
+    view: table
+    caption: First requests over the whole test. Commute hours are the morning and evening peaks.
+    evidence:
+      commuters: [2, laterCommuteNoGain, noSlotGain]
+    takeaway: "Commuters who entered on later weekdays show no gain ({{commuteLate.gapPp}}, within chance). With no weekend riders in that row, there is nothing to water a gain down: it isn't there."
+
+  - id: health
+    title: New screen load and crash logs
+    breaksDown: "How often the new screen failed to load, loaded quickly or crashed, by day four and by day fourteen."
+    view: tiles
+    caption: Riders on the new screen only. Running totals from the first day.
+    evidence:
+      fault: [2, screenHealthy]
+    takeaway: Running totals to day fourteen are no worse than to day four. Nothing broke.
+
+  - id: split
+    title: Riders assigned to each screen
+    breaksDown: "Riders on each screen, split by whether they had used Hustlebee before the test."
+    view: table
+    caption: Over the whole test.
+    evidence:
+      split: [2, splitEven, mixEven]
+    takeaway: "The two groups are the same size to within chance and hold the same share of new riders. The split is sound."
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "Take only the riders who entered after day four. What is the gap in pickup completion between the screens, new minus old? Answer in percentage points, negative if the new screen is lower, to one decimal place."
+    unit: pp
+    key: late.gapPp
+    tolerance: { kind: abs, full: 0.1, half: 0.2 }
+    exhibits: [entry]
+    wrongMethods:
+      whole-test: { label: "Gave the gap for the whole test, which still contains the first four days." }
+      first-days: { label: Gave the gap for the riders who entered in the first four days. }
+    why: "Adding the two later stretches, pickup completion is {{late.new}} on the new screen and {{late.old}} on the old: {{late.gapPp}} (p {{late.pText}}). Riders who had no part in the day-four result don't repeat it."
+
+  - id: q2
+    type: choice
+    prompt: What does the data say about the green result on day four?
+    exhibits: [entry, rides, slots]
+    options:
+      - id: a
+        text: "It was chance: later riders show no gain, and daily checks gave luck several tries at the bar"
+        correct: true
+      - id: b
+        text: "It was a novelty gain: riders did better while the screen was new, then went back to habit"
+        mistake: novelty
+        explain: "Later entrants met the screen for the first time too, and showed no gain. The screens also match on first requests and on later ones."
+      - id: c
+        text: "It was a commuter gain: weekday riders did better, and the weekend then hid it in the average"
+        mistake: segment-story
+        explain: "Commuters on the later weekdays, counted without any weekend riders, show no clear gain ({{commuteLate.gapPp}})."
+      - id: d
+        text: "It was a real gain: the test is just too small for the later days to confirm it with certainty"
+        mistake: blames-sample
+        explain: "The test reached its planned size. Its interval tops out at {{final.hiPp}}, below the {{plan.mdePp}} it was built to find."
+    why: "The later riders are fresh data and give {{late.gapPp}}. With a check each morning, a change that does nothing turns green by day four {{fp.byFour}} of the time, and at some point in the test {{fp.daily}} of the time."
+
+  - id: q3
+    type: numeric
+    prompt: "Suppose {{tests.noEffect}} of Hustlebee's tests next year are of changes that do nothing, each run for fourteen days. How many more of them would be called a real effect if the team checks every day at the same bar and stops at the first green, instead of checking once at the end? Answer to one decimal place."
+    unit: tests
+    key: tests.extra
+    tolerance: { kind: abs, full: 0.3, half: 0.8 }
+    exhibits: [rules]
+    wrongMethods:
+      all-false: { label: "Counted every false result under daily checks, without taking off those a single check would give anyway." }
+      independent-days: { label: "Treated the fourteen checks as separate tests. Each day's total contains the days before, so the checks overlap." }
+    why: "Daily checks: {{tests.noEffect}} × {{fp.daily}} = {{tests.daily}}. One check: {{tests.noEffect}} × {{fp.once}} = {{tests.once}}. The difference is {{tests.extra}} changes that do nothing but look like they work, or do harm, in a year."
+
+  - id: q4
+    type: choice
+    prompt: "What should the team do about this screen, and about its next test?"
+    exhibits: [running, rules]
+    options:
+      - id: a
+        text: "Keep the old screen; next time fix the check days first, with a stricter bar for early ones"
+        correct: true
+      - id: b
+        text: "Keep this test going until the result turns green again; next time just wait a bit longer"
+        mistake: just-wait
+        explain: "Running until green is the same mistake with more tries. Waiting only helps if the stopping day is fixed in advance."
+      - id: c
+        text: "Launch the new screen; next time stop at the first green day too, as the bar is the same"
+        mistake: ships-the-peak
+        explain: "The bar is only right for one check. Used daily, it calls {{fp.daily}} of do-nothing changes real."
+      - id: d
+        text: "Keep the old screen; next time check daily, but stop only after two green days in a row"
+        mistake: home-made-rule
+        explain: "Two neighbouring days share most of their riders, so the second adds little. This rule still calls {{fp.twoGreen}} of do-nothing changes real."
+    why: "The full test rules out the gain it was built to find, and the new screen costs money to run. Checks on days four, seven, ten and fourteen with bars set in advance keep false results at {{fp.planned}}. On day four the bar would have been {{bar.planned}} standard errors; the result was {{early.z}}."
+
+synthesis:
+  prompt: "Give the head of rides your read in half a minute: did the new pickup screen work, what happened on day four, and how should the next test be stopped?"
+  rubric:
+    - { id: verdict, text: "Said the full test shows no gain, and gave the final gap or its interval.", weight: 2 }
+    - { id: peeking, text: Explained that checking every day at the ordinary bar gives chance many tries at a green result., weight: 3 }
+    - { id: fresh, text: Used the riders who entered after day four as fresh evidence against the early result., weight: 2 }
+    - { id: rule, text: "Proposed a stopping rule set in advance: one fixed end date, or planned checks with stricter early bars.", weight: 2 }
+    - { id: no-wait, text: "Did not propose running the test on until it turns green, or only say to wait longer.", weight: 1 }
+
+allowNumerals: ['In 30 seconds']

@@ -2,8 +2,8 @@
 
 The readout says treated listings earn {{naive.adrevLift|pct1}} more ad revenue, but treatment and
 control bid in the same auctions. Treatment took slots from control, whose sponsored clicks fell
-{{control.clicksDrop}} while its cost per click rose. Counting both arms as one market, ad revenue
-rose only {{market.adrevChange|pct1}} with half the listings treated; in the model, treating every
+{{control.clicksDrop}} while its cost per click rose. Counting both arms as one market, total ad
+revenue rose only {{market.adrevChange|pct1}} with half the listings treated; in the model, treating every
 listing adds {{world.adrevLift|pct1}}. GMV barely moved because on head queries
 {{cannibal.headPer100}} of every hundred extra sponsored clicks replace an organic click the
 listing had for free. Broad queries add real sales. Run it on broad queries only, re-test with

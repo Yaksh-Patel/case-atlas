@@ -1,8 +1,10 @@
 // Case 0008: set the approval score cut-off (POL, lending, medium).
 //
-// Story: a month of completed applications, rebuilt by the risk team with an outcome for every
-// applicant (good: repaid; bad: charged off). Outcomes for applicants below today's cut-off come
+// Story: a month of completed applications, each matched by the risk team to the outcome of past
+// applicants like it (good: repaid; bad: charged off). History below today's cut-off comes
 // from a small test group that was approved anyway, so the whole score range is known.
+// Every approved applicant is counted as taking the loan (the definitions say so), so the
+// simulator's loans are its approvals.
 //   marginal   loans just above today's cut-off go bad more often than the break-even rate
 //              (margin ÷ (margin + loss)), so the cut-off is too low.
 //   thin file  applicants with little credit history get low scores that overstate their risk:
@@ -91,7 +93,6 @@ function params(seed: number) {
 			thin: { at: 560, p: j('pd.thin', 0.12, 0.008), slope: 0.45 }
 		} as Record<Seg, { at: number; p: number; slope: number }>,
 		review: { passGood: 0.92, passBad: 0.4 },
-		takeUp: 0.66,
 		money: {
 			margin: round10(j('margin', 1_050, 30)),
 			loss: round10(j('loss', 5_400, 120)),
@@ -230,22 +231,26 @@ const AT_TWELVE = 0.55;
 function history(seed: number, p: Params) {
 	const loansPerBand: Record<string, number> = { b600: 2_300, b650: 2_100, b700: 1_600, o750: 1_400 };
 	const pd12 = (mid: number) => AT_TWELVE * pdOf(p, 'thick', mid);
-	const vint = HIST_BANDS.map((b) =>
-		QUARTERS.map((q) => {
-			const n = Math.round(loansPerBand[b.id] * 3 * (1 + 0.03 * z(seed, `vint|${b.id}|${q.id}|n`)));
-			return { n, bad: draw(seed, `vint|${b.id}|${q.id}|bad`, n, pd12(b.mid)) };
-		})
+	// One table of last year's loans (band × quarter × loan size); both history cuts roll it up,
+	// so they cannot disagree. Loan size does not change the bad rate within a band.
+	const cells = HIST_BANDS.map((b) =>
+		QUARTERS.map((q) =>
+			SIZES.map((s) => {
+				const k = `hist|${b.id}|${q.id}|${s.id}`;
+				const n = Math.round(loansPerBand[b.id] * 3 * s.share * (1 + 0.03 * z(seed, k + '|n')));
+				return { n, bad: draw(seed, k + '|bad', n, pd12(b.mid)) };
+			})
+		)
 	);
+	const add = (xs: { n: number; bad: number }[]) => xs.reduce((a, x) => ({ n: a.n + x.n, bad: a.bad + x.bad }), { n: 0, bad: 0 });
+	const vint = cells.map((qs) => qs.map((ss) => add(ss)));
 	const sizeBands = [
-		{ id: 'b600', label: '600 to 649', mid: 625 },
-		{ id: 'b650', label: '650 to 699', mid: 675 },
-		{ id: 'o700', label: '700 and over', mid: 750 }
+		{ id: 'b600', label: '600 to 649', bands: ['b600'] },
+		{ id: 'b650', label: '650 to 699', bands: ['b650'] },
+		{ id: 'o700', label: '700 and over', bands: ['b700', 'o750'] }
 	];
-	const sizes = SIZES.map((s) =>
-		sizeBands.map((b) => {
-			const n = Math.round(4 * 3 * 2_000 * s.share * (1 + 0.03 * z(seed, `size|${s.id}|${b.id}|n`)));
-			return { n, bad: draw(seed, `size|${s.id}|${b.id}|bad`, n, pd12(b.mid)) };
-		})
+	const sizes = SIZES.map((_, si) =>
+		sizeBands.map((sb) => add(HIST_BANDS.flatMap((b, bi) => (sb.bands.includes(b.id) ? cells[bi].map((ss) => ss[si]) : []))))
 	);
 	const SD = { fpd: 0.03, idFail: 0.03, flagged: 0.03, fraudLoss: 0.03 };
 	const pair = (key: string, base: number, sd: number) => ({
@@ -373,8 +378,7 @@ function build(seed: number): ModelBuild {
 		const f: Filter = { period, ...(seg ? { seg } : {}) };
 		const apps = sum(all, 'n', f);
 		const approved = sum(all, 'n', { ...f, lo: CURRENT_CUTOFF });
-		const funded = (seg ? [seg] : [...SEGS]).reduce((a, s) => a + draw(seed, `funded|${period}|${s}`, sum(all, 'n', { period, seg: s, lo: CURRENT_CUTOFF }), p.takeUp), 0);
-		return { apps, approved, funded };
+		return { apps, approved };
 	};
 	const funnelSeg = (id: string, label: string, seg?: Seg) => {
 		const b = funnelFor('before', seg);
@@ -384,8 +388,7 @@ function build(seed: number): ModelBuild {
 			label,
 			steps: [
 				{ id: 'apps', label: 'Applications completed', before: b.apps, after: a.apps },
-				{ id: 'approved', label: 'Approved', before: b.approved, after: a.approved },
-				{ id: 'funded', label: 'Loans funded', before: b.funded, after: a.funded }
+				{ id: 'approved', label: 'Approved', before: b.approved, after: a.approved }
 			]
 		};
 	};
@@ -461,6 +464,10 @@ function build(seed: number): ModelBuild {
 		'thin.approval': F(thinApprovalA, 'pct1'),
 		'thick.approval': F(thickApprovalA, 'pct1'),
 		'thin.rateLow': F(tf('b550', 'thin'), 'pct1'),
+		'thin.rateBottom': F(tf('u550', 'thin'), 'pct1'),
+		'thin.rateMid': F(tf('b600', 'thin'), 'pct1'),
+		'thick.rateBottom': F(tf('u550', 'thick'), 'pct1'),
+		'thick.rateMid': F(tf('b600', 'thick'), 'pct1'),
 		'thick.rateLow': F(tf('b550', 'thick'), 'pct1'),
 		'band.lowRate': F(lowRate, 'pct1'),
 		'band.nextRate': F(rateRow('b650'), 'pct1'),
@@ -496,8 +503,9 @@ function build(seed: number): ModelBuild {
 		const se = Math.sqrt((r.rate_thin * (1 - r.rate_thin)) / r.n_thin + (r.rate_thick * (1 - r.rate_thick)) / r.n_thick);
 		return r.rate_thick - r.rate_thin > 4 * se;
 	};
-	const vintStable = H.vint.every((qs) => qs.every((a, i) => qs.every((b, k) => k <= i || isFlat(a.bad, a.n, b.bad, b.n))));
-	const sizeFlat = H.sizeBands.every((_, k) => H.sizes.every((a, i) => H.sizes.every((b, l) => l <= i || isFlat(a[k].bad, a[k].n, b[k].bad, b[k].n))));
+	// Each figure is a sum of several capped cell draws, so (as in case 0007) flat means within 5 se.
+	const vintStable = H.vint.every((qs) => qs.every((a, i) => qs.every((b, k) => k <= i || isFlat(a.bad, a.n, b.bad, b.n, 5))));
+	const sizeFlat = H.sizeBands.every((_, k) => H.sizes.every((a, i) => H.sizes.every((b, l) => l <= i || isFlat(a[k].bad, a[k].n, b[k].bad, b[k].n, 5))));
 	const tfThickLow = thinCut.rows.find((x) => x.id === 'b600')!.values;
 	const signals: Record<string, boolean> = {
 		lowBandAboveBreakEven: lowRate >= breakEven + 0.005 && (rateRow('b650') as number) <= breakEven - 0.005,
@@ -516,7 +524,15 @@ function build(seed: number): ModelBuild {
 	eq('thin/thick table totals = population', (thinCut.total!.values.n_thick as number) + (thinCut.total!.values.n_thin as number), policy.population);
 	eq('funnel applications (this month) = population', funnelCut.segments[0].steps[0].after, policy.population);
 	eq('funnel approved (this month) = today’s approvals in the simulator', funnelCut.segments[0].steps[1].after, co.counts.tp + co.counts.fp);
-	eq('funnel thick + thin = total (funded, this month)', funnelCut.segments[1].steps[2].after + funnelCut.segments[2].steps[2].after, funnelCut.segments[0].steps[2].after);
+	eq('funnel thick + thin = total (approved, this month)', funnelCut.segments[1].steps[1].after + funnelCut.segments[2].steps[1].after, funnelCut.segments[0].steps[1].after);
+	// Both history cuts are roll-ups of one table: loans and bad loans by band agree.
+	const colSum = (t: { n: number; bad: number }[][], k: number, m: 'n' | 'bad') => t.reduce((a, r) => a + r[k][m], 0);
+	const rowSum = (r: { n: number; bad: number }[], m: 'n' | 'bad') => r.reduce((a, x) => a + x[m], 0);
+	for (const m of ['n', 'bad'] as const) {
+		eq(`history: sizes = vintages, 600 to 649 (${m})`, colSum(H.sizes, 0, m), rowSum(H.vint[0], m));
+		eq(`history: sizes = vintages, 650 to 699 (${m})`, colSum(H.sizes, 1, m), rowSum(H.vint[1], m));
+		eq(`history: sizes = vintages, 700 and over (${m})`, colSum(H.sizes, 2, m), rowSum(H.vint[2], m) + rowSum(H.vint[3], m));
+	}
 	checks.push({ name: 'the optimum is review on, counter-offers off', ok: best.combo === RV, detail: `combo ${best.combo}` });
 	// The money is counts × the brief's per-loan values, so with review on (the slider then moves
 	// thick files only) the optimum sits where the marginal bin's bad rate crosses break-even.

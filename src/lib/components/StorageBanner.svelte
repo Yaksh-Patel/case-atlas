@@ -1,9 +1,10 @@
 <script lang="ts">
 	// PRODUCT.md → First visit and empty states: storage unavailable or full.
+	let { what = 'Cases' }: { /** What still works on this page. */ what?: string } = $props();
 </script>
 
 <div class="banner" role="status" data-banner="storage">
-	<p>Progress can't be saved in this browser. Cases still work, but nothing is kept after you close the tab.</p>
+	<p>Progress can't be saved in this browser. {what} still work, but nothing is kept after you close the tab.</p>
 </div>
 
 <style>

@@ -1,7 +1,7 @@
 # Case 0009. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0009'
 slug: growth-metric-design
-version: 1
+version: 2
 title: Approvals and volume up, margin down
 type: MET
 industry: lending
@@ -30,7 +30,7 @@ definitions:
   - term: Approval rate
     text: Approved applications divided by completed applications in the quarter.
   - term: 30+ DPD at month 3
-    text: "The share of a month's new loans that are thirty or more days past due three months after funding. The earliest sign of how a vintage will repay."
+    text: "The share of a month's new loans that are thirty or more days past due three months after funding."
   - term: Score band
     text: "Each applicant's credit score puts them in a band, from A (strongest history) to E (weakest)."
 
@@ -121,7 +121,7 @@ questions:
       whole-change: { label: "Gave the actual change in margin, which also includes the fall in margin per dollar." }
       new-margin: { label: "Used this quarter's margin per dollar, which already carries the riskier mix." }
       loan-growth: { label: "Scaled by the growth in loans funded instead of principal; the new loans are smaller." }
-    why: "Volume alone should have added {{volume.only}}: last quarter's margin times the {{principal.growth}} growth in principal. Instead the margin changed by {{ram.change}}, because margin per dollar lent fell from {{marginRate.before}} to {{marginRate.after}}."
+    why: "At last quarter's margin per dollar, the extra principal would have been worth {{volume.only}}: last quarter's margin times the {{principal.growth}} growth in principal. Most of that extra principal was the band D and E loans themselves, so treat it as a ceiling: with last quarter's rules the quarter would have made {{keep.ram}}. Instead the margin changed by {{ram.change}}, because margin per dollar lent fell from {{marginRate.before}} to {{marginRate.after}}."
 
   - id: q2
     type: numeric
@@ -155,7 +155,7 @@ questions:
         text: Expected loss as a share of the quarter's new lending
         mistake: rewards-shrinking
         explain: "Approving band A only would cut it to {{bandA.lossRate}} but leave a margin of {{bandA.ram}}. It rewards turning away profitable loans."
-    why: "Risk-adjusted margin is the only one of the four that falls when a loss-making loan is approved and rises when a profitable one is. Approval rate and volume are inputs to it; expected loss is one of its costs."
+    why: "Risk-adjusted margin is the only one of the four that falls when a loss-making loan is approved and rises when a profitable one is. Approval rate and volume are inputs to it; expected loss is one of its costs. It still leaves out marketing spend, so that needs its own guardrail."
 
   - id: q4
     type: choice
@@ -176,7 +176,7 @@ questions:
         text: Applications completed each month, against target
         mistake: volume-not-risk
         explain: "It measures demand. It says nothing about whether new loans repay as forecast."
-    why: "Arrears three months in are the earliest outcome a new vintage gives. Watched by band, they show within a quarter whether the loss forecast is holding; this quarter they stepped up from {{dpd.before}} to {{dpd.after}}."
+    why: "Arrears three months in are the earliest outcome a new vintage gives. Watched by band, they show within a quarter whether the loss forecast is holding. The blended step-up this quarter, from {{dpd.before}} to {{dpd.after}}, is the riskier mix arriving, which is why the guardrail is read by band."
 
 synthesis:
   prompt: "Give the Head of Growth your recommendation as you would say it in half a minute: why did margin fall while the dashboard looked good, and how should the team be measured?"
@@ -184,7 +184,7 @@ synthesis:
     - { id: cause, text: "Named the cause: approvals widened in bands D and E, whose loans lose money after expected loss.", weight: 2 }
     - { id: north-star, text: Chose risk-adjusted margin on new loans as the north star., weight: 3 }
     - { id: guardrail, text: Added an early-arrears guardrail on new vintages to check the loss forecast., weight: 2 }
-    - { id: sized, text: "Put a number on it (the margin lost, or what volume alone should have added).", weight: 1 }
+    - { id: sized, text: "Put a number on it (the band D and E loss, or the margin with last quarter's rules).", weight: 1 }
     - { id: no-swing, text: "Did not swing to minimising loss rate or approval rate in the other direction.", weight: 2 }
 
 allowNumerals: ['30+ DPD at month 3', 'In 30 seconds', '$100']

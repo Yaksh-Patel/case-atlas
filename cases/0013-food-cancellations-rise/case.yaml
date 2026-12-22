@@ -1,7 +1,7 @@
 # Case 0013. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0013'
 slug: food-cancellations-rise
-version: 1
+version: 2
 title: Food order cancellations jumped in one city
 type: RCA
 industry: ride-food
@@ -30,7 +30,7 @@ definitions:
   - term: No courier found
     text: An order cancelled because no courier accepted the job in time. The customer is refunded and the restaurant is told to stop cooking.
   - term: Acceptance rate
-    text: Job offers accepted divided by offers sent to couriers. An order can be offered to several couriers before one accepts.
+    text: "Job offers accepted divided by offers sent to couriers. An order can be offered to several couriers before one accepts, and it is accepted once: an order nobody accepts in time is cancelled as no courier found."
   - term: Lunch
     text: "Orders placed from eleven in the morning to two in the afternoon. Every other order counts as other hours."
 
@@ -55,7 +55,7 @@ cuts:
     title: Cancellations by zone and time of day
     breaksDown: "Orders placed, orders cancelled and the cancellation rate in each of the four zones, at lunch and in other hours."
     view: table
-    caption: Shares are of all orders placed in the week. Zones are the city's four dispatch zones.
+    caption: The share is of all orders placed this week. Zones are the city's four dispatch zones.
     evidence:
       courier-pay: [1, hitRowsUp, otherRowsFlat]
       weather: [1, otherRowsFlat]
@@ -66,19 +66,19 @@ cuts:
     title: Courier offers and acceptance at lunch
     breaksDown: "Job offers sent to couriers, offers accepted and the acceptance rate, by zone at lunch and for all other hours."
     view: table
-    caption: Every offer sent to a courier counts once, so an order offered three times counts three times.
+    caption: "Every offer sent to a courier counts once, so an order offered three times counts three times. The pay plan cut the lunch boost in East and South."
     evidence:
       courier-pay: [2, hitAcceptanceDown, otherAcceptanceFlat]
-    takeaway: "Lunch acceptance in East and South fell from {{hit.accBefore}} to {{hit.accAfter}}, the week the boost there was cut. Central and North at lunch, and all other hours, held steady. Couriers stopped taking lunch jobs where the pay fell. This is the cause."
+    takeaway: "Lunch acceptance in East and South fell from {{hit.accBefore}} to {{hit.accAfter}}, the week the boost there was cut. Central and North at lunch, and all other hours, held steady. Couriers turned down more lunch offers where the pay fell, and fewer orders found one. This is the cause."
 
   - id: kitchen
     title: Restaurant prep times and pickup waits
-    breaksDown: "Average prep time, courier wait at pickup, orders ready late and restaurants online, this week against last."
-    view: tiles
-    caption: From restaurant tablets and courier pickup scans, whole city.
+    breaksDown: "Average prep time, courier wait at pickup and orders ready late, by zone at lunch and for all other hours, this week against last."
+    view: table
+    caption: From restaurant tablets and courier pickup scans. Ready late means after the time the restaurant promised.
     evidence:
       prep: [2, kitchenFlat]
-    takeaway: "Prep times ({{prep.before}} and {{prep.after}} minutes) and pickup waits did not move beyond weekly noise. Kitchens did not get slower, so they are ruled out."
+    takeaway: "Prep times and pickup waits did not move beyond weekly noise in any zone, at lunch or otherwise. At lunch in East and South, where the cancellations rose, prep took {{prep.hitBefore}} and {{prep.hitAfter}} minutes. Kitchens did not get slower, so they are ruled out."
 
   - id: weather
     title: Daily rainfall over two weeks
@@ -121,17 +121,17 @@ questions:
         text: Couriers turned down lunch jobs in East and South after the boost there was cut
         correct: true
       - id: b
-        text: Slower kitchens made couriers turn down jobs at restaurants across the city
+        text: Slower kitchens in East and South made couriers turn down lunch jobs there
         mistake: blames-kitchens
-        explain: "Prep times and pickup waits are flat, and acceptance only fell at lunch in two zones. Slow kitchens would show everywhere."
+        explain: "Prep times and pickup waits are flat in every zone, East and South at lunch included. Couriers there turned jobs down because the pay fell."
       - id: c
         text: The new Central restaurants cancel more, and their growing share lifted the rate
         mistake: mix-decoy
         explain: Central is flat and the new restaurants are a small share whose rate didn't move. The rise is at established restaurants in East and South.
       - id: d
-        text: Rain kept couriers off the road all week, so fewer took jobs across the city
+        text: Rain kept East and South couriers off the road at lunch, so fewer took jobs
         mistake: weather
-        explain: Rainfall was much the same both weeks, and acceptance held everywhere except lunch in East and South.
+        explain: "Rainfall was much the same both weeks, and rain would not stop at a zone's edge or at two o'clock. Acceptance held in East and South outside lunch."
     why: "Lunch acceptance in East and South fell from {{hit.accBefore}} to {{hit.accAfter}} the week the boost there was cut, and no-courier cancellations there rose from {{hit.ncBefore}} to {{hit.ncAfter}}. Kitchens, weather and the new restaurants are flat."
 
   - id: q3
@@ -153,14 +153,14 @@ questions:
         text: Show customers a longer delivery estimate at lunch so fewer of them cancel
         mistake: treats-symptom
         explain: Customers aren't cancelling more. The orders are cancelled because no courier takes them, which a longer estimate won't fix.
-    why: "The cut is costing about {{pay.ordersLost}} completed orders a week, all of them orders customers placed and Hustlebee then cancelled. Putting the boost back where it was cut targets the cause; then watch lunch acceptance in those two zones."
+    why: "The cut is costing about {{pay.ordersLost}} completed orders a week. At finance's {{pay.lostValue}} an order that is {{pay.lossTotal}}, against {{pay.restoreCost}} to put the boost back. Restoring it where it was cut targets the cause and pays for itself; then watch lunch acceptance in those two zones."
 
 synthesis:
   prompt: Give the city general manager your read in half a minute. What happened, why, and what should the team do this week?
   rubric:
     - { id: located, text: "Put the rise in one place: lunch hours in East and South.", weight: 2 }
     - { id: mechanism, text: "Named the mechanism: the boost cut lowered courier acceptance, so orders timed out with no courier found.", weight: 3 }
-    - { id: sized, text: "Put a number on it (basis points of the rise, or orders lost a week).", weight: 2 }
+    - { id: sized, text: "Put a number on it (basis points of the rise, or orders lost a week against the boost saved).", weight: 2 }
     - { id: ruled-out, text: "Said kitchens, weather and the new restaurants were checked and are flat.", weight: 1 }
     - { id: targeted, text: Did not propose a citywide boost or a fix aimed at restaurants or customers., weight: 2 }
 

@@ -10,7 +10,7 @@ export type Fmt =
 	| 'pp1' // pp → +0.5 pp (signed)
 	| 'rel1' // ratio → +12.0% (signed relative change)
 	| 'usd0' // $1,234
-	| 'usdc' // $3.1M, $412K (3 significant figures)
+	| 'usdc' // $1.29B, $3.1M, $412K (3 significant figures)
 	| 'idx1' // 101.3 (an index)
 	| 'text';
 
@@ -81,6 +81,7 @@ export function display(v: number | string | null | undefined, fmt: Fmt): string
 		case 'usd0':
 			return withSign('$' + group(a), r, false);
 		case 'usdc': {
+			if (a >= 1e9) return withSign('$' + trim(a / 1e9) + 'B', r, false);
 			if (a >= 1e6) return withSign('$' + trim(a / 1e6) + 'M', r, false);
 			if (a >= 1e3) return withSign('$' + trim(a / 1e3) + 'K', r, false);
 			return withSign('$' + group(a), r, false);

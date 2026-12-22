@@ -1,12 +1,13 @@
 ## In 30 seconds
 
-About {{answer}} pickups a year. The new city's {{households.new}} households get about
+About {{answer.round}} pickups a year. The new city's {{households.new}} households get about
 {{fhParcels.new}} Fernhollow parcels a year. They say they would collect {{stated.new}} from a
 locker, but pilot households collected only {{follow}} of what they said, so the real share is
 nearer {{locker.shareNew}}. The pilot's throughput on the {{banks.new}} planned banks gives
-{{bottomUp}}, within ×{{routes.ratio}} of the first route, so I'm fairly sure of the size. It works
-out at {{answer.turns}} pickups per compartment per day, well inside what a bank can handle. Don't
-plan on the survey as it stands: that says {{wrong.stated}}.
+about {{bottomUp.round}}, within ×{{routes.ratio}} of the first route. Both lean on the same pilot, so
+that shows the {{banks.new}} banks are sized to the demand, not that the pilot will repeat. It works
+out at {{answer.turns}} pickups per compartment per week, inside what a bank can handle. Don't
+plan on the survey as it stands: that says about {{wrong.statedRound}}.
 
 ## The working
 
@@ -24,16 +25,19 @@ plan on the survey as it stands: that says {{wrong.stated}}.
 |---|---|
 | Planned banks | {{banks.new}} |
 | × compartments per bank | {{compartments}} |
-| × pilot pickups per compartment per day | {{turns.pilot}} |
-| × days a year | {{days}} |
+| × pilot pickups per compartment per week | {{turns.pilot}} |
+| × weeks a year | {{weeks}} |
 | = pickups a year | {{bottomUp}} |
+
+Factors are shown rounded; each total is worked from the unrounded figures.
 
 Sanity bounds: the pilot's pickups per household, scaled to the new city, give
 {{bound.scaledPilot}}, and the estimate sits within a factor of two of it ({{bound.pilotLo}} to
-{{bound.pilotHi}}). The planned banks could handle anything from {{bound.capLo}} (half a pickup per
-compartment a day) to {{bound.capHi}} (the house maximum of two and a half).
+{{bound.pilotHi}}). The planned banks could handle anything from {{bound.capLo}} (two pickups per
+compartment a week) to {{bound.capHi}} (seven a week, one a day).
 
 ## What a strong answer avoids
 
 Taking stated intent at face value, or trimming the pilot for a launch offer that never propped it
-up: use rose after the offer ended. Lockers didn't add parcels either, so there is no growth to add.
+up: use rose after the offer ended. Fernhollow's parcels per household grew no faster with lockers than without, so there is no growth
+to add.

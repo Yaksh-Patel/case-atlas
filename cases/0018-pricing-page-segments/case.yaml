@@ -1,0 +1,210 @@
+# Case 0018. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0018'
+slug: pricing-page-segments
+version: 1
+title: The pricing page that worked for one segment
+type: EXP
+industry: saas
+difficulty: hard
+minutes: 20
+skills: [segment-effects, multiple-comparisons, experiment-readout]
+seed: 18207
+currency: USD
+company:
+  name: Tarnbeck
+  blurb: "Scheduling and job-management software for small trade and service firms, sold by the seat each month after a free trial."
+budget: 4
+periods: { before: Current page, after: New page }
+
+kpis:
+  - { id: paid, label: Paid rate, before: paid.current, after: paid.new, change: paid.change, goodWhen: up }
+  - { id: payers, label: Accounts that started paying, before: payers.current, after: payers.new, change: payers.change, goodWhen: up }
+  - { id: seats, label: Seats per paying account, before: seats.current, after: seats.new, change: seats.change, goodWhen: up }
+
+definitions:
+  - term: Paid rate
+    text: "Trial accounts that started paying within a fortnight of first opening the pricing page ÷ accounts that opened it. Each account counts once."
+  - term: Segment
+    text: "One plan and one trade, both chosen at sign-up, before the account saw either page. {{segments.count}} segments cover every account, and none overlap."
+  - term: p-value
+    text: "How often a gap at least this large would turn up by luck if the two things compared were really the same. It is shown here as a percentage. The usual bar is below five per cent."
+  - term: Gain Tarnbeck needs
+    text: "{{needed.pp}} percentage points on the overall paid rate. Finance worked out that a smaller gain wouldn't repay building and supporting the new page."
+
+hypotheses:
+  - { id: chance, text: "With so many segments looked at, one passing the usual bar is ordinary luck.", truth: true, weight: 3 }
+  - { id: flat, text: "The new page brings no overall gain large enough to be worth having.", truth: true, weight: 3 }
+  - { id: real, text: "The seat calculator suits cleaning firms on the Team plan, so the gain there is real.", truth: false, weight: 2 }
+  - { id: offset, text: "The page helps some segments and clearly harms others, and the two cancel out overall.", truth: false, weight: 2 }
+  - { id: split, text: "In the winning segment, readier accounts happened to land on the new page.", truth: false, weight: 1 }
+  - { id: fade, text: "The page worked at first and the gain faded, which hides it in the total.", truth: false, weight: 1 }
+
+cuts:
+  - id: readout
+    title: Paid rate by page
+    breaksDown: "Accounts, accounts that started paying and the paid rate on each page, over the whole test."
+    view: table
+    caption: "The gap between the pages has a range of {{paid.ciLow}} to {{paid.ciHigh}} (ninety-five per cent interval) and a p-value of {{paid.p}}."
+    evidence:
+      flat: [2, overallFlat, usefulGainRuledOut]
+    takeaway: "The gap is {{paid.change}}, and even the top of its range is below the {{needed.pp}} points Tarnbeck needs. This isn't a test that was too small to tell."
+
+  - id: segments
+    title: Paid rate by plan and trade
+    breaksDown: "Paid rate on each page and the p-value of the gap between them, for every plan and trade."
+    view: table
+    caption: Each p-value compares the two pages within one segment. None is adjusted for the number of segments.
+    evidence:
+      chance: [1, oneOfTwelveBelowBar]
+      offset: [2, noSegmentClearlyWorse]
+    takeaway: "One segment of {{segments.count}} passes the usual bar, and none is clearly worse on the new page. So nothing is being cancelled out. One pass in {{segments.count}} is what luck often gives, but this cut can't settle it."
+
+  - id: rest
+    title: Each segment's gap against everyone else's
+    breaksDown: "How far each segment's gap between the pages is from the gap in all other accounts, and the p-value of that difference."
+    view: table
+    caption: "A positive difference means the new page did better in the segment than elsewhere. The p-values aren't adjusted for the number of segments."
+    evidence:
+      chance: [2, differenceFailsCorrection]
+      real: [1, differenceFailsCorrection]
+    takeaway: "Team cleaning's gap is {{win.interDiff}} from everyone else's, with a p-value of {{win.interP}}. Allow for {{segments.count}} looks and it becomes {{win.interPc}}: no sound evidence that the segment is different."
+
+  - id: earlier
+    title: Segment results in earlier tests
+    breaksDown: "For the last six tests: segments looked at, segments with a p-value below five per cent, and how many of those did it again when the test was repeated."
+    view: table
+    caption: Tarnbeck repeated each of these tests in the segments that had passed.
+    evidence:
+      chance: [2, earlierWinsAtChanceRate, earlierWinsNotRepeated]
+    takeaway: "{{earlier.wins}} of {{earlier.looked}} segments passed, against {{earlier.expected}} expected from luck alone. None passed again on a repeat."
+
+  - id: use
+    title: What accounts did on the new page
+    breaksDown: "Accounts that used the seat calculator and opened annual prices, for Team cleaning accounts and the others."
+    view: table
+    caption: New page only. The current page has neither feature.
+    evidence:
+      real: [2, calculatorUsedAlike, annualOpenedAlike]
+    takeaway: "Team cleaning accounts used the calculator about as often as everyone else ({{win.calc}} against {{win.calcOthers}}). If the calculator suited them better, heavier use would be expected, and there is none. That takes away the reason offered. It doesn't prove the calculator can't matter more to them."
+
+  - id: before
+    title: Team cleaning accounts before the test
+    breaksDown: "Accounts on each page, and how far along their trial they were when they first opened pricing."
+    view: tiles
+    caption: Measured just before the account saw either page.
+    evidence:
+      split: [2, segmentSplitEven, segmentArmsAlike]
+    takeaway: The two groups were alike before the test. A lopsided split doesn't explain the gap.
+
+  - id: weeks
+    title: Paid rate by month of the test
+    breaksDown: Paid rate on each page for each four-week block of the test.
+    view: bars
+    caption: All accounts, by the week they first opened pricing.
+    evidence:
+      fade: [2, noFade]
+      flat: [1, everyBlockSmall]
+    takeaway: There was no clear early gain that later went away. The two pages stay close from start to finish.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "Suppose the new page changes nothing for anyone. What is the chance that at least one of the {{segments.count}} segments still shows a p-value below five per cent? Treat the segments as independent. Answer in percent, to one decimal place."
+    unit: '%'
+    key: luck.anyPct
+    tolerance: { kind: abs, full: 1, half: 3 }
+    wrongMethods:
+      added: { label: "Added five per cent for each segment. That gives the average number of false passes, not the chance of at least one." }
+      one-look: { label: "Gave the chance for a single segment, as if only one had been looked at." }
+      none-instead: { label: "Gave the chance that no segment passes. Take it away from a hundred per cent." }
+    why: "Each segment stays above the bar ninety-five times in a hundred. All {{segments.count}} do so only if that happens {{segments.count}} times over, so the chance of at least one pass is {{luck.any}}. One winner is close to a coin toss."
+
+  - id: q2
+    type: choice
+    prompt: What does the overall result tell Tarnbeck?
+    exhibits: [readout, segments]
+    options:
+      - id: a
+        text: "Any overall gain is very likely to be smaller than the one Tarnbeck needs to repay the page"
+        correct: true
+      - id: b
+        text: "The test was too small to say, so a gain big enough to repay the page is still quite likely"
+        mistake: flat-means-underpowered
+        explain: "The range tops out at {{paid.ciHigh}}, below the {{needed.pp}} points needed. The test was big enough to answer this question."
+      - id: c
+        text: "The two pages have been shown to perform exactly the same for every kind of trial account"
+        mistake: absence-as-proof
+        explain: "A flat result limits how big the effect can be overall. It doesn't prove the effect is zero, least of all in each small segment."
+      - id: d
+        text: "The page helps some segments and harms others, and those real effects cancel in the total"
+        mistake: offsetting-effects
+        explain: "No segment is clearly worse on the new page. Small ups and downs across {{segments.count}} segments are what noise looks like."
+    why: "The range on the gap is {{paid.ciLow}} to {{paid.ciHigh}}. It includes zero and leaves out {{needed.pp}} points, so the page isn't worth launching for everyone."
+
+  - id: q3
+    type: choice
+    prompt: "The Head of Growth says: \"On the Team plan it works for cleaning firms but not for plumbing firms. One has a p-value of {{win.p}}, the other {{mate.p}}.\" What is wrong with that?"
+    exhibits: [segments]
+    options:
+      - id: a
+        text: "It compares two p-values, when the test needed is on the difference between the two gaps"
+        correct: true
+      - id: b
+        text: "It compares two trades of different sizes, when the paid rates should be reweighted first"
+        mistake: reweights
+        explain: "Each gap is already measured within its own segment. Reweighting doesn't test whether the two gaps differ."
+      - id: c
+        text: "It uses a bar of five per cent, when plumbing firms would pass at a slightly looser level"
+        mistake: moves-the-bar
+        explain: "Loosening the bar until both pass only lets in more luck. It still doesn't compare the two gaps."
+      - id: d
+        text: "It leaves out the other plans, when all cleaning firms should be pooled before comparing"
+        mistake: pools-to-dodge
+        explain: "Pooling answers a different question, about cleaning firms on every plan. The claim is about two Team segments."
+    why: "The gaps are {{win.change}} and {{mate.change}}. The difference between them has a p-value of {{pair.p}}, so luck explains it easily. Passing the bar in one place and missing it in another isn't evidence that the two places differ."
+
+  - id: q4
+    type: numeric
+    prompt: "Now test the claim properly. Take the p-value for the difference between Team cleaning's gap and everyone else's, and correct it for the {{segments.count}} segments looked at by multiplying by that number. What is the corrected p-value? Answer in percent, to one decimal place."
+    unit: '%'
+    key: win.interPcPct
+    tolerance: { kind: abs, full: 1, half: 2 }
+    exhibits: [rest]
+    wrongMethods:
+      uncorrected: { label: "Left the p-value uncorrected, as if this were the only segment anyone had looked at." }
+      own-p: { label: "Corrected the p-value of the gap inside the segment. The claim is that this segment differs from the rest." }
+      plans-only: { label: "Multiplied by the number of plans. Every plan and trade was looked at, so all the segments count." }
+    why: "{{win.interP}} × {{segments.count}} is about {{win.interPc}}. A difference this large would turn up somewhere among {{segments.count}} segments quite often by luck alone."
+
+  - id: q5
+    type: choice
+    prompt: What should Tarnbeck do with the new page?
+    exhibits: [rest, use]
+    options:
+      - id: a
+        text: "Keep the current page, and test Team cleaning accounts alone if a gain there could repay it"
+        correct: true
+      - id: b
+        text: "Launch it for Team cleaning accounts only, since that is the one segment where it has worked"
+        mistake: ships-the-lucky-segment
+        explain: "After allowing for {{segments.count}} looks, nothing shows that this segment is different. Picking the best of many makes its gain look bigger than it is."
+      - id: c
+        text: "Launch it for every account, since no segment is clearly worse and one of them seems to gain"
+        mistake: no-harm-means-ship
+        explain: "The overall gain falls short of the {{needed.pp}} points needed to repay the page, even at the top of its range."
+      - id: d
+        text: "Keep this test running for all accounts until a second segment also passes the usual bar"
+        mistake: runs-until-it-wins
+        explain: "Waiting for another pass across {{segments.count}} segments, with no set end, makes a lucky one almost certain sooner or later."
+    why: "There is no overall gain worth having and no sound evidence for the segment. Team cleaning is {{win.share}} of accounts, so even its whole gap would add only about {{win.overallPp}} overall, against the {{needed.pp}} points needed. A new test with one segment, named in advance, needs no correction. It would take {{follow.total}} accounts, about {{follow.days}} days, to find a gain of {{follow.pp}} points."
+
+synthesis:
+  prompt: "Give the Head of Growth your read in half a minute: does the page work for Team cleaning firms, and what happens on Monday?"
+  rubric:
+    - { id: overall, text: "Said the overall result rules out the gain Tarnbeck needs, not only that it isn't significant.", weight: 2 }
+    - { id: looks, text: "Pointed out that one pass among so many segments is likely by luck, with a number.", weight: 3 }
+    - { id: difference, text: "Tested whether the segment differs from the rest, corrected for the number of looks.", weight: 2 }
+    - { id: next, text: "Kept the current page and offered a separate test of that one segment.", weight: 2 }
+    - { id: no-proof, text: "Did not claim the page is proven useless for cleaning firms.", weight: 1 }
+
+allowNumerals: ['In 30 seconds']

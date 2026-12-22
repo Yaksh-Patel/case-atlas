@@ -1,0 +1,181 @@
+# Case 0021. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0021'
+slug: supplier-funded-multibuy
+version: 1
+title: Was the multi-buy worth repeating?
+type: PRC
+industry: retail
+difficulty: medium
+minutes: 15
+skills: [incrementality, cannibalisation, promotion-return]
+seed: 21207
+currency: USD
+company:
+  name: Hethersedge Stores
+  blurb: A regional grocery chain of mid-sized supermarkets with a loyalty card. Suppliers often share the cost of its promotions.
+budget: 4
+periods: { before: Eight weeks before, after: Promotion weeks }
+
+kpis:
+  - { id: cartons, label: Cartons sold a week, before: week.before, after: week.after, change: week.change, goodWhen: up }
+  - { id: sales, label: Sales of the line a week, before: sales.before, after: sales.after, change: sales.change, goodWhen: up }
+  - { id: margin, label: Gross margin of the line a week, before: gm.before, after: gm.after, change: gm.change, goodWhen: up }
+
+definitions:
+  - term: Multi-buy
+    text: "A price for buying several. Here, two cartons banded together. During the deal the line was sold no other way, so every carton had the discount."
+  - term: Supplier funding
+    text: "What the supplier pays Hethersedge towards the discount: half of it, on every carton sold in the deal."
+  - term: Expected sales
+    text: "What would have sold without the deal: last year's cartons in the same weeks, raised by this year's growth over last year in the eight weeks before the deal."
+  - term: Uplift
+    text: Cartons sold in the four promotion weeks less expected sales for those weeks.
+  - term: Truly extra
+    text: "Uplift less the cartons missing in the eight weeks after the deal, and less the cartons missing from other juice lines during it."
+
+hypotheses:
+  - { id: early, text: "Regular buyers stocked up, so part of the uplift was borrowed from the weeks after.", truth: true, weight: 3 }
+  - { id: switched, text: "Shoppers switched from Hethersedge's other juice lines, so part of the uplift was moved, not added.", truth: true, weight: 3 }
+  - { id: funded, text: "The supplier's money covered the discount, so the deal cost Hethersedge nothing.", truth: false, weight: 2 }
+  - { id: loyal, text: "The deal won new shoppers whose later buying pays the discount back.", truth: false, weight: 2 }
+  - { id: season, text: The jump was the time of year; the line would have sold nearly as much anyway., truth: false, weight: 1 }
+  - { id: halo, text: "Shoppers who came for the deal filled their baskets with other goods.", truth: false, weight: 1 }
+
+cuts:
+  - id: weeks
+    title: This year against last year
+    breaksDown: "Cartons of the line sold in the eight weeks before the deal and in its four weeks, this year and last."
+    view: table
+    caption: All stores. There was no deal on the line in these weeks last year.
+    evidence:
+      season: [2, seasonTooSmall]
+    takeaway: "Last year the line sold {{line.season|pct1}} more a week in these four weeks than in the eight before, with no deal. So part of the jump was due anyway, but only a small part: expected sales were {{units.base}} cartons and {{units.sold}} were sold."
+
+  - id: after
+    title: The eight weeks after the deal
+    breaksDown: "Cartons of the line expected and sold after the deal ended, two weeks at a time."
+    view: table
+    caption: Expected is last year's same weeks raised by this year's growth.
+    evidence:
+      early: [2, dipAfter, dipFades]
+    takeaway: "Sales ran {{units.dipPct}} below expected over the eight weeks, worst at first and still a little short at the end. {{units.pulled}} cartons of the uplift were later sales made early. The dip may not be over, so the truly extra figure may be a little high."
+
+  - id: range
+    title: Other juice lines during the deal
+    breaksDown: "Cartons expected and sold in the four promotion weeks, for Hethersedge's other juice lines."
+    view: table
+    caption: "Expected is built the same way, line by line."
+    evidence:
+      switched: [2, otherJuiceDown]
+    takeaway: "Every other juice line sold less than expected, {{units.switched}} cartons in all. Those sales moved to the deal, where they earned less."
+
+  - id: shoppers
+    title: Who bought the deal
+    breaksDown: "Cartons and shoppers in the promotion weeks by what the shopper bought before, and how many bought the line again."
+    view: table
+    caption: "Shoppers are matched by loyalty or payment card. After means the eight weeks after the deal."
+    evidence:
+      loyal: [2, fewNewReturn]
+      switched: [1, manySwitchers]
+    takeaway: "{{buyers.new}} shoppers were new to juice at Hethersedge, and {{buyers.newRate}} of them came back. At {{new.worth}} each that is {{ran.newMoney}}, far less than the {{funding.chain}} Hethersedge gave away."
+
+  - id: funding
+    title: Who paid for the discount
+    breaksDown: "The discount in dollars and who paid it, on the cartons expected anyway and on those above."
+    view: table
+    caption: The four promotion weeks. The supplier paid half on every carton.
+    evidence:
+      funded: [2, chainPaysHalf]
+    takeaway: "Hethersedge paid {{funding.chain}} itself. {{funding.baseShare}} of the discount went on cartons expected to sell at full price."
+
+  - id: regulars
+    title: What regular buyers bought
+    breaksDown: "Cartons per shopper a week, for those who already bought the line, by how often they buy it."
+    view: bars
+    caption: Shoppers who bought the line before the deal. Base is shoppers.
+    evidence:
+      early: [1, regularsBoughtMore]
+    takeaway: "Regular buyers of every kind took home far more than usual. That fits stocking up, but they might also have drunk more. Only the weeks after can tell."
+
+  - id: basket
+    title: The rest of the basket
+    breaksDown: "Other items and other spending in baskets with the line, and baskets per store."
+    view: tiles
+    caption: "Averages, juice left out of items and spending."
+    evidence:
+      halo: [2, basketsFlat]
+    takeaway: Baskets with the deal held no more of anything else than before, and stores were no busier. There is no gain hiding elsewhere in the shop.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "What was the uplift: cartons sold in the four promotion weeks less expected sales? For expected sales, take last year's cartons in the same four weeks and raise them by this year's growth over last year in the eight weeks before. Answer in cartons."
+    unit: cartons
+    key: units.uplift
+    tolerance: { kind: rel, full: 0.02, half: 0.04 }
+    exhibits: [weeks]
+    wrongMethods:
+      no-season: { label: "Compared with the eight weeks before, which are a quieter time of year for the line." }
+      no-growth: { label: "Used last year's cartons as they were, without this year's growth." }
+      all-sales: { label: Counted every carton sold in the promotion as uplift. }
+    why: "Last year's four weeks raised by {{line.growth|pct1}} give {{units.base}} expected cartons. The deal sold {{units.sold}}, so the uplift is {{units.uplift}}."
+
+  - id: q2
+    type: numeric
+    prompt: "What percentage of that uplift was truly extra: neither missing from the eight weeks after, nor missing from other juice lines during the deal? Answer in percent, to one decimal place."
+    unit: '%'
+    key: units.extraPct
+    tolerance: { kind: abs, full: 1.5, half: 4 }
+    exhibits: [weeks, after, range]
+    wrongMethods:
+      no-dip: { label: "Left out the cartons bought early, which show up as the dip after the deal." }
+      no-switch: { label: "Left out the cartons that came from Hethersedge's other juice lines." }
+      of-all-sales: { label: "Divided by every carton sold in the deal, not by the uplift." }
+    why: "Of {{units.uplift}} cartons of uplift, {{units.pulled}} were bought early and {{units.switched}} came from other juice lines. That leaves {{units.extra}}, or {{units.extraShare}}."
+
+  - id: q3
+    type: policy
+    prompt: "Set the discount for a repeat next quarter: four weeks, banded pairs, and the supplier again pays half. Aim for the most profit against running no deal. The tiles show each gain and cost, using how shoppers responded to past juice deals; the net is revealed when you lock in. The slider starts at the deal that ran."
+    slider: { label: Discount on each carton, unit: "% off the shelf price", valueText: "Take {value}% off every carton" }
+    readout: "**{price}** a carton · **{volume}** cartons sold · **{extra}** truly extra · {displaced} would have sold anyway, later or as another juice"
+    rows: { gain: Gained, cost: Given up }
+    per: for the whole deal
+    components:
+      - { id: uplift, label: "Uplift, at full margin", unit: cartons }
+      - { id: pulled, label: Bought early, unit: cartons }
+      - { id: switched, label: Switched from other juice, unit: cartons }
+      - { id: discount, label: Hethersedge's half of the discount, unit: cartons }
+      - { id: newcomers, label: New shoppers who come back, unit: shoppers }
+    why: "The most profitable depth is {{best.depth}}% off, worth {{best.net}}. The deal that ran lost {{ran.loss}}."
+
+  - id: q4
+    type: choice
+    prompt: Why does the most profitable discount sit below the one that ran?
+    options:
+      - id: a
+        text: "A deeper cut is paid on every carton, and most cartons it adds are borrowed or switched"
+        correct: true
+      - id: b
+        text: "A deeper cut sells fewer cartons, as shoppers take a very low price for poor quality"
+        mistake: volume-falls-with-price
+        explain: "Cartons sold rise at every step of the slider. Selling more is not the problem; what each step costs is."
+      - id: c
+        text: "A deeper cut takes the price below what a carton costs, so each sale is made at a loss"
+        mistake: below-cost
+        explain: "At {{ran.depth}}% off a carton sold for {{price.deal}}, and it costs Hethersedge {{price.cost}}. Each sale still made money."
+      - id: d
+        text: "A deeper cut leaves Hethersedge a bigger share of the discount than the supplier pays"
+        mistake: funding-runs-out
+        explain: "The split is half and half at every depth. Hethersedge's half grows in dollars, not as a share."
+    why: "Going from {{best.depth}}% to {{ran.depth}}% off adds {{step.extraMoney}} of margin on truly extra cartons, but costs Hethersedge {{step.discount}} more in discount, because it is paid on every carton."
+
+synthesis:
+  prompt: "Tell the category manager in half a minute whether the multi-buy paid, why its sales looked so good, and what to run next quarter."
+  rubric:
+    - { id: verdict, text: "Said the deal lost money for Hethersedge as a whole, with a number.", weight: 2 }
+    - { id: extra, text: "Separated truly extra cartons from those bought early and those switched from other juice.", weight: 3 }
+    - { id: season, text: "Measured the uplift against the time of year, not against the weeks just before.", weight: 1 }
+    - { id: depth, text: Recommended a shallower discount and said why the deeper one doesn't pay., weight: 2 }
+    - { id: not-free, text: "Did not treat the supplier's payment, or the new shoppers, as covering the cost.", weight: 2 }
+
+allowNumerals: ['In 30 seconds']

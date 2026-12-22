@@ -16,7 +16,8 @@ function factMatches(facts: Record<string, Fact>, name: string | undefined, valu
 
 /** Which type-specific export a case type requires, and that it is there. */
 export function requiredExports(spec: CaseSpec, build: ModelBuild, fail: Fail) {
-	if (spec.type === 'EXP' && Object.keys(build.experiments ?? {}).length === 0) fail('an EXP case must export at least one experiment');
+	if (spec.type === 'EXP' && ![build.experiments, build.plans, build.did].some((x) => Object.keys(x ?? {}).length > 0))
+		fail('an EXP case must export at least one experiment (or a plan, or a difference-in-differences reading)');
 	if (spec.type === 'MET' && !build.metrics) fail('a MET case must export its metric tree (metrics)');
 	if (spec.type === 'SIZ' && !build.sizing) fail('a SIZ case must export its sizing routes (sizing)');
 }

@@ -29,6 +29,7 @@ describe('format', () => {
 		expect(display(0.139, 'rel1')).toBe('+13.9%');
 		expect(display(912652, 'int')).toBe('912,652');
 		expect(display(10_512_345, 'usdc')).toBe('$10.5M');
+		expect(display(1_290_400_000, 'usdc')).toBe('$1.29B');
 		expect(display(462_801, 'usdc')).toBe('$463K');
 		expect(display(null, 'int')).toBe('—');
 	});

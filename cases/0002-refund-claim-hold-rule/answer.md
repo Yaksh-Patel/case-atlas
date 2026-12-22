@@ -1,9 +1,9 @@
 ## In 30 seconds
 
 Claims rose {{claims.growth}}, and order growth explains only {{rise.fromOrders}} of the
-{{claims.extra}} extra claims. Two things drive the rest. A ring of linked new accounts files
+{{claims.extra}} extra claims. Two things drive the rest. A ring of linked accounts files
 {{linked.claimShare}} of claims but {{linked.abuseShare}} of the abuse, priced just under the
-{{gate.current}} gate. And new sellers' thin listings draw real complaints: {{few.genuineShare}} of
+{{gate.current}} gate. And thinly photographed listings draw real complaints: {{few.genuineShare}} of
 their claims are genuine. Hold claims scoring {{policy.bestThreshold}} or more and refund buyers of
 two years or more at once: that nets {{policy.bestNet}} a month, against {{policy.currentNet}} for
 today's rule. Don't lower the gate; at that threshold it would cost {{policy.gateCostAtBest}} a

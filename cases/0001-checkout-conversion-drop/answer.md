@@ -1,9 +1,10 @@
 ## In 30 seconds
 
-Conversion fell {{decomp.totalBps}}, but most of that isn't a problem. About {{decomp.mixShare}} of
+Conversion fell {{decomp.totalBps}}, but most of that isn't a problem. {{decomp.mixShare}} of
 it ({{decomp.mixBps}}) is mix: the Android campaign grew Android's share of checkout from
-{{android.shareBefore}} to {{android.shareAfter}}, and Android has always converted lowest. Those
-are extra orders, not lost ones. The real problem is the rest, {{decomp.rateBps}}: on the new
+{{android.shareBefore}} to {{android.shareAfter}}, and Android converts lowest. Those
+are extra orders, not lost ones (taking the campaign's orders as extra, not pulled forward from
+next week). The real problem is the rest, {{decomp.rateBps}}: on the new
 Android build, 3-D Secure challenges time out {{gateway.rateNew}} of the time against
 {{gateway.rateOld}} on the old build. That cost about {{regression.ordersLost}} orders and
 {{regression.gmvLost}} of GMV this week; {{regression.highTierShare}} of those orders were baskets

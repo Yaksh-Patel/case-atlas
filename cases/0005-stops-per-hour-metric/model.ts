@@ -329,6 +329,7 @@ function build(seed: number): ModelBuild {
 	// ── facts
 	const rel = (a: number, b: number) => a / b - 1;
 	const F = (value: number | string, format: Fact['format']): Fact => ({ value, format });
+	const band = (x: { sd: number }) => 4 * Math.SQRT2 * x.sd;
 	const u30 = (per: Period) => failShare({ band: 'u30' }, per);
 	const facts: Record<string, Fact> = {
 		'sph.before': F(net.before.sph, 'idx1'),
@@ -345,6 +346,10 @@ function build(seed: number): ModelBuild {
 		'parcels.after': F(net.after.parcels, 'int'),
 		'parcels.growth': F(rel(net.after.parcels, net.before.parcels), 'rel1'),
 		'hours.growth': F(rel(net.after.hours, net.before.hours), 'rel1'),
+		// The widest move between two ordinary months: the same band the flat signal tests against.
+		'noise.planStops': F(`${band(S.planStops).toFixed(1)} stops`, 'text'),
+		'noise.drive': F(`${band(S.drive).toFixed(1)} minutes`, 'text'),
+		'noise.km': F(`${band(S.km).toFixed(1)} km`, 'text'),
 		'goal.before': F(net.before.goal, 'idx1'),
 		'goal.after': F(net.after.goal, 'idx1'),
 		'goal.change': F(rel(net.after.goal, net.before.goal), 'rel1'),
@@ -377,7 +382,7 @@ function build(seed: number): ModelBuild {
 	// ── signals
 	const shareUp = (f: Filter) => isDown(notDelivered(all, { ...f, period: 'after' }), firstStopsA, notDelivered(all, { ...f, period: 'before' }), firstStopsB);
 	const shareFlat = (f: Filter) => isFlat(notDelivered(all, { ...f, period: 'before' }), firstStopsB, notDelivered(all, { ...f, period: 'after' }), firstStopsA);
-	const pairFlat = (x: { before: number; after: number; sd: number }) => Math.abs(x.after - x.before) <= 4 * Math.SQRT2 * x.sd;
+	const pairFlat = (x: { before: number; after: number; sd: number }) => Math.abs(x.after - x.before) <= band(x);
 	const wasInB = sum(all, 'wasIn', B);
 	const wasInA = sum(all, 'wasIn', A);
 	const failB = notDelivered(all, B);

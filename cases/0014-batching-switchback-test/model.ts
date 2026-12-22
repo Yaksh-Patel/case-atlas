@@ -90,7 +90,7 @@ function params(seed: number) {
 		dayEff: [1.0, 1.005, 1.0, 0.995, 0.99, 0.985, 0.99],
 		completion: j('completion', 0.955, 0.006),
 		lift: { rush: j('lift.rush', 0.07, 0.006), off: j('lift.off', 0.05, 0.006) },
-		carry: j('carry', 0.35, 0.025),
+		carry: j('carry', 0.13, 0.015),
 		late0: [0.085, 0.088, 0.09, 0.1, 0.135, 0.14, 0.095, 0.09, 0.092, 0.1, 0.13, 0.145, 0.138, 0.105, 0.098, 0.095],
 		lateEff: { rush: 0.024, off: -0.018 },
 		onlinePerOrder: j('onlinePerOrder', 0.42, 0.02)
@@ -414,6 +414,25 @@ function build(seed: number): ModelBuild {
 	const lateDiffRush = lateRate(rush(T)) - lateRate(rush(C));
 	const lateDiffAll = lateRate(T) - lateRate(C);
 	const lateDiffOff = lateRate(off(T)) - lateRate(off(C));
+	// Did the carry-over reach lateness? Compare control blocks after a batching block with other
+	// control blocks hour for hour (the first hour of the day never follows batching), weighting
+	// each hour by the after-batching blocks' deliveries.
+	const lateCarry = (() => {
+		let n = 0;
+		let after = 0;
+		let clean = 0;
+		for (const hour of HOURS) {
+			const a = groups['c-after-t'].filter((b) => b.hour === hour);
+			const c = groups['c-after-c'].filter((b) => b.hour === hour);
+			if (!a.length || !c.length) continue;
+			const w = sumOf(a, 'delivered');
+			n += w;
+			after += sumOf(a, 'late');
+			clean += w * lateRate(c);
+		}
+		return { after: after / n, clean: clean / n };
+	})();
+	const checks0: ModelCheck[] = [];
 	const facts: Record<string, Fact> = {
 		'exp.blocks': F(test.length, 'int'),
 		'exp.blocksPerArm': F(C.length, 'int'),
@@ -452,10 +471,13 @@ function build(seed: number): ModelBuild {
 		'comp.batching': F(sumOf(T, 'delivered') / sumOf(T, 'orders'), 'pct1'),
 		'comp.diffPp': F(100 * (sumOf(T, 'delivered') / sumOf(T, 'orders') - sumOf(C, 'delivered') / sumOf(C, 'orders')), 'pp1'),
 		'control.vsPre': F(controlVsPre, 'rel1'),
-		'control.washVsPre': F(controlWashVsPre, 'rel1')
+		'control.washVsPre': F(controlWashVsPre, 'rel1'),
+		'lateCarry.after': F(lateCarry.after, 'pct1'),
+		'lateCarry.clean': F(lateCarry.clean, 'pct1')
 	};
 
 	// ── signals
+	checks0.push({ name: 'hour for hour, control blocks after batching are no later than other control blocks (within 0.8 pp)', ok: Math.abs(lateCarry.after - lateCarry.clean) <= 0.008, detail: `${(100 * lateCarry.after).toFixed(2)} vs ${(100 * lateCarry.clean).toFixed(2)}` });
 	const ratioRow = (bs: Block[]) => vMean(bs, 'v1') / vMean(bs, 'v2');
 	const zOrders = (f: (b: Block) => boolean) => {
 		const r = compareArms('mean', statsOf(C.filter(f).map((b) => b.orders)), statsOf(T.filter(f).map((b) => b.orders)));
@@ -466,7 +488,7 @@ function build(seed: number): ModelBuild {
 	const w2Lift = liftOf(C.filter((b) => b.week === 2), T.filter((b) => b.week === 2));
 	const signals: Record<string, boolean> = {
 		lateAllUnderGuard: Math.abs(lateDiffAll) < GUARD,
-		carryDip: ratioRow(groups['c-after-t']) <= 0.8,
+		carryDip: ratioRow(groups['c-after-t']) <= 0.92,
 		cleanWindows: (['c-after-c', 't-after-c', 't-after-t'] as const).every((g) => Math.abs(ratioRow(groups[g]) - 1) <= 0.03),
 		rushLateUp: lateDiffRush >= 1.5 * GUARD && (['lunch', 'dinner'] as const).every((pt) => lateRate(T.filter((b) => b.part === pt)) - lateRate(C.filter((b) => b.part === pt)) >= GUARD),
 		offPeakLateNotUp: lateDiffOff <= 0,
@@ -479,13 +501,13 @@ function build(seed: number): ModelBuild {
 	};
 
 	// ── checks (CONTENT.md §6, EXP; the experiment export itself is checked by the validator)
-	const checks: ModelCheck[] = [];
+	const checks: ModelCheck[] = [...checks0];
 	checks.push({ name: 'balanced schedule: equal blocks per arm', ok: C.length === T.length && C.length === (DAYS * HOURS.length) / 2 });
 	checks.push({ name: 'naive readout is significant (p < 0.001)', ok: dph.result.p < 0.001, detail: dph.result.p.toExponential(2) });
 	checks.push({ name: 'washout lift is significant (p < 0.001)', ok: wash.result.p < 0.001, detail: wash.result.p.toExponential(2) });
 	checks.push({
-		name: 'carry-over inflates the naive lift by at least five points',
-		ok: dph.result.lift - wash.result.lift >= 0.05,
+		name: 'carry-over inflates the naive lift by at least a point and a half, and by a quarter of the true gain',
+		ok: dph.result.lift - wash.result.lift >= 0.015 && dph.result.lift >= 1.25 * wash.result.lift,
 		detail: `${(100 * dph.result.lift).toFixed(2)} vs ${(100 * wash.result.lift).toFixed(2)}`
 	});
 	checks.push({
@@ -493,7 +515,7 @@ function build(seed: number): ModelBuild {
 		ok: Math.abs(wash.result.lift - trueLift) <= 0.01,
 		detail: `${(100 * wash.result.lift).toFixed(2)} vs ${(100 * trueLift).toFixed(2)}`
 	});
-	checks.push({ name: 'control arm shift against the pre-period is computed: control runs below the week before', ok: controlVsPre <= -0.03, detail: (100 * controlVsPre).toFixed(2) });
+	checks.push({ name: 'control arm shift against the pre-period is computed: control runs below the week before', ok: controlVsPre <= -0.012, detail: (100 * controlVsPre).toFixed(2) });
 	checks.push({ name: 'washed-out control matches the week before (within 2%)', ok: Math.abs(controlWashVsPre) <= 0.02, detail: (100 * controlWashVsPre).toFixed(2) });
 	checks.push({ name: 'readout deliveries = sum of blocks', ok: readoutCut.total!.values.delivered === sumOf(test, 'delivered') });
 	checks.push({ name: 'late table total = readout late deliveries', ok: (peaksCut.total!.values.lateC as number) + (peaksCut.total!.values.lateT as number) === sumOf(test, 'late') });

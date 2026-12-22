@@ -31,6 +31,7 @@
 		fmtMoneyChange,
 		isSetting,
 		outcomeAt,
+		readoutParts,
 		settingText,
 		sliderText,
 		type PolicyData,
@@ -58,7 +59,7 @@
 	const today = $derived(p.outcomes[p.current.combo][p.current.stop]);
 	const pos = (stop: number) => (n > 1 ? stop / (n - 1) : 0);
 	const money = (v: number) => fmtMoney(v, p.moneyFormat);
-	const pct1 = (v: number) => display(v, 'pct1');
+	const readout = $derived(readoutParts(p, mine));
 	const int = (v: number) => Math.round(v).toLocaleString('en-US');
 
 	// ── Changing the setting ──
@@ -180,7 +181,7 @@
 	const rows = $derived(
 		(['gain', 'cost'] as const).map((kind) => ({
 			kind,
-			label: kind === 'gain' ? 'Saved' : 'Spent',
+			label: p.rows[kind],
 			segs: p.components.flatMap((c, i) => (c.kind === kind ? [{ i, width: (100 * Math.abs(o.money[i])) / scale }] : []))
 		}))
 	);
@@ -213,8 +214,12 @@
 	const path = (combo: number) => curve(combo).map((v, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)} ${ys(v).toFixed(1)}`).join(' ');
 	const band = $derived(p.bands[best.combo] ?? []);
 	const half = $derived((W - L - R) / Math.max(1, n - 1) / 2);
-	// A periodic label closer than one step to the last stop would collide with it, so it is skipped
-	const every = $derived(labelEvery(n, W - L - R, 30));
+	// Labels are as wide as their text ("18.0%" takes more room than "50"). The two end labels run
+	// inwards from the plot's edges, so one that would touch either of them is skipped.
+	const xLabelPx = $derived(Math.max(...p.slider.stops.map((s) => s.text.length)) * 7.2);
+	const every = $derived(labelEvery(n, W - L - R, xLabelPx + 10));
+	const showLabel = (i: number) =>
+		i === 0 || i === n - 1 || (i % every === 0 && xs(i) - xs(0) >= xLabelPx * 1.5 + 6 && xs(n - 1) - xs(i) >= xLabelPx * 1.5 + 6);
 	const togglesDiffer = $derived(best.combo !== myCombo);
 	// The curve's numbers as a table (DESIGN.md §4: the hidden one and "View as table" share it).
 	const curveTable = $derived<ViewTable>({
@@ -231,9 +236,9 @@
 			}))
 		}
 	});
-	const curveCaption = $derived(`Net a month at each ${p.slider.label.toLowerCase()}`);
+	const curveCaption = $derived(`Net ${p.per} at each ${p.slider.label.toLowerCase()}`);
 	const curveLabel = $derived(
-		`Net value a month across the slider. Best: ${money(best.net)}, ${settingText(p, bestSetting(p))}. Today: ${money(p.current.net)}. Yours: ${money(o.net)}.`
+		`Net value ${p.per} across the slider. Best: ${money(best.net)}, ${settingText(p, bestSetting(p))}. Today: ${money(p.current.net)}. Yours: ${money(o.net)}.`
 	);
 </script>
 
@@ -285,8 +290,7 @@
 				{/each}
 			</p>
 			<p class="readout" data-policy-readout>
-				Holds <strong>{int(o.tp + o.fp)}</strong> of {int(p.population)} · <strong>{pct1(o.precision)}</strong> abusive · catches
-				<strong>{pct1(o.recall)}</strong> of abuse
+				{#each readout as part, i (i)}{#if part.strong}<strong>{part.text}</strong>{:else}{part.text}{/if}{/each}
 			</p>
 			{#if p.toggles.length}
 				<div class="toggles">
@@ -314,7 +318,7 @@
 		<div class="reveal" data-policy-reveal>
 			<p class="yours">Your rule <strong>{settingText(p, mine)}</strong></p>
 			<p class="netline">
-				<span class="nl">Net a month</span>
+				<span class="nl">Net {p.per}</span>
 				<strong class="nv" data-policy-net><CountUp value={o.net} format={money} delay={600} /></strong>
 				<span class="vs">best {money(best.net)} · today {money(p.current.net)}</span>
 			</p>
@@ -343,7 +347,7 @@
 						{/each}
 						{#if yt[0] < 0 && yt[2] > 0}<line class="grid zero" x1={L} x2={W - R} y1={ys(0)} y2={ys(0)} />{/if}
 						{#each p.slider.stops as s, i (i)}
-							{#if (i % every === 0 && n - 1 - i >= every) || i === n - 1}
+							{#if showLabel(i)}
 								<text class="xlab" x={xs(i)} y={H - 8} text-anchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{s.text}</text>
 							{/if}
 						{/each}

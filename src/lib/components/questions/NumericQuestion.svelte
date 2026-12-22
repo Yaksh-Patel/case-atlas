@@ -5,7 +5,7 @@
 	// scored as wrong. Locked: your answer, then a number line with the half and full tolerance
 	// bands, the key and your marker.
 	import type { LockedAnswer } from '#lib/progress/types.ts';
-	import { band, fmtNumber, keyWithUnit, lineDomain, toggleSign, verdictKind, withUnit, type NumericQ } from '#lib/questions/logic.ts';
+	import { band, fmtNumber, keyWithUnit, lineDomain, toggleSign, verdictKind, withUnit, type NumericSpec } from '#lib/questions/logic.ts';
 	import type { Tolerance } from '#lib/case-kit/scoring.ts';
 
 	let {
@@ -16,7 +16,7 @@
 		ondraft,
 		onsubmit
 	}: {
-		q: NumericQ;
+		q: NumericSpec;
 		draft?: string;
 		locked?: LockedAnswer;
 		error?: string | null;

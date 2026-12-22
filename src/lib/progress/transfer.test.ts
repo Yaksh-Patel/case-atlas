@@ -16,7 +16,8 @@ const file = toExport(
 			}
 		},
 		history: {},
-		activity: { '2026-12-13': { completed: 1, started: 1 } }
+		activity: { '2026-12-13': { completed: 1, started: 1 } },
+		drills: { mix: { attempts: 3, right: 2, lastAt: NOW } }
 	},
 	NOW
 );

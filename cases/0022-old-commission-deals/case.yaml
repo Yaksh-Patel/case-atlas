@@ -1,0 +1,178 @@
+# Case 0022. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0022'
+slug: old-commission-deals
+version: 1
+title: Should the old commission deals end?
+type: PRC
+industry: ride-food
+difficulty: medium
+minutes: 15
+skills: [volume-response, break-even, carve-outs]
+seed: 22207
+currency: USD
+company:
+  name: Hustlebee
+  blurb: A two-sided app for rides and restaurant food delivery in mid-sized cities. Restaurants pay it a commission on every food order.
+budget: 4
+periods: { before: Before the change, after: After the change }
+
+kpis:
+  - { id: region, label: All food orders in the trial region, before: region.before, after: region.after, change: region.growth, goodWhen: up }
+  - { id: old, label: Orders at old-deal restaurants, before: old.before, after: old.after, change: old.growth, goodWhen: up }
+  - { id: share, label: Share of orders at standard-rate restaurants, before: std.shareBefore, after: std.shareAfter, change: std.sharePp, goodWhen: up }
+
+definitions:
+  - term: Commission
+    text: "The share of the food bill a restaurant pays Hustlebee on each order. The standard rate is {{rate.standard}}; old deals pay {{rate.old}}. The trial's in-between rate was {{rate.mid}}."
+  - term: Before and after the change
+    text: "Monthly orders in June, the last month on the old rate, and in September, the third month on the new rates. A restaurant that left the app counts as zero orders."
+  - term: Strong and weak areas
+    text: "In a strong area Hustlebee carries more than half of all food delivery orders. In a weak area it carries less, and most orders go through other apps."
+  - term: Moved orders
+    text: "Lost orders whose customers ordered from a standard-rate restaurant on Hustlebee instead."
+  - term: Earnings
+    text: "Commission minus the cost of serving orders ({{cost.serve100}} per hundred orders for card fees, support and refunds). Delivery fees cover courier pay."
+
+hypotheses:
+  - { id: weakchains, text: "Chains in weak areas lose far more of their orders than other restaurants, because most of their delivery trade is elsewhere and they can walk away.", truth: true, weight: 3 }
+  - { id: moves, text: "Part of the lost trade stays on Hustlebee: where similar restaurants are nearby, customers order from them instead.", truth: true, weight: 3 }
+  - { id: uniform, text: "Restaurants of every type react about alike, so the trial's averages fit the old deals elsewhere.", truth: false, weight: 2 }
+  - { id: fragile, text: "Small independents can't absorb a higher commission and are the first to go.", truth: false, weight: 1 }
+  - { id: demand, text: "Fewer people in the trial region wanted food delivery over the summer, whatever the commission.", truth: false, weight: 1 }
+  - { id: service, text: "Slower or later deliveries in the trial region put customers off.", truth: false, weight: 1 }
+
+cuts:
+  - id: types
+    title: Trial orders by restaurant type
+    breaksDown: "Monthly orders before and after the change, the share kept and the number of restaurants at each trial rate, for independents and chains in strong and weak areas."
+    view: table
+    caption: Every old-deal restaurant in the trial region, split at random between the two rates.
+    evidence:
+      weakchains: [2, weakChainsLoseMost]
+      uniform: [2, responseDiffers]
+      fragile: [2, independentsHold]
+    takeaway: "Chains in weak areas lost {{chainWeak.midLost}} of their orders even at the in-between rate, and {{chainWeak.stdLost}} at the standard one. The other types lost {{chainStrong.midLost}} at most at the in-between rate, but up to {{chainStrong.stdLost}} at the standard one: their losses speed up as the rate rises."
+
+  - id: switched
+    title: Where the lost orders went
+    breaksDown: "For each restaurant type: similar restaurants within delivery range, orders lost, and how many of those moved to another restaurant on Hustlebee."
+    view: table
+    caption: Both trial rates together, from what the same customers ordered in September.
+    evidence:
+      moves: [2, lostOrdersStay]
+      weakchains: [1, weakChainsFewSubstitutes]
+    takeaway: "In all, {{avg.moved}} of lost orders stayed on Hustlebee, at the full commission. For independents in strong areas, with {{strongInd.similar}} similar restaurants nearby, it was {{indStrong.moved}}; for chains in weak areas, with {{weakChain.similar}}, only {{chainWeak.moved}}."
+
+  - id: size
+    title: Orders per restaurant, independents and chains
+    breaksDown: Average monthly orders at an old-deal restaurant before and after the change.
+    view: bars
+    caption: Trial region, both rates together. Restaurants that left are included with zero orders. Base is restaurants.
+    evidence:
+      fragile: [2, independentsBeatChains]
+      uniform: [1, independentsBeatChains]
+    takeaway: "Independents kept {{ind.kept}} of their orders and chains {{chain.kept}}. Small restaurants are not the ones losing most. But this view blames chains as a whole, when chains in strong areas behaved much more like independents."
+
+  - id: book
+    title: Old deals still running, by restaurant type
+    breaksDown: "Restaurants and monthly orders on old deals in the other regions, and each type's share of old-deal orders there and in the trial region."
+    view: table
+    caption: Current month for the other regions; June for the trial region.
+    evidence:
+      uniform: [1, trialMixDiffers]
+    takeaway: "Chains in weak areas were {{weakChain.trialShare}} of trial orders but are {{weakChain.bookShare}} of old-deal orders in the other regions. The trial's average understates what would be lost there."
+
+  - id: visits
+    title: Food app visits by month
+    breaksDown: "People opening the food section of the app each month, in the trial region and in the other regions."
+    view: trend
+    caption: "Index, with a hundred as a typical month in each area. The change took effect on the first of July."
+    evidence:
+      demand: [2, visitsTrackOthers]
+    takeaway: "Visits in the trial region moved with the other regions through the summer. Demand did not drop when the commission rose."
+
+  - id: service
+    title: Delivery service in the trial region
+    breaksDown: "Delivery time, late orders and courier offers accepted, before and after the change."
+    view: tiles
+    caption: June and September, all restaurants in the region.
+    evidence:
+      service: [2, serviceFlat]
+    takeaway: Delivery was as fast and as punctual in September as in June. Service doesn't explain the lost orders.
+
+questions:
+  - id: q1
+    type: numeric
+    prompt: "In the trial region, total food orders fell by {{region.fall}}. Over the same time, standard-rate restaurants went from {{std.shareBefore}} of those orders to {{std.shareAfter}}. By what percentage did their own orders change? Answer in percent, negative for a fall, to one decimal place."
+    unit: '%'
+    key: std.growthPct
+    tolerance: { kind: abs, full: 0.3, half: 0.7 }
+    wrongMethods:
+      share-growth: { label: "Divided the new share by the old one and stopped. That ignores the smaller total." }
+      share-points: { label: "Gave the change in share, in percentage points, as if it were growth in orders." }
+      follows-total: { label: Assumed their orders fell along with the total. }
+    why: "Orders are share times total, so their growth is {{std.shareAfter}} × (100% − {{region.fall}}) ÷ {{std.shareBefore}} − 100% = about {{std.growth}} (exactly, from the counts: {{std.before}} to {{std.after}}). Part of the gain in share is real growth; the rest is only the total shrinking around them."
+
+  - id: q2
+    type: choice
+    prompt: What does the trial say about how old-deal restaurants respond to a higher commission?
+    exhibits: [types, visits]
+    options:
+      - id: a
+        text: "Chains in weak areas lost heavily even at the in-between rate, while other types mostly held on"
+        correct: true
+      - id: b
+        text: "Every type lost orders at a similar pace, so the trial's average is a fair guide to all deals"
+        mistake: one-average
+        explain: "At the standard rate, the average loss of {{avg.stdLost}} mixes {{indStrong.stdLost}} at independents in strong areas with {{chainWeak.stdLost}} at chains in weak ones."
+      - id: c
+        text: "Independents lost the most, as small restaurants have the least room to pay a higher rate"
+        mistake: small-means-fragile
+        explain: "Independents kept {{ind.kept}} of their orders over both rates, against {{chain.kept}} at chains."
+      - id: d
+        text: "Orders fell because fewer people wanted delivery, so the higher rate made little difference"
+        mistake: blames-demand
+        explain: "App visits in the trial region moved with the other regions. The loss also differs sharply by restaurant type."
+    why: "At the in-between rate chains in weak areas lost {{chainWeak.midLost}} of their orders; no other type lost more than {{chainStrong.midLost}}. Where most delivery orders come through other apps, a chain gives up little by leaving."
+
+  - id: q3
+    type: policy
+    prompt: "Set the commission for the old deals still running, and choose whether any type stays on the old rate. Each type's losses follow a smooth curve through its two trial results. Aim for the highest monthly earnings: commission minus the cost of serving orders, counting lost orders that move to a standard-rate restaurant. The tiles show commission at each rate, what moved orders earn after costs, and the cost of serving old-deal orders; the total is revealed when you lock in."
+    exhibits: [types, switched, book]
+    slider: { label: Commission for old deals, unit: of the food bill, valueText: "Charge {value} of the food bill" }
+    readout: "**{volume}** orders a month from restaurants on this rate · **{price}** commission on each"
+    rows: { gain: Earned, cost: Spent }
+    toggles:
+      - { id: keepWeakChains, label: Leave chains in weak areas on the old rate, help: "They keep paying {{rate.old}} and keep their orders." }
+      - { id: keepIndependents, label: Leave independents on the old rate, help: "They keep paying {{rate.old}} and keep their orders, in strong and weak areas." }
+    components:
+      - { id: newRate, label: At the new rate, unit: orders }
+      - { id: oldRate, label: At the old rate, unit: orders }
+      - { id: switched, label: Moved orders, unit: orders }
+      - { id: serve, label: Cost to serve, unit: orders }
+    why: "Charge {{policy.bestRate}} and leave chains in weak areas alone: {{policy.bestGain}} a month more than today. The full standard rate with the same exception earns {{policy.stdGain}} more, and ending every deal {{policy.allGain}}. Losses at the other types speed up as the rate rises, so the last step to the standard rate costs more in orders than it brings in commission."
+
+  - id: q4
+    type: numeric
+    prompt: "Take a restaurant already paying the in-between rate of {{rate.mid}}. Using the average order and the cost of serving in the brief, and ignoring orders that move to other restaurants, what share of its orders can it lose on moving to the standard rate before Hustlebee earns less from it? Answer in percent, to one decimal place."
+    unit: '%'
+    key: breakLast.pct
+    tolerance: { kind: abs, full: 0.5, half: 1.2 }
+    exhibits: [types]
+    wrongMethods:
+      commission-only: { label: "Compared the two commissions and left out the cost of serving orders, which lost orders no longer cost." }
+      from-old: { label: "Started from the old rate instead of the in-between one." }
+      gain-over-old: { label: "Divided the extra earnings by earnings at the in-between rate. The loss has to be measured against the new, higher earnings." }
+      rate-points: { label: Gave the rise in the commission rate itself. }
+    why: "A hundred orders earn {{left.mid100}} at the in-between rate and {{left.std100}} at the standard one, so the step breaks even at a loss of 100% − {{left.mid100}} ÷ {{left.std100}} = {{breakLast.pct}}%. Outside the weak-area chains, restaurants would lose {{others.lastLoss}} of their remaining orders on that step. That is why the best rate sits below the standard one."
+
+synthesis:
+  prompt: "Give the head of restaurants your recommendation in half a minute: which old deals should change, to what rate, and what is it worth?"
+  rubric:
+    - { id: split, text: "Split the response by restaurant type instead of using the trial's average.", weight: 3 }
+    - { id: carve, text: "Kept the old rate for chains in weak areas, and set the others below the standard rate.", weight: 2 }
+    - { id: sized, text: "Put a monthly figure on the plan, and compared it with moving every deal to the standard rate.", weight: 2 }
+    - { id: moved, text: Counted the lost orders that move to other restaurants on Hustlebee., weight: 1 }
+    - { id: no-average, text: "Did not accept finance's figure, or protect independents only because they are small.", weight: 2 }
+
+allowNumerals: ['In 30 seconds', '100%']

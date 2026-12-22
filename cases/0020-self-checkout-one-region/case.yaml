@@ -1,0 +1,211 @@
+# Case 0020. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
+id: '0020'
+slug: self-checkout-one-region
+version: 1
+title: Self-checkout opened in one region
+type: EXP
+industry: retail
+difficulty: hard
+minutes: 22
+skills: [difference-in-differences, parallel-trends, guardrails]
+seed: 20207
+currency: USD
+company:
+  name: Hethersedge Stores
+  blurb: A regional grocery chain of mid-sized supermarkets with a loyalty card, run as three regions.
+budget: 4
+periods: { before: Before, after: After }
+
+kpis:
+  - { id: baskets, label: North baskets per store per week, before: north.before, after: north.after, change: north.risePct, goodWhen: up }
+  - { id: sales, label: North sales per store per week, before: sales.before, after: sales.after, change: sales.change, goodWhen: up }
+  - { id: shrink, label: North shrink rate, before: shrink.before, after: shrink.after, change: shrink.rawBps, goodWhen: down }
+
+definitions:
+  - term: Before and after
+    text: "The {{weeks.each}} full weeks before North's stores switched on self-checkout, and the {{weeks.each}} full weeks after. All North stores switched over the same weekend."
+  - term: Basket
+    text: One paid visit, at any till.
+  - term: Per store per week
+    text: "The region's total divided by its stores and by the {{weeks.each}} weeks."
+  - term: Shrink
+    text: "Stock lost to theft, damage or till error, valued at what Hethersedge paid for it. The shrink rate is shrink divided by sales."
+  - term: Comparison region
+    text: A region without self-checkout, used to stand in for what North would have done without it.
+
+hypotheses:
+  - { id: lift, text: "Self-checkout shortened queues and brought in extra quick trips, so part of North's rise is real.", truth: true, weight: 3 }
+  - { id: slide, text: "East was already losing baskets against North before the change, so comparing with East inflates the gain.", truth: true, weight: 3 }
+  - { id: season, text: "The whole rise is the time of year, and the other regions rose just as much.", truth: false, weight: 2 }
+  - { id: free, text: "Self-checkout costs nothing in lost stock, because shrink moved no more in North than elsewhere.", truth: false, weight: 2 }
+  - { id: split, text: "The same shoppers split one trip into several, so there are more baskets but no more shoppers.", truth: false, weight: 1 }
+  - { id: local, text: "Something local to North, such as a rival closing or sharper prices, brought the shoppers in.", truth: false, weight: 1 }
+
+cuts:
+  - id: regions
+    title: Baskets and sales by region
+    breaksDown: "Stores in each region, and baskets and sales per store per week, before and after."
+    view: table
+    caption: Averages per store per week.
+    evidence:
+      season: [2, othersRoseLess]
+      lift: [1, othersRoseLess]
+    takeaway: "West rose by {{west.rise}} baskets a store and East moved by {{east.rise}}, against {{north.rise}} in North. The season explains part of North's rise, not all of it. The table alone can't say which region is the fair comparison."
+
+  - id: east
+    title: North and East, week by week
+    breaksDown: Baskets per store in each of the weeks before and after.
+    view: trend
+    caption: One point a week. Self-checkout opened in North between W12 and W13.
+    evidence:
+      slide: [2, eastSliding]
+    takeaway: "In the weeks before the change, North's lead over East already grew by about {{east.slide}} baskets a week. East's slide would have made North look better with or without self-checkout."
+
+  - id: west
+    title: North and West, week by week
+    breaksDown: Baskets per store in each of the weeks before and after.
+    view: trend
+    caption: One point a week. Self-checkout opened in North between W12 and W13.
+    evidence:
+      season: [2, westRoseLess]
+      lift: [1, westInStep, westRoseLess]
+    takeaway: "West sits lower than North, but before the change the two moved up and down together and the gap had no trend. After it, the gap widened at once and stayed wider."
+
+  - id: sizes
+    title: Baskets by number of items
+    breaksDown: "Baskets per store per week in four sizes, North and West, before and after."
+    view: table
+    caption: Averages per store per week. Items are counted at the till.
+    evidence:
+      lift: [2, smallBasketsUp, bigBasketsFlat]
+    takeaway: "{{small.share}} of the extra baskets are the smallest size, and big shops moved no more than in West. That is what shorter queues would do: quick trips that used to be skipped."
+
+  - id: shrink
+    title: Shrink by region
+    breaksDown: "Sales, shrink and the shrink rate per store per week, before and after."
+    view: table
+    caption: Shrink is valued at cost. Averages per store per week.
+    evidence:
+      free: [2, shrinkUp]
+    takeaway: "Shrink rose everywhere in the later weeks ({{shrink.westBps|int}} basis points in West), but it rose {{shrink.did|int}} basis points more in North. Self-checkout has a cost the basket count doesn't show."
+
+  - id: cards
+    title: Loyalty cards seen by region
+    breaksDown: "Loyalty cards seen per store per week and visits per hundred cards, before and after."
+    view: table
+    caption: Baskets paid with a loyalty card only.
+    evidence:
+      split: [2, moreCards, visitsFlat]
+      lift: [1, moreCards]
+    takeaway: "North stores see more cards in a week, and each card visits as often as before. These are more shoppers in the store each week, not the same ones splitting their trips."
+
+  - id: queues
+    title: Queue time by region
+    breaksDown: "Average minutes from joining a queue to being served, before and after."
+    view: bars
+    caption: "Timed by store staff at sample hours, all tills."
+    evidence:
+      lift: [1, queueShorter]
+    takeaway: "Queues in North fell from {{queue.before}} to {{queue.after}} minutes and held steady elsewhere. That supports the mechanism, but doesn't show that shoppers responded."
+
+  - id: rivals
+    title: "Rivals, prices and offers in North"
+    breaksDown: "Rival supermarkets near North's stores, shelf prices against theirs and leaflet offers, before and after."
+    view: tiles
+    caption: Shelf prices compare a fixed list of products with nearby rivals.
+    evidence:
+      local: [2, rivalsFlat]
+    takeaway: "No rival opened or closed, and prices and offers held steady. Nothing local explains the rise."
+
+questions:
+  - id: q1
+    type: choice
+    prompt: What should stand in for what North would have done without self-checkout?
+    exhibits: [east, west, regions]
+    options:
+      - id: a
+        text: "West: its baskets moved in step with North's in the weeks before the change"
+        correct: true
+      - id: b
+        text: "East: it has as many stores as North and almost the same number of baskets"
+        mistake: match-on-size
+        explain: "Being the same size doesn't make two regions move together. East was already slipping by about {{east.slide}} baskets a week against North."
+      - id: c
+        text: "East and West averaged: two regions give a steadier comparison than just one"
+        mistake: averages-in-the-drift
+        explain: Averaging keeps part of East's slide in the comparison. More data doesn't remove a drift.
+      - id: d
+        text: "North itself: its own weeks before the change are the closest match there is"
+        mistake: before-after
+        explain: "The later weeks were busier in West too, by {{west.rise}} baskets a store. Before against after counts that as self-checkout."
+    why: "The method assumes the two regions would have kept moving together. The weeks before the change are the only test of that. West passes it; East fails it."
+
+  - id: q2
+    type: numeric
+    prompt: "Use that comparison region. How many extra baskets per store per week did self-checkout bring to North: North's change from before to after, less the comparison region's change? Answer to the nearest whole basket."
+    unit: baskets
+    key: did.west
+    tolerance: { kind: rel, full: 0.02, half: 0.05 }
+    exhibits: [regions]
+    wrongMethods:
+      before-after: { label: "Gave North's whole rise, busier season included." }
+      east: { label: "Compared with East, whose earlier slide counts as a gain." }
+      after-only: { label: "Compared the two regions after the change only, which counts the gap that was always there." }
+    why: "North rose {{north.rise}} and West rose {{west.rise}}, so self-checkout added {{did.west}} baskets a store a week. Against East the same sum gives {{did.east}}, which is {{did.overstated}} too many."
+
+  - id: q3
+    type: numeric
+    prompt: "Read the shrink rate the same way, against West. By how many basis points did self-checkout raise it? Answer in basis points, positive if shrink rose, to the nearest whole number."
+    unit: bps
+    key: shrink.did
+    tolerance: { kind: abs, full: 2, half: 5 }
+    exhibits: [shrink]
+    wrongMethods:
+      before-after: { label: "Gave North's whole rise in shrink, without taking off the rise in West." }
+      after-only: { label: "Compared the two regions after the change only, and missed that they started at different rates." }
+    why: "The shrink rate rose {{shrink.rawBps|int}} basis points in North and {{shrink.westBps|int}} in West. The difference, {{shrink.did|int}}, is what came with self-checkout."
+
+  - id: q4
+    type: ranking
+    prompt: "Read against West, rank these four effects on a North store's weekly profit by size in dollars, largest first. Ignore whether each is a gain or a cost. Take extra shrink as the extra shrink rate times North's sales after the change."
+    quantity: Dollars per store per week
+    direction: desc
+    exhibits: [regions, shrink]
+    items:
+      - { id: staff, text: Staffed-till hours saved, value: money.staff }
+      - { id: margin, text: "Gross margin on the extra sales, before shrink", value: money.margin }
+      - { id: shrink, text: Extra shrink, value: money.shrink }
+      - { id: lease, text: Lease and maintenance of the machines, value: money.lease }
+    why: "Till hours are the biggest gain. The extra sales come second, because the extra baskets are small, and extra shrink takes back {{money.shrinkShare}} of that margin. The net is {{money.net}} a store a week."
+
+  - id: q5
+    type: choice
+    prompt: What should the Head of Store Operations do?
+    options:
+      - id: a
+        text: "Roll out in waves with a shrink control, and read each against a region that was in step"
+        correct: true
+      - id: b
+        text: "Roll out to all regions at once, since the gain against East is large enough to be safe"
+        mistake: trusts-the-drifting-comparison
+        explain: "The reading against East promises {{money.eastNet}} a store a week. The sound one gives {{money.net}}, and rolling out everywhere leaves no region to compare with."
+      - id: c
+        text: "Take the machines out of North, since the extra shrink costs more than they bring in"
+        mistake: guardrail-as-verdict
+        explain: "Extra shrink costs {{money.shrink}} a store a week. The margin on the extra sales covers it even before the {{money.staff}} of till hours saved."
+      - id: d
+        text: "Set the result aside, since a change without random assignment can't show an effect"
+        mistake: random-or-nothing
+        explain: "A comparison region that moved in step beforehand does give a usable reading. It needs more care than a random test, not the bin."
+    why: "Self-checkout pays, by less than reported, and shrink is the part to fix. Opening in waves keeps some stores without it, so each step can be checked."
+
+synthesis:
+  prompt: "Give the Head of Store Operations your read in half a minute: what did self-checkout change, how sure are you, and what should happen next?"
+  rubric:
+    - { id: comparison, text: "Rejected East as the comparison because it was already sliding against North before the change.", weight: 3 }
+    - { id: effect, text: "Gave the gain in baskets measured against West, and said it is smaller than the reported one.", weight: 2 }
+    - { id: shrink, text: Put a number on the rise in shrink and set it against the gains., weight: 2 }
+    - { id: decision, text: "Recommended a rollout in steps, with a shrink control and a comparison kept back.", weight: 2 }
+    - { id: no-raw, text: "Did not credit self-checkout with North's whole rise.", weight: 1 }
+
+allowNumerals: ['In 30 seconds', 'W12', 'W13']

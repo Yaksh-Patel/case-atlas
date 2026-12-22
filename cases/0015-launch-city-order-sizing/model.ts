@@ -274,6 +274,7 @@ function build(seed: number): ModelBuild {
 		'pilot.perAdultScaled': F(pilotPerAdult * p.adultsL, 'int'),
 		'slip.weekly': F(slip.weekly, 'idx1'),
 		'slip.allRestaurants': F(slip.allRestaurants, 'idx1'),
+		'slip.allRestaurantsFlat': F(restP / joinedTotal, 'idx1'),
 		'slip.faceValue': F(slip.faceValue, 'idx1'),
 		'slip.noPhones': F(slip.noPhones, 'idx1'),
 		'ramp.month6': F(rampPts[5].value / weeklyP, 'pct1'),
@@ -343,6 +344,14 @@ function build(seed: number): ModelBuild {
 	eq('pilot table: did = Σ share × did by band', BANDS.reduce((a, b) => a + p.ageP[b] * didBand(b), 0), didP);
 	eq('restaurant split sums (pilot)', TYPES.reduce((a, t) => a + rP[t], 0), restP);
 	eq('restaurant split sums (launch)', TYPES.reduce((a, t) => a + rL[t], 0), restL);
+	// The launch survey's higher intent has two parts: a younger city, and each band saying yes more often.
+	const saidLAtPilotIntent = BANDS.reduce((a, b) => a + p.ageL[b] * p.intentP[b], 0);
+	checks.push({
+		name: 'launch intent is higher both because the city is younger and because each band says yes more often (the age part ≥ 1 pp, the other ≥ 0.5 pp)',
+		ok: saidLAtPilotIntent - saidP >= 0.01 && saidL - saidLAtPilotIntent >= 0.005 && BANDS.every((b) => p.intentL[b] > p.intentP[b]),
+		detail: `${(100 * (saidLAtPilotIntent - saidP)).toFixed(1)} + ${(100 * (saidL - saidLAtPilotIntent)).toFixed(1)} pp`
+	});
+	checks.push({ name: 'counting every restaurant inflates less than one over the join rate (the types that join least sell least)', ok: restP / joinedTotal >= slip.allRestaurants + 0.2, detail: `${(restP / joinedTotal).toFixed(2)} vs ${slip.allRestaurants.toFixed(2)}` });
 	eq('ramp ends at the pilot weekly orders', rampPts[11].value, Math.round(weeklyP), 0.5);
 	const ratio = Math.max(topDown, bottomUp) / Math.min(topDown, bottomUp);
 	checks.push({ name: 'routes agree within ×1.25 (tighter than the ×1.5 rule, so either route earns full credit)', ok: ratio <= 1.25, detail: ratio.toFixed(3) });

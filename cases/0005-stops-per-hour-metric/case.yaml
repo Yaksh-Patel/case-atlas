@@ -1,7 +1,7 @@
 # Case 0005. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0005'
 slug: stops-per-hour-metric
-version: 1
+version: 2
 title: Stops per hour hit a record while deliveries slipped
 type: MET
 industry: logistics
@@ -45,7 +45,7 @@ cuts:
     title: Depot league table
     breaksDown: "Courier-hours, stops, stops per courier-hour and parcels delivered at the first attempt, at each depot, this month against last."
     view: table
-    caption: "Stops include first attempts and redeliveries. Courier-hours are the hours rostered."
+    caption: "Stops include first attempts and redeliveries. Courier-hours are rostered hours; couriers finishing late does not add to them."
     evidence:
       gaming: [1, stopsUpFirstDown]
     takeaway: "Every depot made more stops per courier-hour and delivered fewer parcels at the first attempt per courier-hour. Something is adding stops that don't deliver; this table can't say what."
@@ -78,13 +78,13 @@ cuts:
     evidence:
       out: [2, wasInPerFailUp]
       gaming: [1, wasInPerFailUp]
-    takeaway: "Complaints from customers who say they were home rose from {{wasIn.before}} to {{wasIn.after}} per thousand failed attempts. If more people were simply out, that rate would hold. Customers being away is ruled out."
+    takeaway: "Complaints from customers who say they were home rose from {{wasIn.before}} to {{wasIn.after}} per thousand failed attempts. If more people were simply out, that rate would hold. Most of the rise is not customers being away."
 
   - id: routes
     title: Route plans
     breaksDown: "Planned stops per route, planned drive minutes between stops and planned kilometres per route, this month against last."
     view: tiles
-    caption: From network planning's route plans, averaged over all routes.
+    caption: "From network planning's route plans, averaged over all routes. Between ordinary months these move by up to {{noise.planStops}} (stops), {{noise.drive}} (drive time) and {{noise.km}} (distance)."
     evidence:
       denser: [2, routePlanFlat]
     takeaway: "The new plans changed which streets each route covers, not how dense the routes are: stops per route, drive time and distance held within normal noise."
@@ -132,7 +132,7 @@ questions:
       stops-per-hour: { label: "Gave the change in stops per courier-hour, the metric being gamed." }
       count-only: { label: "Gave the change in first-attempt deliveries alone, ignoring that courier-hours grew too." }
       per-stop: { label: "Divided by stops instead of courier-hours, so every fake stop counts against the depot twice." }
-    why: "It went from {{goal.before}} to {{goal.after}} parcels per courier-hour, {{goal.change}}. Parcels attempted grew {{parcels.growth}} and courier-hours {{hours.growth}}, but the first-attempt rate moved {{fa.change}}, which more than cancels the extra throughput."
+    why: "It went from {{goal.before}} to {{goal.after}} parcels per courier-hour, {{goal.change}}. Parcels attempted grew {{parcels.growth}} and courier-hours {{hours.growth}}, but the first-attempt rate moved {{fa.change}} relative, which more than cancels the extra throughput."
 
   - id: q3
     type: ranking

@@ -286,6 +286,10 @@ function build(seed: number): ModelBuild {
 	const shareT = nT / sT;
 	const missing = sT * shareC - nT;
 	const rate = (arm: Arm, seg: Seg) => conv[arm][seg] / loggedOf(arm, seg);
+	// The three groups both arms logged, pooled.
+	const BOTH = ['desktop', 'mobile', 'appNew'] as const;
+	const bothN = (arm: Arm) => BOTH.reduce((a, s) => a + loggedOf(arm, s), 0);
+	const bothX = (arm: Arm) => BOTH.reduce((a, s) => a + conv[arm][s], 0);
 	const facts: Record<string, Fact> = {
 		'conv.control': F(result.control, 'pct2'),
 		'conv.treatment': F(result.treatment, 'pct2'),
@@ -305,6 +309,14 @@ function build(seed: number): ModelBuild {
 		'payments.control': F(xC, 'int'),
 		'payments.treatment': F(xT, 'int'),
 		'payments.gapRel': F(xT / xC - 1, 'rel1'),
+		'avg.control': F(avgOf('control'), 'usd0'),
+		'avg.treatment': F(avgOf('treatment'), 'usd0'),
+		'avg.changeRel': F(avgOf('treatment') / avgOf('control') - 1, 'rel1'),
+		'retried.control': F(retriedOf('control') / xC, 'pct1'),
+		'retried.treatment': F(retriedOf('treatment') / xT, 'pct1'),
+		'retried.diffPp': F(100 * (retriedOf('treatment') / xT - retriedOf('control') / xC), 'pp1'),
+		'logged.convControl': F(bothX('control') / bothN('control'), 'pct2'),
+		'logged.convTreatment': F(bothX('treatment') / bothN('treatment'), 'pct2'),
 		'served.control': F(sC, 'int'),
 		'served.treatment': F(sT, 'int'),
 		'logged.shareControl': F(shareC, 'pct2'),
@@ -354,7 +366,7 @@ function build(seed: number): ModelBuild {
 	const signals: Record<string, boolean> = {
 		treatmentShort: srm.p < 1e-6 && nT <= 0.95 * nC,
 		olderAppMissing: loggedOf('treatment', 'appOld') === 0 && loggedOf('control', 'appOld') >= 0.05 * nC,
-		loggedSegmentsFlat: flatConv('desktop') && flatConv('mobile') && flatConv('appNew'),
+		loggedSegmentsFlat: flatConv('desktop') && flatConv('mobile') && flatConv('appNew') && isFlat(bothX('control'), bothN('control'), bothX('treatment'), bothN('treatment')),
 		servedBalanced: Math.abs(sT - sC) <= Math.max(FLAT_K * Math.sqrt(sT + sC), 2 * servedBound),
 		treatmentLoggingShort: shareC - shareT >= 0.05,
 		// The gap is still there in the last six days, at least half its size over the whole test.

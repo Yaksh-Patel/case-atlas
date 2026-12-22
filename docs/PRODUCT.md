@@ -29,11 +29,12 @@ Base path `/case-atlas`. Every route is prerendered and ends in a slash.
 | `/` | Home: continue/start, your progress, browse by case type and by industry |
 | `/cases/` | Case list with filters |
 | `/cases/<slug>/` | Case workspace: brief, data cuts, questions, review |
+| `/drills/` | Quick-maths drills: one-question exercises by skill |
 | `/progress/` | Your progress: scores, by type and industry, activity, your data |
 | `/about/` | What this is, how scoring works, what's saved, credits, feedback link |
 | `404` | Themed not-found page |
 
-Header nav: **Cases · Progress · About** and the theme toggle. Under 600 px the three links move
+Header nav: **Cases · Drills · Progress · About** and the theme toggle. Under 600 px the four links move
 into a menu sheet opened from the header's menu button.
 
 ### Home (`/`)
@@ -78,6 +79,25 @@ with best score and tier).
 - Empty result: "No cases match" with **Clear filters** (empty-state voice in `DESIGN.md`).
 - On phones and tablets the filters live in a bottom sheet behind a **Filters (n)** button; search
   and the active-filter chips stay on the page.
+
+### Drills (`/drills/`, chunk 17)
+
+One-question practice for the sums cases lean on. Pick a skill or **Mixed**, read a short
+situation, type a number, **Check**: you see Correct / Close / Not quite, the answer, one line on
+the rule and the worked solution with this question's numbers. **Another one** draws new numbers;
+**Skip** does the same without counting. No timer, no streak.
+
+- **Seven skills**, two situations each: break-even volume after a price change; attach rate ×
+  margin; a fee change with a volume response; weighted averages; share against total growth; mix
+  against rate; expected value. How they are written and checked: `CONTENT.md` §10.
+- **Checking** uses case tolerances (full / half). A number that matches a known wrong method gets
+  a line saying which slip it was; the right size with the wrong sign says that. Text that isn't a
+  number is refused, not counted.
+- **Mixed** never gives the same skill twice running, and names the skill only after Check.
+- **Tally** per skill: right / answered. Only full credit counts as right; Close is answered, not
+  right. Drills never touch case scores, activity, streaks or the home page.
+- Questions are drawn in the browser, so the prerendered page holds the card's place and says it
+  needs JavaScript. A reload draws a new question in Mixed; the question itself isn't saved.
 
 ### Progress (`/progress/`)
 
@@ -282,6 +302,7 @@ to a backup key, never silently dropped.
 | `…history:<slug>` | `CompletedAttempt[]` | newest first, at most 5 |
 | `…notes:<slug>` | `{ version, text, updatedAt }` | scratch notes (max 4,000 chars); kept through Restart, cleared by Reset and Start over; never exported or graded |
 | `…activity` | `{ "2026-12-13": { completed, started } }` | per local day |
+| `…drills` | `{ version, kinds: { [kind]: { attempts, right, lastAt } } }` | quick-maths tallies per skill; exported, imported and cleared with progress, never part of a score |
 | `…progress:backup:<time>` | export-format text | written by Start over and by failed loads; not shown in the UI |
 
 ```ts
@@ -314,9 +335,12 @@ type CompletedAttempt = Attempt & { completedAt: string; score: Score };
 Not saved: anything about the case itself (it's in the build), analytics, identifiers. There is
 no server. Answer keys ship in the case's JSON; this is practice, and nothing tries to hide them.
 
-Export / import / transfer link carry `progress`, `history` and `activity` (not unfinished
+Export / import / transfer link carry `progress`, `history`, `activity` and `drills` (not unfinished
 attempts or prefs). Import merges per case: the higher `best` wins, the earlier `first` wins, the
 newer `latest` wins, histories are unioned by `completedAt` and trimmed to 5.
+Drill tallies merge per skill: the one with more answers wins whole (the two may cover the same
+answers, so they aren't added). `drills` is optional in the file, still format 1: files and links
+made before it import as before.
 
 ## URL scheme
 

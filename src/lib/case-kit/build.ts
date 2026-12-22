@@ -2,7 +2,7 @@ import { marked } from 'marked';
 import { display } from './format.ts';
 import { analysePolicy, comboStates } from './policy.ts';
 import { render } from './text.ts';
-import type { CaseSpec, CutSpec, LoadedCase, ModelBuild, PolicyQuestion } from './types.ts';
+import type { CaseSpec, CutSpec, LoadedCase, ModelBuild, PolicyExport, PolicyOutcome, PolicyQuestion } from './types.ts';
 import { validate, type Taxonomy, type Validation } from './validate.ts';
 
 /** The three extra seeds every case must also pass with (CONTENT.md §6, check 8). */
@@ -123,9 +123,24 @@ function questionJson(q: CaseSpec['questions'][number], _spec: CaseSpec, build: 
 	return { ...base, quantity: r(q.quantity), direction: q.direction, items, order, tieGroup: q.tieGroup ?? [] };
 }
 
+function readoutValues(o: PolicyOutcome, p: PolicyExport): Record<string, string> {
+	if (o.trade) {
+		const t = o.trade;
+		const price = Number.isInteger(t.price) ? display(t.price, 'usd0') : `$${t.price.toFixed(2)}`;
+		return { price, volume: display(t.volume, 'int'), extra: display(t.extra, 'int'), displaced: display(t.displaced, 'int') };
+	}
+	const c = o.counts;
+	return {
+		flagged: display(c.tp + c.fp, 'int'),
+		population: display(p.population, 'int'),
+		precision: display(o.precision, 'pct1'),
+		recall: display(o.recall, 'pct1')
+	};
+}
+
 /**
  * The simulator's data: every outcome at every stop × toggle combination (units and money per
- * component, the confusion counts, the net), the policy running today, the optimum and the
+ * component, the readout's figures, the net), the policy running today, the optimum and the
  * full-credit band per combination. The net ships, but the widget keeps it hidden until Lock in.
  */
 function policyJson(q: PolicyQuestion, build: ModelBuild, r: (s: string) => string) {
@@ -152,14 +167,15 @@ function policyJson(q: PolicyQuestion, build: ModelBuild, r: (s: string) => stri
 				// A gain never costs; the stacked bar puts gains and costs on two rows.
 				kind: p.outcomes.every((row) => row.every((o) => (o.components[c.id]?.money ?? 0) >= 0)) ? ('gain' as const) : ('cost' as const)
 			})),
+			readout: r(q.readout),
+			rows: q.rows ?? { gain: 'Saved', cost: 'Spent' },
+			per: q.per ?? 'a month',
 			moneyFormat: p.moneyFormat,
-			population: p.population,
 			/** outcomes[combo][stop]. */
 			outcomes: p.outcomes.map((row) =>
 				row.map((o) => ({
-					...o.counts,
-					precision: o.precision,
-					recall: o.recall,
+					/** The figures the readout line may name, already formatted. */
+					says: readoutValues(o, p),
 					units: comps.map((c) => o.components[c.id]?.units ?? 0),
 					money: comps.map((c) => o.components[c.id]?.money ?? 0),
 					net: o.net

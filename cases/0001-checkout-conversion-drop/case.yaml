@@ -1,7 +1,7 @@
 # Case 0001. Every figure in prose is a {{fact}} from model.ts (CONTENT.md §5).
 id: '0001'
 slug: checkout-conversion-drop
-version: 2
+version: 3
 title: Checkout conversion slipped while orders grew
 type: RCA
 industry: ecommerce
@@ -67,7 +67,7 @@ cuts:
     title: Payment gateway logs by app build
     breaksDown: Payments submitted, 3-D Secure challenges and challenge timeouts for each client and app version.
     view: table
-    caption: From the payment gateway's logs. The newer Android build began rolling out on {{release.day}}.
+    caption: From the payment gateway's logs. The newer Android build was pushed to all Android users on {{release.day}}.
     evidence:
       android-pay: [2, newBuildTimeoutSpike, otherBuildsTimeoutsFlat]
     takeaway: On the new Android build {{gateway.rateNew}} of 3-D Secure challenges time out, against {{gateway.rateOld}} on the old build the same week. The other clients are unchanged. This is the regression.
@@ -95,7 +95,7 @@ cuts:
     title: Seller stock and delivery promises
     breaksDown: In-stock rate of viewed listings, on-time dispatch, promised delivery time and active sellers.
     view: tiles
-    caption: Marketplace supply measures, this week against last.
+    caption: "Marketplace supply measures, this week against last. Between ordinary weeks these move by up to {{noise.inStock}} (stock), {{noise.onTime}} (dispatch), {{noise.promiseDays}} (promised delivery) and {{noise.sellers}} (sellers)."
     evidence:
       supply: [2, supplyFlat]
     takeaway: Nothing moved beyond normal weekly noise. Supply is ruled out.
@@ -126,7 +126,7 @@ questions:
   - id: q2
     type: choice
     prompt: Set the mix shift aside. Which statement about the rest of the drop does the data support?
-    exhibits: [funnel]
+    exhibits: [funnel, gateway]
     options:
       - id: a
         text: Android payments began failing at authorisation once the new app build rolled out

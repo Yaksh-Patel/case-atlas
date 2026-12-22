@@ -27,6 +27,13 @@ month: a challenge stops most fraud in the grey zone and loses only a few genuin
 outright blocking moves up to where fraud is the likelier outcome. The best rule stops
 {{policy.bestRecall}} of fraud, against {{policy.currentRecall}} today.
 
+Today's threshold was too high before the rise as well: the same sums on last month's payments put
+the best threshold without step-up at {{policy.lastMonthThreshold}}, against
+{{policy.noStepupThreshold}} this month. The rise makes the gap dearer; it did not create it. A
+separate, lower threshold for digital goods ({{policy.splitDigital}}, with {{policy.splitOther}} for
+the rest) would cost {{policy.splitCost}} without step-up against {{policy.noStepupCost}} for one
+threshold: a little better, at the price of a second rule to keep.
+
 ## What a strong answer avoids
 
 Chasing fraud stopped. Blocking everything scoring {{policy.lowestThreshold}} or more turns away

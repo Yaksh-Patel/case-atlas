@@ -96,6 +96,7 @@ container queries where a component lives in panes of different widths (slice ca
 |---|---|---|---|---|
 | Home | Continue 7 cols + Progress 5; type tiles 3 per row; industry chips wrap | Continue 7 + Progress 5; types 3 per row | Continue full, Progress full; types 2 per row | everything 1 column; types 1 per row as compact rows; chips wrap |
 | Case list | h1 + summary on one line; one toolbar line; cards **3** per row | toolbar wraps to 2 lines; cards **2** per row | search + Filters button; cards **2** per row | search + Filters button; cards **1** per row |
+| Drills | question 8 cols + skills 4 | same | skill select, question, then skills in 2 columns; full width | 1 column in the same order; Check full width beside Skip |
 | Progress | summary 5 cols + activity 7; by type 6 + by industry 6; attempts; your data | same | each card full width; by type / industry 2 columns | 1 column; calendar shows 18 weeks, scrolls sideways |
 | About, 404 | `--read` column | same | same | 16 px margins |
 
@@ -231,6 +232,19 @@ Slider details: native `<input type="range">` underneath (keyboard: arrows one s
 five, Home/End), `aria-valuetext` with the value and unit ("Hold claims scoring above 0.70").
 Outcome tiles update on every stop; one polite live region announces the settled values 400 ms
 after the last change, not every stop.
+
+### Drills (`/drills/`)
+
+The question card reuses **NumericQuestion** (field, ± button, number line) and **VerdictBlock**
+(without its points line, as nothing is scored), so a drill looks like a case question.
+
+| Part | Anatomy | States | Desktop | Phone and tablet |
+|---|---|---|---|---|
+| **Question card** | skill name (mono 13; "Mixed" until checked) · situation · an optional small table · the question (display 20 / 18) · the field · **Check**, **Skip** | holding (before the first draw), asking, invalid, checked: number line, verdict, **Worked solution** (numbered: what, then the sum in mono), **Another one** | 8 columns | full width, buttons 48 px; tables have at most 5 short columns and never scroll |
+| **Skill picker** | the Skills card: Mixed and seven skills, each a toggle button with `right/answered` or `–` | selected: outline, fill and bold | beside the question | a native select above the question; the Skills card with the tallies sits below it |
+
+Focus: Check moves it to the result (scrolled into view, clear of the header) and announces the
+verdict once; Another one, Skip and a skill button move it to the new question's heading.
 
 ### Review
 
