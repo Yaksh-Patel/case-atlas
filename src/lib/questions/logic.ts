@@ -5,7 +5,7 @@
 import type { CaseJson } from '#lib/cases/data.ts';
 import { display, type Fmt } from '#lib/case-kit/format.ts';
 import { comboIndex } from '#lib/case-kit/policy.ts';
-import { numericCredit, parseNumeric, policyCredit, rankingCredit, type Tolerance } from '#lib/case-kit/scoring.ts';
+import { numericCredit, parseNumeric, POLICY_FULL, POLICY_ZERO, policyCredit, policyRegret, rankingCredit, type Tolerance } from '#lib/case-kit/scoring.ts';
 import type { PolicySetting } from '#lib/progress/types.ts';
 
 export type Question = CaseJson['questions'][number];
@@ -124,6 +124,31 @@ export function fmtCountChange(v: number): string {
 	const r = Math.round(v);
 	if (r === 0) return '0';
 	return (r < 0 ? '−' : '+') + Math.abs(r).toLocaleString('en-US');
+}
+
+/**
+ * How close a setting came, in one line under the verdict: the share of the gain on offer (best
+ * against today's rule) that it captured. The share is 1 − regret, the figure the credit comes
+ * from, and is rounded down, so the line never contradicts the points (94.6 % reads 94 %, not the
+ * 95 % that would have earned full credit).
+ */
+export function gainText(p: Pick<PolicyData, 'best' | 'current' | 'per' | 'moneyFormat'>, net: number): string {
+	const best = p.best.net;
+	const today = p.current.net;
+	const credit = policyCredit(net, best, today);
+	const share = 1 - policyRegret(net, best, today);
+	const pct = (x: number) => `${Math.floor(x * 100 + 1e-6)}%`;
+	const full = pct(1 - POLICY_FULL);
+	const starts = pct(1 - POLICY_ZERO);
+	if (credit >= 1) return share >= 1 - 1e-9 ? 'You found the best rule: all of the available gain.' : `You captured ${pct(share)} of the available gain.`;
+	if (net < today) {
+		const loss = fmtMoneyChange(today - net, p.moneyFormat);
+		return `Your rule ${loss === '$0' ? 'does slightly worse than' : `loses ${loss.slice(1)} ${p.per} against`} today's rule. Credit starts above ${starts} of the available gain.`;
+	}
+	if (net === today) return `Your rule nets the same as today's, so it captured none of the available gain. Credit starts above ${starts}.`;
+	const got = share < 0.01 ? 'less than 1%' : pct(share);
+	if (credit > 0) return `You captured ${got === starts ? `just over ${starts}` : got} of the available gain. Full credit needs ${full}.`;
+	return `You captured ${got} of the available gain. Credit starts above ${starts}, and full credit needs ${full}.`;
 }
 
 export type VerdictKind = 'pass' | 'partial' | 'fail';

@@ -12,7 +12,7 @@
 	import { reducedMotion } from '#lib/motion.ts';
 	import { fmtPoints } from '#lib/questions/logic.ts';
 	import { tier, type Parts } from '#lib/scoring/score.ts';
-	import Confetti from './Confetti.svelte';
+	import Confetti from '#lib/components/Confetti.svelte';
 
 	let {
 		parts,

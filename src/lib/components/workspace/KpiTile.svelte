@@ -96,6 +96,37 @@
 		color: var(--text-muted);
 		background: var(--bg-alt);
 	}
+	/* A line of the narrow Case file's card (KpiStrip): label and value, then "was" and the change. */
+	@media (min-width: 1024px) {
+		@container kpis (max-width: 399px) {
+			.kpi {
+				grid-template-columns: minmax(0, 1fr) auto;
+				align-items: center;
+				gap: 1px var(--sp-3);
+				padding: 7px var(--sp-3);
+				border: 0;
+				border-radius: 0;
+				background: none;
+				box-shadow: none;
+			}
+			.kpi:not(:first-child) {
+				border-top: 1px solid var(--border-soft);
+			}
+			.label {
+				line-height: 1.3;
+			}
+			.value {
+				justify-self: end;
+				font-size: var(--fs-20);
+			}
+			.foot {
+				display: contents;
+			}
+			.delta {
+				justify-self: end;
+			}
+		}
+	}
 	svg {
 		width: 10px;
 		height: 10px;

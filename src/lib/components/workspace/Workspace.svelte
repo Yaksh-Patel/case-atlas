@@ -6,7 +6,9 @@
 	// Desk), each scrolling itself. 1024–1279: Brief / Evidence tabs on the left, Desk on the right.
 	// < 1024: the page scrolls, one step at a time, with the bottom dock and a primary action bar.
 	// `mode` (from matchMedia) only decides behaviour and ARIA roles, never layout, so the
-	// prerendered page is laid out right before any script runs.
+	// prerendered page is laid out right before any script runs. Two exceptions at ≥ 1280: on the
+	// Brief step the Case file takes the centre as well, and later the learner can fold it to a rail.
+	// `data-boot` (a tiny inline script) picks the right one of those before hydration on a resume.
 	//
 	// The step on screen (`view`) is separate from how far the attempt has got (`current`): you can
 	// look back at earlier steps, never undo them. Each step change is a history entry (#brief,
@@ -26,8 +28,8 @@
 	import { NotesSession } from '#lib/notes.svelte.ts';
 	import { currentStep, firstOpen, isReached, parseHash, resolveView, type Mark } from '#lib/attempt/store.ts';
 	import { ms, reducedMotion } from '#lib/motion.ts';
-	import { readPrefs, writePrefs } from '#lib/prefs.ts';
-	import { STEPS, type Step } from '#lib/progress/types.ts';
+	import { PREFS_KEY, readPrefs, writePrefs } from '#lib/prefs.ts';
+	import { KEYS, STEPS, type Step } from '#lib/progress/types.ts';
 	import {
 		fmtPoints,
 		bestSetting,
@@ -99,9 +101,15 @@
 	function makeNotes() {
 		return new NotesSession(c.slug);
 	}
-	let notesFolded = $state(false);
+	// Folded on a first visit, so the brief gets the room; after that, open, or as last left.
+	let notesFolded = $state(true);
 	let notesSheet = $state(false);
-	let notesBtn = $state<HTMLButtonElement | null>(null);
+	/** What opened the sheet: the bar's button, or the rail's. */
+	let notesTrigger = $state<HTMLElement | null>(null);
+	function openNotes(e: MouseEvent) {
+		notesTrigger = e.currentTarget as HTMLElement;
+		notesSheet = true;
+	}
 	function foldNotes() {
 		notesFolded = !notesFolded;
 		writePrefs({ notesFolded });
@@ -118,11 +126,24 @@
 	let keyboardOpen = $state(false);
 	let showIntro = $state(false);
 	let actionH = $state(0);
+	/** The action bar is showing the unspent-token warning. */
+	let warning = $state(false);
 	let narrow = $state(false);
+
+	/** ≥ 1280: the Case file is folded to a rail (never on the Brief step, where it is the page). */
+	let fileFolded = $state(false);
+	/** Prerendered page, before hydration: 'steps' (or 'rail') when a later step will open. */
+	let boot = $state(typeof document === 'undefined' ? undefined : document.querySelector<HTMLElement>('[data-ws]')?.dataset.boot);
+	const bootScript = makeBootScript();
+	function makeBootScript() {
+		const [attemptKey, historyKey, prefsKey] = [KEYS.attempt(c.slug), KEYS.history(c.slug), PREFS_KEY].map((k) => JSON.stringify(k));
+		return `<script>(function(w){try{var g=function(k){return JSON.parse(localStorage.getItem(k)||'null')},a=g(${attemptKey})||(g(${historyKey})||[])[0];if(a&&a.caseVersion===${c.version}&&location.hash!=='#brief')w.dataset.boot=(g(${prefsKey})||{}).fileFolded?'rail':'steps'}catch(e){}})(document.currentScript.parentElement)<\/script>`;
+	}
 
 	const attempt = $derived(session.record);
 	const current = $derived(currentStep(attempt));
 	const view = $derived(resolveView(viewReq, attempt));
+	const rail = $derived(fileFolded && view !== 'brief');
 	const left = $derived(session.left);
 	const committed = $derived(!!attempt?.committedAt);
 	const byId = $derived(new Map(c.cuts.map((x) => [x.id, x])));
@@ -209,7 +230,8 @@
 	onMount(() => {
 		session.load();
 		notes.load();
-		notesFolded = readPrefs().notesFolded ?? false;
+		notesFolded = readPrefs().notesFolded ?? (session.firstEver && !notes.text.trim());
+		fileFolded = readPrefs().fileFolded ?? false;
 		showIntro = !readPrefs().introSeen && session.firstEver;
 
 		const three = matchMedia('(min-width: 1280px)');
@@ -240,6 +262,7 @@
 			viewReq = resolveView(h && 'step' in h ? h.step : null, a);
 			history.replaceState(history.state, '', `#${resolveView(viewReq, a)}`);
 		}
+		boot = undefined;
 
 		// Stack layout: the sticky bar and budget bar, and the dock and action bar, must not cover
 		// what focus or scrollIntoView brings into view. Landscape phones' bar scrolls away.
@@ -247,7 +270,7 @@
 		const short = matchMedia('(max-height: 499px)');
 		const pad = () => {
 			root.scrollPaddingTop = short.matches ? '48px' : 'calc(var(--bar-h) + 48px)';
-			root.scrollPaddingBottom = 'calc(var(--dock-h) + 88px)';
+			root.scrollPaddingBottom = short.matches ? '76px' : 'calc(var(--dock-h) + 88px)';
 		};
 		pad();
 		short.addEventListener('change', pad);
@@ -286,7 +309,9 @@
 		const next = resolveView(step, session.record);
 		// After a Retry the view already resolves to the new step; the URL still needs it.
 		if (next !== view || location.hash !== `#${next}`) {
+			const play = paneMove();
 			viewReq = next;
+			tick().then(play);
 			try {
 				await goto(`#${next}`, { shallow: true, state: { step: next } });
 			} catch {
@@ -300,8 +325,45 @@
 	async function settle(step: Step) {
 		await tick();
 		if (mode === 'stack') scrollTo({ top: 0 });
-		const id = mode === 'stack' ? (step === 'brief' ? 'casefile-h' : step === 'investigate' ? 'evidence-h' : 'desk-h') : 'desk-h';
+		// Where the brief is the page (the stack, and the centre at ≥ 1280), focus starts there.
+		const id = step === 'brief' && mode !== 'two' ? 'casefile-h' : step === 'investigate' && mode === 'stack' ? 'evidence-h' : 'desk-h';
 		document.getElementById(id)?.focus({ preventScroll: mode === 'stack' });
+	}
+
+	/**
+	 * ≥ 1280, entering or leaving the Brief step: the Case file slides between the centre and its
+	 * column while Evidence fades in. Call before the change; run what it returns once the DOM has it.
+	 */
+	function paneMove(): () => void {
+		const ws = document.querySelector<HTMLElement>('[data-ws]');
+		const file = document.getElementById('pane-casefile');
+		if (mode !== 'three' || !ws || !file) return () => {};
+		const was = ws.dataset.view === 'brief';
+		const from = file.getBoundingClientRect();
+		return () => {
+			const now = ws.dataset.view === 'brief';
+			if (was === now) return;
+			file.scrollTop = 0;
+			if (reducedMotion()) return;
+			const easing = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
+			if (now) {
+				file.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing });
+				return;
+			}
+			const to = file.getBoundingClientRect();
+			const dx = from.left + from.width / 2 - to.left - to.width / 2;
+			if (to.width) file.animate([{ opacity: 0.4, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing });
+			document.getElementById('pane-evidence')?.animate([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing });
+		};
+	}
+
+	/** Folds the Case file to its rail and back. The rail's button goes as it opens: focus the file. */
+	async function foldFile(fromRail = false) {
+		fileFolded = !fileFolded;
+		writePrefs({ fileFolded });
+		if (!fromRail) return;
+		await tick();
+		document.getElementById('casefile-h')?.focus();
 	}
 
 	// Back / Forward (and a hash typed into the address bar). Locked state never rolls back:
@@ -317,7 +379,9 @@
 		}
 		const next = resolveView(h?.step ?? null, session.record);
 		if (next !== view) {
+			const play = paneMove();
 			viewReq = next;
+			tick().then(play);
 			settle(next);
 		}
 	}
@@ -326,6 +390,61 @@
 		if (mode === 'two') leftTab = 'evidence';
 		expanded[id] = true;
 		tick().then(() => document.getElementById(`cut-${id}`)?.scrollIntoView({ block: 'start' }));
+	}
+
+	/** An open exhibit's own card in Evidence: scroll to it, focus its title, flash its border. */
+	async function showInEvidence(id: string) {
+		if (mode === 'two') leftTab = 'evidence';
+		const folded = !expanded[id];
+		expanded[id] = true;
+		await tick();
+		// Unfolding (280 ms) can still be making the room to scroll into.
+		if (folded) await new Promise((r) => setTimeout(r, ms(300)));
+		const card = document.getElementById(`cut-${id}`);
+		if (!card) return;
+		document.getElementById(`cut-${id}-h`)?.focus({ preventScroll: true });
+		await scrollToTop(card);
+		flash(card);
+	}
+
+	/** A border highlight for a moment; under reduced motion it shows and goes without a fade. */
+	function flash(el: HTMLElement) {
+		const on = { borderColor: 'var(--accent)', boxShadow: '0 0 0 3px var(--accent-line)' };
+		el.animate([on, { ...on, offset: 0.6 }, {}], { id: 'flash', duration: 1400, easing: reducedMotion() ? 'steps(1, end)' : 'ease-out' });
+	}
+
+	/**
+	 * Scrolls `el` to the top of its pane (or of the page, clear of the sticky bars, in the stack
+	 * layout). Resolves when the scroll has ended; at once under reduced motion or with nothing to
+	 * scroll, and after 1.2 s whatever happens.
+	 */
+	async function scrollToTop(el: HTMLElement, gap = 12): Promise<void> {
+		const pane = mode === 'stack' ? null : el.closest<HTMLElement>('.desk-body, .pane');
+		const box = pane ?? document.scrollingElement;
+		if (!box) return;
+		let top = box.scrollTop + el.getBoundingClientRect().top - gap;
+		if (pane) top -= pane.getBoundingClientRect().top;
+		else for (const bar of document.querySelectorAll<HTMLElement>('.bar, .sticky-meter')) if (getComputedStyle(bar).position === 'sticky') top -= bar.offsetHeight;
+		top = Math.round(Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight)));
+		if (Math.abs(top - box.scrollTop) < 2) return;
+		const instant = reducedMotion();
+		box.scrollTo({ top, behavior: instant ? 'instant' : 'smooth' });
+		if (instant) return;
+		await new Promise<void>((done) => {
+			const cap = setTimeout(done, 1200);
+			let last = box.scrollTop;
+			let still = performance.now();
+			const look = () => {
+				const now = performance.now();
+				if (box.scrollTop !== last) [last, still] = [box.scrollTop, now];
+				// There, or stopped short (the learner scrolled).
+				if (Math.abs(last - top) < 2 || now - still > 200) {
+					clearTimeout(cap);
+					done();
+				} else requestAnimationFrame(look);
+			};
+			requestAnimationFrame(look);
+		});
 	}
 
 	// Shortcuts at ≥ 1024 only (DESIGN.md §8): 1–4 go to a reached step, never while typing;
@@ -421,6 +540,24 @@
 		go('answer');
 	}
 
+	/** The Data tab's sticky bar: what's worth going to from here, or null. */
+	const jump = $derived.by(() => {
+		if (committed || !opened.length) return null;
+		if (left === 0) return 'commit';
+		return unopened.length ? 'cuts' : null;
+	});
+	function takeJump() {
+		if (jump === 'cuts') {
+			const h = document.getElementById('desk-h');
+			h?.focus({ preventScroll: true });
+			if (h) scrollToTop(h);
+			return;
+		}
+		const button = document.querySelector<HTMLElement>('[data-action-bar] button');
+		button?.focus();
+		if (button) flash(button);
+	}
+
 	function restart() {
 		session.restart();
 		afterClear('Attempt restarted.');
@@ -433,10 +570,12 @@
 	/** After restart or reset: Brief, or a completed case's Review (a retry thrown away). */
 	function afterClear(text: string) {
 		const to = currentStep(session.record);
+		const play = paneMove();
 		expanded = {};
 		leftTab = to === 'review' ? 'evidence' : 'brief';
 		viewReq = to;
 		resetAnswerState();
+		tick().then(play);
 		history.replaceState(history.state, '', `#${to}`);
 		announce(text);
 		settle(to);
@@ -449,6 +588,14 @@
 	}
 
 	// ───────────────────────── Answer ─────────────────────────
+
+	// A policy's net curve draws once `[data-policy-reveal]` has the class `revealed`: after Lock in
+	// that waits for the scroll to it; on an answer already locked it's there at once.
+	let revealHeld = $state(false);
+	$effect(() => {
+		if (view !== 'answer' || !qLocked || !isPolicy(q) || revealHeld) return;
+		document.querySelector('[data-policy-reveal]')?.classList.add('revealed');
+	});
 
 	function draft(value: unknown) {
 		qError = null;
@@ -473,7 +620,12 @@
 			return;
 		}
 		const at = qIdx;
-		if (!session.lock(q.id, value, credit)) return;
+		const policy = isPolicy(q);
+		revealHeld = policy;
+		if (!session.lock(q.id, value, credit)) {
+			revealHeld = false;
+			return;
+		}
 		qPick = at;
 		qError = null;
 		const kind = verdictKind(credit);
@@ -481,6 +633,16 @@
 		// Enter in the numeric field locks in and the field goes: keep focus on the action.
 		await tick();
 		if (!document.activeElement || document.activeElement === document.body) visibleAction()?.focus({ preventScroll: true });
+		if (policy) {
+			// Net, verdict and curve on one screen, then the curve draws.
+			try {
+				const reveal = document.querySelector<HTMLElement>('[data-policy-reveal]');
+				if (reveal) await scrollToTop(reveal);
+			} finally {
+				revealHeld = false;
+			}
+			return;
+		}
 		document.querySelector('[data-verdict]')?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' });
 	}
 
@@ -549,6 +711,14 @@
 		if (r === 'completed' && session.completed) {
 			const t = session.completed.score.total;
 			announce(`Case completed. Your score: ${t} out of 100, ${tier(t)}.`);
+			// In the panes the score card is above the rubric: bring the finished score into view.
+			// Focus stays on the mark, so it can still be changed.
+			if (mode !== 'stack') {
+				tick().then(() => {
+					const card = document.querySelector<HTMLElement>('[data-score-card]');
+					if (card) scrollToTop(card);
+				});
+			}
 		}
 	}
 
@@ -616,13 +786,18 @@
 <div
 	class="ws"
 	class:kb={keyboardOpen}
+	class:warning
 	data-ws
 	data-view={view}
 	data-ltab={leftTab}
 	data-mode={mode}
 	data-ready={session.loaded || undefined}
+	data-rail={rail || undefined}
+	data-boot={boot}
 	style:--action-h="{action ? actionH : 0}px"
 >
+	<!-- Our own string, not user input: runs while the prerendered page is parsed. -->
+	{@html bootScript}
 	<header class="bar">
 		<a class="home" href={resolve('/')} aria-label="Case Atlas home"><span class="mark"><BrandMark /></span></a>
 		<a class="back" href={`${resolve('/cases')}/`}><span aria-hidden="true">‹</span><span class="back-label" data-clip-ok>Cases</span></a>
@@ -633,12 +808,11 @@
 		<div class="steps" data-js-only><Stepper {view} {current} ongo={go} /></div>
 		<div class="tools" data-js-only>
 			<button
-				bind:this={notesBtn}
 				type="button"
 				class="notes-btn"
 				aria-label={notes.text.trim() ? 'Notes (has notes)' : 'Notes'}
 				aria-haspopup="dialog"
-				onclick={() => (notesSheet = true)}
+				onclick={openNotes}
 				data-notes-open
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M14.5 3.5V7.5h4" /><path d="M9 11.5h6M9 15h6" /></svg>
@@ -669,6 +843,11 @@
 		{#if attempt && view === 'investigate'}
 			<div class="sticky-meter" data-js-only>
 				<BudgetMeter budget={c.budget} {left} {committed} {popped} />
+				{#if jump}
+					<button type="button" class="jump" onclick={takeJump} data-meter-jump>
+						{jump === 'cuts' ? `${unopened.length} more cut${unopened.length === 1 ? '' : 's'}` : 'Commit'}<span aria-hidden="true">↓</span>
+					</button>
+				{/if}
 			</div>
 		{/if}
 
@@ -694,6 +873,18 @@
 					onclick={() => (leftTab = 'evidence')}
 					onkeydown={onTabKey}>{debriefShown ? 'Debrief' : `Evidence (${opened.length})`}</button
 				>
+			</div>
+
+			<!-- ≥ 1280, folded: the Case file's rail, with Notes in reach. -->
+			<div class="rail" data-rail-bar data-js-only>
+				<button type="button" class="rail-open" aria-label="Show case file" aria-expanded="false" aria-controls="pane-casefile" onclick={() => foldFile(true)}>
+					<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
+					<span aria-hidden="true">Case file</span>
+				</button>
+				<button type="button" class="rail-notes" aria-label={notes.text.trim() ? 'Notes (has notes)' : 'Notes'} aria-haspopup="dialog" onclick={openNotes} data-rail-notes>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13.5H6z" /><path d="M14.5 3.5V7.5h4" /><path d="M9 11.5h6M9 15h6" /></svg>
+					{#if notes.text.trim()}<span class="notes-dot" aria-hidden="true"></span>{/if}
+				</button>
 			</div>
 
 			<section
@@ -747,6 +938,10 @@
 				<div class="pane-head" data-clip-ok>
 					<h2 id="evidence-h" tabindex="-1">{debriefShown ? 'Debrief' : 'Evidence'}</h2>
 					<span class="count">{debriefShown ? 'Model answer and every cut' : `${opened.length} opened`}</span>
+					<button type="button" class="widen" aria-expanded={!rail} aria-controls="pane-casefile" onclick={() => foldFile()} data-widen>
+						<svg viewBox="0 0 16 16" aria-hidden="true"><path d={rail ? 'M2.5 3v10M6 8h7M10.5 5l3 3-3 3' : 'M2.5 3v10M13 8H6M8.5 5l-3 3 3 3'} /></svg>
+						{rail ? 'Show case file' : 'Hide case file'}
+					</button>
 				</div>
 				{#if debriefShown}
 					<div class="review-col" data-review-column>
@@ -779,7 +974,7 @@
 					</button>
 				</div>
 				<div id="notes-body" class="notes-body" hidden={notesFolded}>
-					<NotesField {notes} id="notes-card" />
+					<NotesField {notes} id="notes-card" grow />
 				</div>
 			</section>
 		</div>
@@ -789,8 +984,11 @@
 				<div class="desk-step" in:fly={{ y: 12, duration: ms(240) }}>
 					{#if view === 'brief'}
 						<div class="desk-body">
-							<div class="pane-head"><h2 id="desk-h" tabindex="-1">The ask</h2></div>
-							{#if ask}<p class="ask">{@html ask}</p>{/if}
+							<!-- ≥ 1280 the brief, with its ask, is in the centre: the Desk doesn't repeat it. -->
+							<div class="pane-head">
+								<h2 id="desk-h" tabindex="-1"><span class="under-1280">The ask</span><span class="from-1280">Your move</span></h2>
+							</div>
+							{#if ask}<p class="ask under-1280">{@html ask}</p>{/if}
 							<p class="budget-line">
 								{tokens(c.budget)} to spend on {c.cuts.length} data cuts, then {c.questions.length} questions.
 							</p>
@@ -841,6 +1039,8 @@
 									})}
 									periods={c.periods}
 									compact={narrow}
+									paned={mode !== 'stack'}
+									onshow={showInEvidence}
 									evidenceCount={mode === 'stack' && opened.length ? opened.length : null}
 									onevidence={openSheet}
 									onpip={pickQuestion}
@@ -866,11 +1066,13 @@
 									{:else if isRanking(q)}
 										<RankingQuestion {q} order={rankOrder} locked={qLocked} ondraft={draft} {announce} />
 									{:else if isPolicy(q)}
-										<PolicySimulator {q} setting={settingFrom(qDraft, q.policy)} locked={qLocked} ondraft={draft} />
+										<PolicySimulator {q} setting={settingFrom(qDraft, q.policy)} locked={qLocked} ondraft={draft} max={maxPoints(q.points)} />
 									{/if}
 									{#snippet verdict()}
 										{#if qLocked}
+											<!-- The simulator draws a policy's verdict itself, beside the net figure. -->
 											<VerdictBlock
+												head={!isPolicy(q)}
 												kind={verdictKind(qLocked.credit)}
 												earned={qLocked.credit * maxPoints(q.points)}
 												max={maxPoints(q.points)}
@@ -904,7 +1106,7 @@
 										{parts}
 										complete={done}
 										animate={revealedNow}
-										celebrate={session.celebrate}
+										celebrate={session.celebrate && mode !== 'stack'}
 										history={scoreHistory}
 									/>
 									{#if mode === 'stack'}{@render modelAnswer()}{/if}
@@ -914,6 +1116,9 @@
 										marks={attempt?.rubric ?? {}}
 										readOnly={session.readOnly}
 										summaryEmpty={!attempt?.summary?.trim()}
+										total={parts.total}
+										tier={tier(parts.total)}
+										celebrate={session.celebrate && mode === 'stack'}
 										onmark={mark}
 									/>
 									{#if mode === 'stack'}{@render debrief()}{/if}
@@ -952,7 +1157,7 @@
 			{:else if action === 'next'}
 				<NextActions next={nextCase} onretry={retry} />
 			{:else}
-				<CommitBar {left} oncommit={commit} />
+				<CommitBar {left} oncommit={commit} onconfirming={(on) => (warning = on)} />
 			{/if}
 		</div>
 	{/if}
@@ -973,8 +1178,8 @@
 {#if mode === 'stack' && view === 'answer'}
 	<EvidenceSheet bind:open={sheetOpen} cuts={opened} periods={c.periods} trigger={sheetTrigger} />
 {/if}
-{#if mode === 'stack'}
-	<BottomSheet bind:open={notesSheet} id="notes" title="Notes" trigger={notesBtn} onclosed={() => notes.flush()}>
+{#if mode === 'stack' || (mode === 'three' && rail)}
+	<BottomSheet bind:open={notesSheet} id="notes" title="Notes" trigger={notesTrigger} onclosed={() => notes.flush()}>
 		<NotesField {notes} id="notes-sheet" rows={10} />
 	</BottomSheet>
 {/if}
@@ -1116,7 +1321,8 @@
 			display: none;
 		}
 	}
-	/* Landscape phones: a 44 px bar that scrolls away; the dock stays (DESIGN.md §3). */
+	/* Landscape phones: a 44 px bar that scrolls away; the dock stays, sharing its row with the
+	   action (DESIGN.md §3). */
 	@media (max-width: 1023px) and (max-height: 499px) {
 		.ws {
 			--ws-bar: 44px;
@@ -1349,6 +1555,9 @@
 	.sticky-meter,
 	.actionbar,
 	.ltabs,
+	.rail,
+	.widen,
+	.from-1280,
 	.notes {
 		display: none;
 	}
@@ -1431,7 +1640,7 @@
 		.notes {
 			display: block;
 			flex: none;
-			padding: var(--sp-3) var(--sp-4);
+			padding: var(--sp-2) var(--sp-4);
 		}
 	}
 	@media (max-width: 1023px) {
@@ -1567,8 +1776,22 @@
 
 	/* Three panes (≥ 1280): Case file 320 · Evidence (min 480) · Desk 400; 340 / 440 at 1440. */
 	@media (min-width: 1280px) {
+		.ws {
+			--file-w: 320px;
+			--desk-w: 400px;
+		}
+		.ws:is([data-rail], [data-boot='rail']) {
+			--file-w: 48px;
+		}
 		.panes {
-			grid-template-columns: 320px minmax(480px, 1fr) 400px;
+			grid-template-columns: var(--file-w) minmax(480px, 1fr) var(--desk-w);
+			transition: grid-template-columns var(--dur-entry) var(--ease);
+		}
+		.under-1280 {
+			display: none;
+		}
+		.from-1280 {
+			display: inline;
 		}
 		/* The case file and the Notes card share column 1; Evidence spans both rows of column 2. */
 		.left {
@@ -1599,10 +1822,124 @@
 			border-radius: var(--radius);
 			box-shadow: var(--pane-depth);
 		}
+
+		/* The Brief step: the Case file is the page, centred over the first two columns. `data-boot`
+		   is a resume at a later step, before hydration. */
+		.ws[data-view='brief']:not([data-boot]) .evidence {
+			display: none;
+		}
+		.ws[data-view='brief']:not([data-boot]) .casefile,
+		.ws[data-view='brief']:not([data-boot]) .notes {
+			grid-column: 1 / span 2;
+			padding-left: max(var(--sp-5), calc((100% - 42rem) / 2));
+			padding-right: max(var(--sp-5), calc((100% - 42rem) / 2));
+		}
+		.ws[data-view='brief']:not([data-boot]) .casefile {
+			padding-top: var(--sp-5);
+		}
+
+		/* Folded: a 48 px rail, the whole of it the way back, with Notes at its foot. */
+		.widen {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			min-height: 32px;
+			margin: -6px 0;
+			padding: 0 var(--sp-2);
+			border: 1px solid var(--border);
+			border-radius: var(--radius-sm);
+			background: transparent;
+			color: var(--text-muted);
+			font-size: var(--fs-13);
+			cursor: pointer;
+		}
+		.evidence .pane-head .count {
+			margin-left: auto;
+		}
+		.widen:hover {
+			border-color: var(--accent);
+			color: var(--accent);
+		}
+		.widen svg,
+		.rail-open svg {
+			width: 16px;
+			height: 16px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.6;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+		.ws:is([data-rail], [data-boot='rail']) :is(.casefile, .notes) {
+			display: none;
+		}
+		.ws:is([data-rail], [data-boot='rail']) .rail {
+			grid-column: 1;
+			grid-row: 1 / span 2;
+			display: grid;
+			grid-template-rows: minmax(0, 1fr) auto;
+			gap: 8px;
+			animation: rail-in var(--dur-entry) var(--ease);
+		}
+		.rail button {
+			position: relative;
+			width: 48px;
+			padding: 0;
+			border: 1px solid var(--pane-border);
+			border-radius: var(--radius);
+			background: var(--surface);
+			box-shadow: var(--pane-depth);
+			color: var(--text-muted);
+			cursor: pointer;
+		}
+		.rail button:hover {
+			border-color: var(--accent);
+			color: var(--accent);
+		}
+		.rail-open {
+			display: flex;
+			align-items: center;
+			gap: var(--sp-3);
+			writing-mode: vertical-rl;
+			font-family: var(--font-mono);
+			font-size: var(--fs-12);
+			font-weight: 500;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+		}
+		.rail .rail-open {
+			padding-top: var(--sp-4);
+		}
+		.rail-notes {
+			display: grid;
+			place-items: center;
+			height: 48px;
+		}
+		.rail-notes svg {
+			width: 18px;
+			height: 18px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.7;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+		.rail .notes-dot {
+			top: 11px;
+			right: 11px;
+		}
 	}
 	@media (min-width: 1440px) {
-		.panes {
-			grid-template-columns: 340px minmax(480px, 1fr) 440px;
+		.ws:not([data-rail], [data-boot='rail']) {
+			--file-w: 340px;
+		}
+		.ws {
+			--desk-w: 440px;
+		}
+	}
+	@keyframes rail-in {
+		from {
+			opacity: 0;
 		}
 	}
 
@@ -1651,6 +1988,22 @@
 		.empty-art {
 			display: none;
 		}
+		.jump {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			height: var(--tap);
+			margin: -2px calc(-1 * var(--sp-2)) -2px auto;
+			padding: 0 var(--sp-2);
+			border: 0;
+			border-radius: var(--radius-sm);
+			background: none;
+			color: var(--accent);
+			font-size: var(--fs-14);
+			font-weight: 500;
+			white-space: nowrap;
+			cursor: pointer;
+		}
 		.sticky-meter {
 			position: sticky;
 			top: calc(var(--ws-bar) + env(safe-area-inset-top));
@@ -1697,12 +2050,42 @@
 		.review-desk {
 			--rubric-top: 0px;
 		}
-		.actionbar {
-			padding-top: 6px;
-			padding-bottom: 6px;
-		}
 		.actionbar :global(.btn) {
 			height: var(--tap);
+		}
+		/* One 52 px bar: the dock's three icons on the left, the step's action on the right. */
+		.ws {
+			--dock-h: 52px;
+			--action-h: 0px !important;
+		}
+		.actionbar {
+			left: calc(3 * 64px + env(safe-area-inset-left));
+			bottom: env(safe-area-inset-bottom);
+			z-index: 41;
+			height: var(--dock-h);
+			padding-top: 4px;
+			padding-bottom: 4px;
+			padding-left: var(--sp-3);
+			border-top-color: transparent;
+			background: none;
+		}
+		/* The unspent-token warning needs the width: a strip above the bar. */
+		.ws.warning {
+			--action-h: 56px !important;
+		}
+		.ws.warning .actionbar {
+			left: 0;
+			bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+			height: auto;
+			padding: 6px max(var(--gutter), env(safe-area-inset-right)) 6px max(var(--gutter), env(safe-area-inset-left));
+			border-top-color: var(--border);
+			background: var(--surface);
+		}
+		.ws.kb .actionbar {
+			left: 0;
+			padding-left: max(var(--gutter), env(safe-area-inset-left));
+			border-top-color: var(--border);
+			background: var(--surface);
 		}
 	}
 	@media (min-width: 1024px) {

@@ -114,9 +114,9 @@ const warranty: Scenario = (d) => {
 	return {
 		setup: `An appliance shop sells ${num(units)} washing machines a month. ${pct(rate)} of buyers add a repair plan at ${usd(price)}, and the shop keeps ${pct(margin)} of that price as profit.`,
 		ask: 'How much profit a month do the repair plans bring in?',
-		unit: 'dollars',
+		unit: '$',
 		answer,
-		answerText: num(answer),
+		answerText: usd(answer),
 		tolerance: REL,
 		steps: [
 			{ text: 'Plans sold a month', calc: `${num(units)} × ${pct(rate)} = ${num(sold)}` },
@@ -144,9 +144,9 @@ const lounge: Scenario = (d) => {
 	return {
 		setup: `A ferry line takes ${num(bookings)} car bookings a month. ${pct(before)} of them add a lounge pass, sold at ${usd(price)}; each pass costs ${usd(cost)} in food and staff. In a trial, a clearer booking screen lifted the share adding a pass to ${pct(after)}.`,
 		ask: 'If every booking used the new screen, how much extra profit a month would lounge passes make?',
-		unit: 'dollars',
+		unit: '$',
 		answer,
-		answerText: num(answer),
+		answerText: usd(answer),
 		tolerance: REL,
 		steps: [
 			{ text: 'Rise in the share adding a pass', calc: `${pct(after)} − ${pct(before)} = ${num(after - before)} points` },
@@ -182,9 +182,9 @@ const craft: Scenario = (d) => {
 	return {
 		setup: `A craft marketplace takes a fee of ${pct(fee)} on ${usd(sales)} of sales a month. It plans to raise the fee to ${pct(next)}, and expects sales to fall by ${pct(fall)} as some sellers leave.`,
 		ask: 'By how much would its monthly fee income change? Use a negative number for a fall.',
-		unit: 'dollars',
+		unit: '$',
 		answer,
-		answerText: num(answer),
+		answerText: usd(answer),
 		tolerance: REL,
 		steps: [
 			{ text: 'Fee income today', calc: `${usd(sales)} × ${pct(fee)} = ${usd(was)}` },
@@ -224,9 +224,9 @@ const boxOffice: Scenario = (d) => {
 	return {
 		setup: `A theatre website adds a ${usd(fee)} fee to each of its ${num(bookings)} bookings a month, and handling a booking costs it ${usd(cost)}. It expects bookings to rise by ${pct(rise)} if it cuts the fee to ${usd(next)}.`,
 		ask: 'By how much would its monthly profit from the fee change? Use a negative number for a fall.',
-		unit: 'dollars',
+		unit: '$',
 		answer,
-		answerText: num(answer),
+		answerText: usd(answer),
 		tolerance: REL,
 		steps: [
 			{ text: 'Profit from the fee today', calc: `${num(bookings)} × (${usd(fee)} − ${usd(cost)}) = ${usd(was)}` },
@@ -469,9 +469,9 @@ const noodles: Scenario = (d) => {
 			rows: names.map((n, i) => [n, pct(a[i]), pct(b[i]), usd(old[i]), usd(next[i])])
 		},
 		ask: 'Keep the split between lunch and dinner at its summer level. By how much did the change in what people spend move the average? Answer in dollars and cents, negative if it pulled the average down.',
-		unit: 'dollars',
+		unit: '$',
 		answer,
-		answerText: usd(answer).replace('$', ''),
+		answerText: usd(answer),
 		tolerance: CENTS,
 		steps: [
 			{ text: 'Summer’s split at spring’s spend', calc: `${sum(b, old)} = ${usd(held)}` },
@@ -514,9 +514,9 @@ const packing: Scenario = (d) => {
 	return {
 		setup: `A warehouse could check every parcel before it leaves, at ${usd(cost)} a parcel. ${pct(wrongRate)} of parcels are packed wrongly, and each one that gets out costs ${usd(loss)} to put right. A check spots ${pct(caught)} of the wrong ones, and those are fixed on the spot at no cost.`,
 		ask: `Over ${num(parcels)} parcels, how much would checking save after paying for the checks? Use a negative number if it costs more than it saves.`,
-		unit: 'dollars',
+		unit: '$',
 		answer,
-		answerText: num(answer),
+		answerText: usd(answer),
 		tolerance: REL,
 		steps: [
 			{ text: 'Parcels packed wrongly', calc: `${num(parcels)} × ${pct(wrongRate)} = ${num(bad)}` },
@@ -545,9 +545,9 @@ const courtyard: Scenario = (d) => {
 	return {
 		setup: `A café can book a band for an evening in its courtyard. If it stays dry it makes ${usd(gain)} on the night; if it rains it loses ${usd(loss)}. The chance of a dry evening is ${pct(dry)}.`,
 		ask: 'On average, over many evenings like this one, how much would a booking make? Use a negative number for a loss.',
-		unit: 'dollars',
+		unit: '$',
 		answer,
-		answerText: num(answer),
+		answerText: usd(answer),
 		tolerance: REL,
 		steps: [
 			{ text: 'Dry evenings add', calc: `${pct(dry)} × ${usd(gain)} = ${usd(up)}` },

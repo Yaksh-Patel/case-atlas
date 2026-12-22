@@ -4,7 +4,7 @@
 // kind and seed through the generator. Layout runs in every project, axe at 1280 and 390.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { drillCredit, KIND_LABEL, makeDrill } from '../src/lib/drills/generate.ts';
+import { drillCredit, KIND_LABEL, makeDrill, wrongMethod } from '../src/lib/drills/generate.ts';
 import { DRILL_KINDS, type Drill, type DrillKind } from '../src/lib/drills/types.ts';
 import { isTouch, layoutFaults, settle, THEMES, useTheme } from './helpers.ts';
 
@@ -84,6 +84,12 @@ test('a named wrong method, a close answer and a wrong sign each say so', async 
 
 	await pick(page, 'expected');
 	d = await current(page);
+	// In some draws the flipped answer is also a named wrong method, whose message then wins.
+	while (wrongMethod(d, -d.answer)) {
+		await button(page, 'Skip').click();
+		await expect(card(page)).not.toHaveAttribute('data-seed', String(d.seed));
+		d = await current(page);
+	}
 	await answer(page, -d.answer);
 	await expect(page.locator('[data-verdict="fail"]')).toContainText('Right size, wrong sign');
 	expect(await stored(page)).toMatchObject({ kinds: { 'break-even': { attempts: 2, right: 0 }, expected: { attempts: 1, right: 0 } } });
@@ -102,6 +108,21 @@ test('Mixed changes kind each time and names it only after the check; Skip costs
 	expect(await stored(page)).toBeNull();
 	await answer(page, '1');
 	await expect(page.locator('#drill-h')).toHaveText(KIND_LABEL[last as DrillKind]);
+});
+
+test('money: "$" in front of the field, and figures as money', async ({ page }) => {
+	await open(page);
+	await pick(page, 'fee');
+	const d = await current(page);
+	expect(d.unit).toBe('$');
+	await expect(page.locator('.field')).toHaveText('$');
+	await answer(page, '-3500.5');
+	await expect(page.locator('.yours')).toHaveText('Your answer −$3,500.50');
+	await expect(page.locator('[data-verdict]')).toContainText(d.answerText);
+	await expect(page.locator('[data-announce]')).toContainText(`The answer is ${d.answerText}.`);
+	// Other units keep their place after the figure.
+	await pick(page, 'share');
+	await expect(page.locator('.field')).toHaveText('%');
 });
 
 test('text that is not a number is refused, not counted', async ({ page }) => {
@@ -180,8 +201,10 @@ test('layout holds for every skill, before and after the answer', async ({ page 
 		await expect(verdict).toBeVisible();
 		await expect(verdict).toBeInViewport();
 		expect(await layoutFaults(page, isTouch(info)), `${kind}, answered`).toEqual([]);
-		const spill = await card(page).evaluate((el) => [...el.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5).length);
-		expect(spill, `${kind}: content past the card's edge`).toBe(0);
+		// Polled: the number line draws one frame at its default width before it is measured.
+		const spill = () =>
+			card(page).evaluate((el) => [...el.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5).length);
+		await expect.poll(spill, `${kind}: content past the card's edge`).toBe(0);
 	}
 });
 

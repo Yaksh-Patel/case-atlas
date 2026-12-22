@@ -116,7 +116,7 @@ export function splitGroups(columns: Column[]): ColumnGroup[] {
 	return out;
 }
 
-/** The distinct named groups, in order: the phone switcher's options. */
+/** The distinct named groups, in order: the switcher's options. */
 export function groupNames(columns: Column[]): string[] {
 	return [...new Set(columns.flatMap((c) => (c.group ? [c.group] : [])))];
 }
@@ -124,4 +124,58 @@ export function groupNames(columns: Column[]): string[] {
 /** The columns shown when one group is picked: that group's, plus any ungrouped (key) columns. */
 export function columnsFor(columns: Column[], group: string | null): Column[] {
 	return group === null ? columns : columns.filter((c) => !c.group || c.group === group);
+}
+
+/**
+ * The roomiest density (0 roomy, 1 compact, 2 tight) at which the chosen columns fit in `room` px,
+ * or null when none does. `mins[d]` holds each column's least width at density d, the row labels
+ * first; `cols` are indexes into the data columns (null = all of them).
+ */
+export function densityFor(mins: number[][], cols: number[] | null, room: number): number | null {
+	const d = mins.findIndex((m) => {
+		const need = cols ? cols.reduce((s, i) => s + (m[i + 1] ?? 0), m[0] ?? 0) : m.reduce((s, x) => s + x, 0);
+		return need <= room + 0.5;
+	});
+	return d < 0 ? null : d;
+}
+
+export interface TableView {
+	id: string;
+	label: string;
+	columns: Column[];
+	/** The density it fits at; null when it can't. */
+	density: number | null;
+}
+
+const isShare = (c: Column) => c.format === 'pct1' || c.format === 'pct2';
+
+/** A group's columns in two: counts and shares when it holds both, else down the middle. */
+function halves(own: Column[]): { suffix: string; columns: Column[] }[] {
+	const shares = own.filter(isShare);
+	const counts = own.filter((c) => !isShare(c));
+	if (shares.length && counts.length)
+		return [
+			{ suffix: '', columns: counts },
+			{ suffix: ', share', columns: shares }
+		];
+	const mid = Math.ceil(own.length / 2);
+	return [
+		{ suffix: ', 1 of 2', columns: own.slice(0, mid) },
+		{ suffix: ', 2 of 2', columns: own.slice(mid) }
+	];
+}
+
+/** The switcher's views: one per named group, or two for a group that doesn't fit at any density. */
+export function tableViews(columns: Column[], mins: number[][], room: number): TableView[] {
+	const at = (cols: Column[]) => densityFor(mins, cols.map((c) => columns.indexOf(c)), room);
+	return groupNames(columns).flatMap((g) => {
+		const cols = columnsFor(columns, g);
+		const density = at(cols);
+		const own = cols.filter((c) => c.group === g);
+		if (density !== null || own.length < 2) return [{ id: g, label: g, columns: cols, density }];
+		return halves(own).map((h) => {
+			const part = cols.filter((c) => !c.group || h.columns.includes(c));
+			return { id: g + h.suffix, label: g + h.suffix, columns: part, density: at(part) };
+		});
+	});
 }

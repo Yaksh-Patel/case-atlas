@@ -5,7 +5,8 @@
 	// from Lock in to Next and keeps focus.
 	//
 	// Exhibits are the cuts the question needs, shown whether or not you opened them ("Not
-	// opened by you"); on phones they collapse to a title row. Pips for locked questions are
+	// opened by you"); on phones they collapse to a title row. In the pane layouts one you did open
+	// is already in Evidence, so it starts folded, with a button that goes to it there. Pips for locked questions are
 	// buttons, so earlier answers can be looked at again.
 	import type { Snippet } from 'svelte';
 	import type { CaseJson } from '#lib/cases/data.ts';
@@ -25,8 +26,10 @@
 		exhibits,
 		periods,
 		compact = false,
+		paned = false,
 		evidenceCount = null,
 		onevidence,
+		onshow,
 		onpip,
 		children,
 		verdict
@@ -40,9 +43,13 @@
 		periods: Periods;
 		/** Phones: exhibits collapse to a title row. */
 		compact?: boolean;
+		/** ≥ 1024: the Evidence pane is beside the question. */
+		paned?: boolean;
 		/** Phones: the Evidence (n) button that opens the sheet; null hides it. */
 		evidenceCount?: number | null;
 		onevidence?: (opener: HTMLElement) => void;
+		/** Pane layouts: go to an opened exhibit in the Evidence pane. */
+		onshow?: (cutId: string) => void;
 		onpip: (i: number) => void;
 		children: Snippet;
 		verdict?: Snippet;
@@ -87,16 +94,24 @@
 	{#if exhibits.length}
 		<div class="exhibits">
 			{#each exhibits as ex (ex.cut.id)}
-				<SliceCard
-					cut={ex.cut}
-					mode="exhibit"
-					level={4}
-					{periods}
-					notOpened={!ex.opened}
-					collapsible={compact}
-					idPrefix="ex-{qid}-"
-					bind:expanded={() => !compact || !!open[ex.cut.id], (v) => (open[ex.cut.id] = v)}
-				/>
+				{@const folds = compact || (paned && ex.opened)}
+				<div class="ex">
+					<SliceCard
+						cut={ex.cut}
+						mode="exhibit"
+						level={4}
+						{periods}
+						notOpened={!ex.opened}
+						collapsible={folds}
+						idPrefix="ex-{qid}-"
+						bind:expanded={() => !folds || !!open[ex.cut.id], (v) => (open[ex.cut.id] = v)}
+					/>
+					{#if paned && ex.opened && onshow}
+						<button type="button" class="show" onclick={() => onshow(ex.cut.id)} data-show-exhibit={ex.cut.id}>
+							Show in Evidence<span class="visually-hidden" data-clip-ok>: {ex.cut.title}</span><span aria-hidden="true">→</span>
+						</button>
+					{/if}
+				</div>
 			{/each}
 		</div>
 	{/if}
@@ -198,6 +213,35 @@
 	.exhibits {
 		display: grid;
 		gap: var(--sp-2);
+	}
+	.ex {
+		display: grid;
+		justify-items: end;
+		min-width: 0;
+	}
+	.ex > :global(.slice) {
+		width: 100%;
+	}
+	/* The toggle inside has the padding; the exhibit header's own would double it. */
+	.ex > :global(.slice--exhibit .head--toggle) {
+		padding: 0;
+	}
+	.show {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 32px;
+		padding: 0 var(--sp-2);
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--accent);
+		font-size: var(--fs-13);
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.show:hover {
+		text-decoration: underline;
 	}
 	.widget {
 		min-width: 0;

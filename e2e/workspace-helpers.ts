@@ -33,6 +33,13 @@ export async function start(page: Page) {
 	await expectView(page, 'investigate');
 }
 
+/** ≥ 1024: shows the Notes card's field, which starts folded on a first visit. */
+export async function unfoldNotes(page: Page) {
+	const fold = page.locator('.notes-fold');
+	if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+	await expect(page.locator('#notes-card')).toBeVisible();
+}
+
 /** Opens a cut with the two presses, and checks focus lands on its new card's heading. */
 export async function openCut(page: Page, id: string, leftBefore: number) {
 	const button = page.locator(`[data-cut-card="${id}"] button`);

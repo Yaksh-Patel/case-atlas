@@ -48,11 +48,11 @@
 .prose table {
 	border-collapse: collapse;
 	font-size: 0.88rem;
-	width: auto;
+	width: 100%;
 }
 .prose th,
 .prose td {
-	padding: 6px 14px 6px 0;
+	padding: 6px 12px 6px 0;
 	border-bottom: 1px solid var(--border-soft);
 	text-align: left;
 	vertical-align: top;
@@ -64,6 +64,18 @@
 	letter-spacing: 0.05em;
 	text-transform: uppercase;
 	color: var(--text-muted);
+}
+.prose th:last-child,
+.prose td:last-child {
+	padding-right: 0;
+}
+/* Figure columns (review/tables.ts marks them): right-aligned, digits lined up. */
+.prose .num {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.prose td.num {
+	white-space: nowrap;
 }
 .prose blockquote {
 	padding: 4px 0 4px 14px;

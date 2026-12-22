@@ -1,11 +1,12 @@
 <script lang="ts">
 	// 2–6 stat tiles (DESIGN.md §4): label, the current value, and a "vs" line with the earlier
-	// value and the change (sign and arrow; neutral colour, since a cut doesn't say which way is
-	// good). Three per row, two in a narrow container.
+	// value and the change (the shared DeltaChip; always neutral, since a cut doesn't say which way
+	// is good). Three per row, two in a narrow container.
 	import { display } from '#lib/case-kit/format.ts';
 	import type { TilesData } from '#lib/case-kit/types.ts';
+	import DeltaChip from '../DeltaChip.svelte';
 	import ChartFrame from './ChartFrame.svelte';
-	import { ARROW, change, direction } from './fmt.ts';
+	import { change, direction } from './fmt.ts';
 	import { PERIODS, tilesTable, type Periods } from './tables.ts';
 
 	let {
@@ -37,7 +38,7 @@
 					<span class="vs">
 						<span>{periods.before} {display(t.before, t.format)}</span>
 						{#if ch.value !== null}
-							<span class="delta">{#if ARROW[dir]}<span class="arr">{ARROW[dir]}</span>{/if}{display(ch.value, ch.fmt)}</span>
+							<DeltaChip text={display(ch.value, ch.fmt)} {dir} />
 						{/if}
 					</span>
 				</li>
@@ -98,19 +99,12 @@
 	.vs {
 		display: flex;
 		flex-direction: column;
+		align-items: flex-start;
+		gap: 3px;
 		font-family: var(--font-mono);
 		font-size: var(--fs-12);
 		color: var(--text-muted);
 		font-variant-numeric: tabular-nums;
-	}
-	.delta {
-		white-space: nowrap;
-		color: var(--text);
-	}
-	.arr {
-		margin-right: 3px;
-		font-size: 0.8em;
-		color: var(--text-muted);
 	}
 	@container (max-width: 359px) {
 		.value {

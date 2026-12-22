@@ -16,6 +16,8 @@ export interface Prefs {
 	introSeen?: boolean;
 	/** The workspace's Notes card is folded to its heading (≥ 1024). */
 	notesFolded?: boolean;
+	/** The workspace's Case file is folded to a rail, for a wider Evidence pane (≥ 1280). */
+	fileFolded?: boolean;
 }
 
 export function readPrefs(): Prefs {

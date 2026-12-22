@@ -6,6 +6,7 @@
 		fmtNumber,
 		fmtPoints,
 		bestSetting,
+		gainText,
 		fmtMoney,
 		isChoice,
 		isNumeric,
@@ -78,6 +79,7 @@
 								<span class="mono v">net {fmtMoney(outcomeAt(p, a.value).net, p.moneyFormat)}</span>
 							{:else}No answer{/if}
 						</dd>
+						{#if isSetting(a?.value, p)}<dd class="slip" data-gain>{gainText(p, outcomeAt(p, a.value).net)}</dd>{/if}
 						<dt>Key</dt>
 						<dd>{settingText(p, bestSetting(p))} <span class="mono v">net {fmtMoney(p.best.net, p.moneyFormat)}</span></dd>
 						<dt>Today</dt>

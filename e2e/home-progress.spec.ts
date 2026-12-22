@@ -21,6 +21,7 @@ async function open(page: Page, path: '' | 'progress/') {
 	await expect(page.locator('[data-ready="true"]')).toBeVisible();
 }
 
+const CASE_LINE = 'Pick which data to open, commit to an answer, then see how the numbers work out.';
 const hero = (page: Page) => page.locator('[data-next]');
 const storageKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage).sort());
 
@@ -45,6 +46,10 @@ test('first visit: home offers the easiest case first and the ring is waiting', 
 	await open(page, '');
 	await expect(page.locator('h1')).toHaveText('Practise analytics cases');
 	await expect(page.getByRole('link', { name: 'Browse cases' })).toHaveAttribute('href', '/case-atlas/cases/');
+	// One primary action: the hero's. The line beside or under the h1 says what a case is.
+	await expect(page.locator('main .btn--primary, .home .btn--primary')).toHaveCount(1);
+	expect(html).toContain(CASE_LINE);
+	await expect(page.locator('.home .sub')).toHaveText(CASE_LINE);
 	await expect(hero(page)).toHaveAttribute('data-next', 'start');
 	await expect(hero(page)).toContainText('Start with');
 	await expect(hero(page).getByRole('link', { name: 'Start case' })).toHaveAttribute('href', `/case-atlas/cases/${nextOpen()}/`);
@@ -107,6 +112,11 @@ test('completed cases: ring, averages, part bars, groups and attempts', async ({
 	await expect(yours.locator('[data-ring] figcaption')).toHaveCount(0);
 	await expect(yours.locator('[data-fig="best"] .visually-hidden')).toHaveText(String(want.best));
 	await expect(page.locator('[data-type-tile="RCA"]')).toContainText(`1 / ${count('type', 'RCA')}`);
+	// The bar along the tile's foot fills to the same share.
+	const filled = (code: string) =>
+		page.locator(`[data-type-tile="${code}"] [data-type-bar]`).evaluate((el) => el.firstElementChild!.getBoundingClientRect().width / el.getBoundingClientRect().width);
+	await expect.poll(() => filled('RCA')).toBeCloseTo(1 / count('type', 'RCA'), 2);
+	expect(await filled('POL')).toBe(0);
 	await expect(page.locator('[data-type-tile="POL"]')).toContainText(`0 / ${count('type', 'POL')}`);
 	await expect(page.locator('[data-industry="ecommerce"]')).toContainText(`1 / ${count('industry', 'ecommerce')}`);
 
@@ -288,6 +298,58 @@ test('the calendar shows the latest weeks first and scrolls sideways on phones',
 		await scroller.focus();
 		await page.keyboard.press('ArrowLeft');
 		await expect(page.locator('[data-cal-live]')).toHaveText(/·/);
+	}
+});
+
+test('the line under the h1 stays put when progress is read', async ({ page }, info) => {
+	await seed(page, completedSeed());
+	await open(page, '');
+	await expect(page.locator('.home .sub')).toHaveText(CASE_LINE);
+	const [h1, sub] = [await page.locator('h1').boundingBox(), await page.locator('.home .sub').boundingBox()];
+	if (['desktop-1440', 'desktop-1280'].includes(info.project.name)) expect(sub!.x).toBeGreaterThan(h1!.x + h1!.width);
+	else expect(sub!.y).toBeGreaterThanOrEqual(h1!.y + h1!.height);
+});
+
+test('the calendar fits whole weeks at a readable size, with no cut month label', async ({ page }, info) => {
+	await seed(page, completedSeed());
+	await open(page, 'progress/');
+	const scroller = page.locator('[data-cal-scroller]');
+	const read = () =>
+		scroller.evaluate((el) => {
+			const box = el.getBoundingClientRect();
+			const days = el.querySelector('.corner')!.getBoundingClientRect().right;
+			const cells = [...el.querySelectorAll('[data-i]')].map((c) => c.getBoundingClientRect());
+			const labels = [...el.querySelectorAll<HTMLElement>('.month')].filter((m) => getComputedStyle(m).opacity !== '0');
+			const text = (m: HTMLElement) => {
+				const r = document.createRange();
+				r.selectNodeContents(m);
+				return r.getBoundingClientRect();
+			};
+			return {
+				cell: cells[0].width,
+				over: el.scrollWidth - el.clientWidth,
+				halfHidden: cells.filter((c) => c.left < days - 1 && c.right > days + 1).length,
+				labels: labels.length,
+				cutLabels: labels.filter((m) => text(m).left < days - 1 || text(m).right > box.right + 1).length
+			};
+		});
+	await expect.poll(async () => (await read()).cutLabels).toBe(0);
+	await expect.poll(async () => (await read()).labels).toBeGreaterThanOrEqual(3);
+	const m = await read();
+	expect(m.cell).toBeGreaterThanOrEqual(9.9);
+	expect(m.halfHidden).toBe(0);
+	if (info.project.name.startsWith('desktop')) {
+		expect(m.over).toBeLessThanOrEqual(1);
+		expect(m.cell).toBeGreaterThan(13);
+	} else {
+		// Scrolled anywhere, a label tucked under the weekdays goes rather than leaving a fragment.
+		for (const left of [40, 47, 55]) {
+			await scroller.evaluate((el, x) => {
+				el.dispatchEvent(new Event('touchstart'));
+				el.scrollLeft = x;
+			}, left);
+			await expect.poll(async () => (await read()).cutLabels, `scrolled to ${left}`).toBe(0);
+		}
 	}
 });
 

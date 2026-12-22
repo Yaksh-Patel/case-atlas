@@ -13,27 +13,36 @@
 	// buttons step one stop. Values settle into one polite announcement 400 ms after the last change.
 	//
 	// The draft is the setting (stop index and toggles); it is saved by the workspace like any other.
-	// Under 1024 px the controls stick to the bottom of the screen above the action bar, so the tiles
-	// stay in view while the thumb moves.
+	// Tiles first, controls after, at every width: the controls stick to the bottom (of the Desk, or
+	// of the screen above the action bar), and taking hold of them scrolls the tiles into the space
+	// above, so the outcomes are in view while the thumb moves.
+	//
+	// After Lock in, the workspace scrolls [data-policy-reveal] into view and then adds the class
+	// `revealed` to it: the curve waits for that class to draw. Only a fresh Lock in waits; an
+	// answer looked at again, and reduced motion, show the finished curve at once.
 	import { Tween } from 'svelte/motion';
 	import CountUp from '#lib/components/CountUp.svelte';
+	import VerdictChip from './VerdictChip.svelte';
 	import ChartFrame from '#lib/components/views/ChartFrame.svelte';
 	import type { ViewTable } from '#lib/components/views/tables.ts';
 	import { display } from '#lib/case-kit/format.ts';
-	import { ms } from '#lib/motion.ts';
+	import { ms, reducedMotion } from '#lib/motion.ts';
 	import type { LockedAnswer, PolicySetting } from '#lib/progress/types.ts';
-	import { labelEvery, yTicks } from '#lib/components/views/scale.ts';
+	import { labelEvery } from '#lib/components/views/scale.ts';
+	import { around, pathAbove, placeLabels, samples, ticksIn, yWindow, type Box, type Pt } from './curve.ts';
 	import {
 		bestSetting,
 		comboOf,
 		fmtCountChange,
 		fmtMoney,
 		fmtMoneyChange,
+		gainText,
 		isSetting,
 		outcomeAt,
 		readoutParts,
 		settingText,
 		sliderText,
+		verdictKind,
 		type PolicyData,
 		type PolicyQ
 	} from '#lib/questions/logic.ts';
@@ -42,12 +51,15 @@
 		q,
 		setting,
 		locked,
+		max,
 		ondraft
 	}: {
 		q: PolicyQ & { policy: PolicyData };
 		/** The draft (today's rule until the first change). */
 		setting: PolicySetting;
 		locked?: LockedAnswer;
+		/** The question's score points. Given, the verdict's chip and points show under the net. */
+		max?: number;
 		ondraft: (s: PolicySetting) => void;
 	} = $props();
 
@@ -131,6 +143,53 @@
 		};
 	});
 
+	// ── Taking hold of the controls brings the outcomes into the space above them ──
+	let tilesEl: HTMLDivElement | undefined = $state();
+	let panel: HTMLDivElement | undefined = $state();
+	function showOutcomes() {
+		if (!tilesEl || !panel || getComputedStyle(panel).position !== 'sticky') return;
+		let box: Element | null = panel.parentElement;
+		while (box && !(/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
+		const page = !box || box === document.documentElement || box === document.body;
+		const scroller = page ? document.scrollingElement! : box!;
+		// The page scrolls under the workspace's top bar.
+		const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 0;
+		const top = (page ? bar : scroller.getBoundingClientRect().top) + 8;
+		const t = tilesEl.getBoundingClientRect();
+		const below = t.bottom + 8 - panel.getBoundingClientRect().top;
+		// Down until the last tile clears the panel, but never past the first; or up to the first.
+		const by = below > 0 ? Math.min(below, t.top - top) : Math.min(0, t.top - top);
+		if (Math.abs(by) > 1) scroller.scrollBy({ top: by, behavior: reducedMotion() ? 'instant' : 'smooth' });
+	}
+
+	// ── What the switches do: a card above the panel, on tap ──
+	let help = $state(false);
+	let helpBox: HTMLDivElement | undefined = $state();
+	let helpBtn: HTMLButtonElement | undefined = $state();
+	function onWindowDown(e: PointerEvent) {
+		if (help && e.target instanceof Node && !helpBox?.contains(e.target) && !helpBtn?.contains(e.target)) help = false;
+	}
+	function onPanelKey(e: KeyboardEvent) {
+		if (e.key !== 'Escape' || !help) return;
+		e.stopPropagation();
+		help = false;
+		helpBtn?.focus();
+	}
+	$effect(() => {
+		const el = panel;
+		if (!el) return;
+		el.addEventListener('focusin', showOutcomes);
+		el.addEventListener('pointerdown', showOutcomes);
+		el.addEventListener('input', showOutcomes);
+		el.addEventListener('keydown', onPanelKey);
+		return () => {
+			el.removeEventListener('focusin', showOutcomes);
+			el.removeEventListener('pointerdown', showOutcomes);
+			el.removeEventListener('input', showOutcomes);
+			el.removeEventListener('keydown', onPanelKey);
+		};
+	});
+
 	// ── One polite announcement once the values settle (not one per stop) ──
 	let live = $state('');
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -166,22 +225,17 @@
 		return mix === 100 ? base : `color-mix(in srgb, ${base} ${mix}%, var(--surface))`;
 	}
 
-	// ── The stacked bar: one scale for every setting, so it resizes with the thumb ──
-	const scale = $derived(
-		Math.max(
-			1,
-			...p.outcomes.flat().map((x) =>
-				Math.max(
-					x.money.reduce((a, v, i) => a + (p.components[i].kind === 'gain' ? Math.abs(v) : 0), 0),
-					x.money.reduce((a, v, i) => a + (p.components[i].kind === 'cost' ? Math.abs(v) : 0), 0)
-				)
-			)
-		)
-	);
+	// ── The stacked bar: gains over costs, on the larger of today's rule and this setting, so today's
+	// bars are always a readable size. A tick marks today's total. A side that is nothing at every
+	// setting has no row.
+	const sum = (m: number[], kind: string) => m.reduce((a, v, i) => a + (p.components[i].kind === kind ? Math.abs(v) : 0), 0);
+	const kinds = $derived((['gain', 'cost'] as const).filter((k) => p.outcomes.some((c) => c.some((x) => sum(x.money, k) > 0))));
+	const scale = $derived(Math.max(1, ...kinds.flatMap((k) => [sum(o.money, k), sum(today.money, k)])));
 	const rows = $derived(
-		(['gain', 'cost'] as const).map((kind) => ({
+		kinds.map((kind) => ({
 			kind,
 			label: p.rows[kind],
+			today: (100 * sum(today.money, kind)) / scale,
 			segs: p.components.flatMap((c, i) => (c.kind === kind ? [{ i, width: (100 * Math.abs(o.money[i])) / scale }] : []))
 		}))
 	);
@@ -196,24 +250,70 @@
 	});
 
 	// ── After Lock in: the net curve ──
+	// Locked while this widget was on screen: the reveal plays. The class that starts it comes from
+	// the workspace after its scroll; if none arrives the curve must not stay hidden.
+	// svelte-ignore state_referenced_locally
+	const fresh = !locked;
+	let reveal: HTMLDivElement | undefined = $state();
+	$effect(() => {
+		const el = reveal;
+		if (!el || !fresh) return;
+		const t = setTimeout(() => el.classList.add('revealed'), 1500);
+		return () => clearTimeout(t);
+	});
+
 	let w = $state(0);
 	const W = $derived(Math.max(240, Math.round(w || 360)));
 	const H = $derived(W < 480 ? 200 : 220);
-	const L = 52;
+	const CH = 7.3; // one character of the 12 px mono labels
 	const R = 14;
-	const T = 22;
+	const T = 10;
 	const B = 28;
 	const myCombo = $derived(comboOf(p, mine));
 	const best = $derived(p.best);
 	const curve = (combo: number) => p.outcomes[combo].map((x) => x.net);
 	const lines = $derived([{ combo: myCombo, mine: true }, ...(best.combo !== myCombo ? [{ combo: best.combo, mine: false }] : [])]);
-	const allNets = $derived(lines.flatMap((l) => curve(l.combo)).concat(p.current.net));
-	const yt = $derived(yTicks(Math.min(...allNets), Math.max(...allNets)));
+	const win = $derived(yWindow(lines.flatMap((l) => curve(l.combo)), best.net, p.current.net));
+	const yt = $derived(ticksIn(win.lo, win.hi));
+	const L = $derived(Math.max(36, ...yt.map((v) => display(v, p.moneyFormat).length * CH + 16)));
 	const xs = (stop: number) => L + pos(stop) * (W - L - R);
-	const ys = (v: number) => T + (1 - (v - yt[0]) / (yt[2] - yt[0] || 1)) * (H - T - B);
-	const path = (combo: number) => curve(combo).map((v, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)} ${ys(v).toFixed(1)}`).join(' ');
+	const ys = (v: number) => T + (1 - (v - win.lo) / (win.hi - win.lo)) * (H - T - B);
+	const points = (combo: number): Pt[] => curve(combo).map((v, i) => ({ x: xs(i), y: ys(v) }));
+	const path = (combo: number) => pathAbove(points(combo), H - B);
+	/** Your net is under the plot: the marker sits on its floor, pointing down, with the figure. */
+	const under = $derived(o.net < win.lo);
+	const you = $derived<Pt>({ x: xs(mine.slider), y: under ? H - B - 8 : ys(o.net) });
+	const now = $derived<Pt>({ x: xs(p.current.stop), y: ys(p.current.net) });
+	const youText = $derived(under ? `You, ${money(o.net)}` : 'You');
+	const LH = 15;
+	const labels = $derived.by(() => {
+		const area: Box = { x: L + 2, y: T - 8, w: W - L - 4, h: H - B - T + 6 };
+		const dot = (c: Pt): Box => ({ x: c.x - 8, y: c.y - 8, w: 16, h: 16 });
+		const clear = lines
+			.flatMap((l) => samples(points(l.combo)))
+			.filter((c) => c.y < H - B);
+		const yw = youText.length * CH;
+		const tw = 5 * CH;
+		const fw = 11 * CH;
+		const mid = (bandX + bandW / 2) - fw / 2;
+		const foot = H - B - LH - 3;
+		const [y, t, f] = placeLabels(
+			[
+				{ w: yw, h: LH, spots: around(you, yw, LH) },
+				{ w: tw, h: LH, spots: around(now, tw, LH) },
+				// At the foot of the band, or up it until clear.
+				{ w: fw, h: LH, spots: [0, 1, 2, 3, 4, 5].map((k) => ({ x: mid, y: foot - k * LH })) }
+			],
+			[dot(you), dot(now)],
+			clear,
+			area
+		);
+		return { you: y, today: t, full: f };
+	});
 	const band = $derived(p.bands[best.combo] ?? []);
 	const half = $derived((W - L - R) / Math.max(1, n - 1) / 2);
+	const bandX = $derived(Math.max(L, xs(band[0] ?? best.stop) - half));
+	const bandW = $derived(Math.max(4, Math.min(W - R, xs(band.at(-1) ?? best.stop) + half) - bandX));
 	// Labels are as wide as their text ("18.0%" takes more room than "50"). The two end labels run
 	// inwards from the plot's edges, so one that would touch either of them is skipped.
 	const xLabelPx = $derived(Math.max(...p.slider.stops.map((s) => s.text.length)) * 7.2);
@@ -226,7 +326,7 @@
 		data: {
 			view: 'table',
 			columns: [
-				{ id: 'mine', label: 'Your toggles', format: p.moneyFormat },
+				{ id: 'mine', label: p.toggles.length ? 'Your toggles' : 'Net', format: p.moneyFormat },
 				...(togglesDiffer ? [{ id: 'best', label: 'Best toggles', format: p.moneyFormat }] : [])
 			],
 			rows: p.slider.stops.map((s, i) => ({
@@ -242,9 +342,105 @@
 	);
 </script>
 
+<svelte:window onpointerdown={onWindowDown} />
+
 <div class="sim" class:locked={!!locked} data-policy-sim>
+	{#if locked}
+		<div class="reveal" class:waiting={fresh} bind:this={reveal} data-policy-reveal>
+			<p class="yours">Your rule <strong>{settingText(p, mine)}</strong></p>
+			<p class="netline">
+				<span class="nl">Net {p.per}</span>
+				<strong class="nv" data-policy-net><CountUp value={o.net} format={money} delay={fresh ? 600 : 0} /></strong>
+				<span class="vs">best {money(best.net)} · today {money(p.current.net)}</span>
+			</p>
+			<div class="how" data-policy-verdict={verdictKind(locked.credit)}>
+				{#if max !== undefined}<VerdictChip kind={verdictKind(locked.credit)} earned={locked.credit * max} {max} />{/if}
+				<p class="gain" data-gain>{gainText(p, o.net)}</p>
+			</div>
+			<ChartFrame label={curveCaption} table={curveTable}>
+				{#snippet legend()}
+					<span class="legend">
+						<span class="key key--mine" aria-hidden="true"></span>{p.toggles.length ? 'Your toggles' : 'Net'}
+						{#if togglesDiffer}<span class="key key--best" aria-hidden="true"></span>Best toggles{/if}
+						<span class="key key--band" aria-hidden="true"></span>Full credit{#if togglesDiffer}&nbsp;(best toggles){/if}
+					</span>
+				{/snippet}
+				<div class="curve" bind:clientWidth={w} data-policy-curve>
+					<svg viewBox="0 0 {W} {H}" width={W} height={H} role="img" aria-label={curveLabel}>
+						<rect class="band" x={bandX} y={T} width={bandW} height={H - T - B} rx="3" />
+						{#each yt as v (v)}
+							<line class="grid" class:zero={v === 0} x1={L} x2={W - R} y1={ys(v)} y2={ys(v)} />
+							<text class="ylab" x={L - 12} y={ys(v) + 4} text-anchor="end">{display(v, p.moneyFormat)}</text>
+						{/each}
+						{#each p.slider.stops as s, i (i)}
+							{#if showLabel(i)}
+								<text class="xlab" x={xs(i)} y={H - 8} text-anchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{s.text}</text>
+							{/if}
+						{/each}
+						{#each lines as l (l.combo)}
+							<path class="line" class:mine={l.mine} d={path(l.combo)} pathLength="1" />
+						{/each}
+						<text class="band-l" x={labels.full.x} y={labels.full.y + 11}>Full credit</text>
+						<g class="pt today">
+							<circle cx={now.x} cy={now.y} r="5" />
+							<text x={labels.today.x} y={labels.today.y + 11}>Today</text>
+						</g>
+						<g class="pt you" data-policy-you={under ? 'below' : 'plotted'}>
+							<g class="drop" style:transform-origin="{you.x}px {you.y}px">
+								{#if under}
+									<path d="M{you.x - 7} {you.y - 5}h14l-7 12z" />
+								{:else}
+									<circle cx={you.x} cy={you.y} r="6.5" />
+								{/if}
+							</g>
+							<text x={labels.you.x} y={labels.you.y + 11}>{youText}</text>
+						</g>
+					</svg>
+				</div>
+				{#if win.clipped}
+					<p class="cut" data-curve-cut>
+						{under ? 'Your rule and part of the curve are' : 'Part of the curve is'} lower than drawn here; the table has every value.
+					</p>
+				{/if}
+			</ChartFrame>
+		</div>
+	{/if}
+
+	<div class="tiles" bind:this={tilesEl} data-policy-tiles>
+		{#if !locked}
+			<p class="readout" data-policy-readout>
+				{#each readout as part, i (i)}{#if part.strong}<strong>{part.text}</strong>{:else}{part.text}{/if}{/each}
+			</p>
+		{/if}
+		<p class="thead"><span>Money {p.per}</span><span>change vs today</span></p>
+		{#each p.components as c, i (c.id)}
+			{@const dm = o.money[i] - today.money[i]}
+			<div class="tile" data-tile={c.id}>
+				<p class="tl"><span class="dot" style:background={swatch(i)} aria-hidden="true"></span>{c.label}</p>
+				<p class="tm" data-tile-money>{money(locked ? o.money[i] : shownMoney(i))}</p>
+				<p class="tu">{int(locked ? o.units[i] : shownUnits(i))} {c.unit}</p>
+				<p class="tc" class:up={dm > 0.5} class:down={dm < -0.5} data-tile-change>
+					{#if Math.abs(dm) > 0.5}<span class="arr" aria-hidden="true">{dm > 0 ? '▲' : '▼'}</span>{/if}{fmtMoneyChange(dm, p.moneyFormat)}
+					<span class="tcu">({fmtCountChange(o.units[i] - today.units[i])})</span> <span class="tvs" data-clip-ok>vs today</span>
+				</p>
+			</div>
+		{/each}
+	</div>
+
 	{#if !locked}
-		<div class="controls" data-policy-controls>
+		<div class="stack" aria-hidden="true" data-policy-bar>
+			{#each rows as r (r.kind)}
+				<div class="brow">
+					<span class="blabel">{r.label}</span>
+					<span class="btrack">
+						{#each r.segs as s (s.i)}<span class="seg" style:width="{s.width}%" style:background={swatch(s.i)}></span>{/each}
+						<span class="now" style:left="{r.today}%"></span>
+					</span>
+				</div>
+			{/each}
+		</div>
+
+		<div class="controls" bind:this={panel} data-policy-controls>
 			<div class="shead">
 				<label for="{uid}-range" class="slbl">{p.slider.label}</label>
 				<output for="{uid}-range" class="sval" data-policy-value>{sliderText(p, setting.slider)}</output>
@@ -289,9 +485,6 @@
 					<span class="tick" class:today={t.today} style:--at={pos(t.stop)} aria-hidden="true">{t.text}</span>
 				{/each}
 			</p>
-			<p class="readout" data-policy-readout>
-				{#each readout as part, i (i)}{#if part.strong}<strong>{part.text}</strong>{:else}{part.text}{/if}{/each}
-			</p>
 			{#if p.toggles.length}
 				<div class="toggles">
 					{#each p.toggles as t (t.id)}
@@ -304,97 +497,32 @@
 								onchange={(e) => set({ ...setting, toggles: { ...setting.toggles, [t.id]: e.currentTarget.checked } })}
 								data-toggle={t.id}
 							/>
-							<span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span>
-							<span class="sw-text">
-								<span class="sw-label">{t.label}</span>
-								{#if t.help}<span class="sw-help" id="{uid}-{t.id}-help">{t.help}</span>{/if}
-							</span>
+							<span class="sw-dot" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.6 8.4 6.6 11.2 12.4 5" /></svg></span>
+							<span class="sw-label">{t.label}</span>
 						</label>
+					{/each}
+					{#if p.toggles.some((t) => t.help)}
+						<button
+							bind:this={helpBtn}
+							type="button"
+							class="q"
+							aria-label={p.toggles.length > 1 ? 'What these switches do' : 'What this switch does'}
+							aria-expanded={help}
+							aria-controls="{uid}-help"
+							onclick={() => (help = !help)}
+							data-toggle-help>?</button
+						>
+					{/if}
+				</div>
+				<div class="help" id="{uid}-help" bind:this={helpBox} hidden={!help} data-toggle-help-card>
+					{#each p.toggles as t (t.id)}
+						{#if t.help}
+							<p class="help-l">{t.label}</p>
+							<p class="help-t" id="{uid}-{t.id}-help">{t.help}</p>
+						{/if}
 					{/each}
 				</div>
 			{/if}
-		</div>
-	{:else}
-		<div class="reveal" data-policy-reveal>
-			<p class="yours">Your rule <strong>{settingText(p, mine)}</strong></p>
-			<p class="netline">
-				<span class="nl">Net {p.per}</span>
-				<strong class="nv" data-policy-net><CountUp value={o.net} format={money} delay={600} /></strong>
-				<span class="vs">best {money(best.net)} · today {money(p.current.net)}</span>
-			</p>
-			<ChartFrame label={curveCaption} table={curveTable}>
-				{#snippet legend()}
-					<span class="legend">
-						<span class="key key--mine" aria-hidden="true"></span>Your toggles
-						{#if togglesDiffer}<span class="key key--best" aria-hidden="true"></span>Best toggles{/if}
-						<span class="key key--band" aria-hidden="true"></span>Full credit{#if togglesDiffer}&nbsp;(best toggles){/if}
-					</span>
-				{/snippet}
-				<div class="curve" bind:clientWidth={w} data-policy-curve>
-					<svg viewBox="0 0 {W} {H}" width={W} height={H} role="img" aria-label={curveLabel}>
-						<rect
-							class="band"
-							x={Math.max(L, xs(band[0] ?? best.stop) - half)}
-							y={T}
-							width={Math.max(4, Math.min(W - R, xs(band.at(-1) ?? best.stop) + half) - Math.max(L, xs(band[0] ?? best.stop) - half))}
-							height={H - T - B}
-							rx="3"
-						/>
-						<text class="band-l" x={xs(best.stop)} y={T - 8} text-anchor="middle">Full credit</text>
-						{#each yt as v (v)}
-							<line class="grid" class:zero={v === 0} x1={L} x2={W - R} y1={ys(v)} y2={ys(v)} />
-							<text class="ylab" x={L - 6} y={ys(v) + 4} text-anchor="end">{display(v, p.moneyFormat)}</text>
-						{/each}
-						{#if yt[0] < 0 && yt[2] > 0}<line class="grid zero" x1={L} x2={W - R} y1={ys(0)} y2={ys(0)} />{/if}
-						{#each p.slider.stops as s, i (i)}
-							{#if showLabel(i)}
-								<text class="xlab" x={xs(i)} y={H - 8} text-anchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{s.text}</text>
-							{/if}
-						{/each}
-						{#each lines as l (l.combo)}
-							<path class="line" class:mine={l.mine} d={path(l.combo)} pathLength="1" />
-						{/each}
-						<g class="pt today">
-							<circle cx={xs(p.current.stop)} cy={ys(p.current.net)} r="5" />
-							<text x={xs(p.current.stop)} y={ys(p.current.net) + 20} text-anchor="middle">Today</text>
-						</g>
-						<g class="pt you">
-							<g class="drop" style:transform-origin="{xs(mine.slider)}px {ys(o.net)}px">
-								<circle cx={xs(mine.slider)} cy={ys(o.net)} r="6.5" />
-							</g>
-							<text x={xs(mine.slider)} y={ys(o.net) - 12} text-anchor={xs(mine.slider) > W - 40 ? 'end' : 'middle'}>You</text>
-						</g>
-					</svg>
-				</div>
-			</ChartFrame>
-		</div>
-	{/if}
-
-	<div class="tiles" data-policy-tiles>
-		{#each p.components as c, i (c.id)}
-			{@const dm = o.money[i] - today.money[i]}
-			<div class="tile" data-tile={c.id}>
-				<p class="tl"><span class="dot" style:background={swatch(i)} aria-hidden="true"></span>{c.label}</p>
-				<p class="tm" data-tile-money>{money(locked ? o.money[i] : shownMoney(i))}</p>
-				<p class="tu">{int(locked ? o.units[i] : shownUnits(i))} {c.unit}</p>
-				<p class="tc" class:up={dm > 0.5} class:down={dm < -0.5} data-tile-change>
-					{#if Math.abs(dm) > 0.5}<span class="arr" aria-hidden="true">{dm > 0 ? '▲' : '▼'}</span>{/if}{fmtMoneyChange(dm, p.moneyFormat)}
-					<span class="tcu">({fmtCountChange(o.units[i] - today.units[i])})</span> <span class="tvs">vs today</span>
-				</p>
-			</div>
-		{/each}
-	</div>
-
-	{#if !locked}
-		<div class="stack" aria-hidden="true" data-policy-bar>
-			{#each rows as r (r.kind)}
-				<div class="brow">
-					<span class="blabel">{r.label}</span>
-					<span class="btrack">
-						{#each r.segs as s (s.i)}<span class="seg" style:width="{s.width}%" style:background={swatch(s.i)}></span>{/each}
-					</span>
-				</div>
-			{/each}
 		</div>
 	{/if}
 
@@ -411,22 +539,23 @@
 
 	/* ── Controls ── */
 	.controls {
+		position: relative;
 		display: grid;
-		gap: var(--sp-2);
+		gap: var(--sp-1);
 	}
 	.shead {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
 		flex-wrap: wrap;
-		gap: var(--sp-1) var(--sp-3);
+		gap: 0 var(--sp-3);
 	}
 	.slbl {
-		font-size: var(--fs-14);
+		font-size: var(--fs-13);
 		font-weight: 600;
 	}
 	.sval {
-		font-size: var(--fs-14);
+		font-size: var(--fs-13);
 		color: var(--text-muted);
 	}
 	.srow {
@@ -471,7 +600,8 @@
 		flex: 1;
 		min-width: 0;
 		height: 48px;
-		margin-top: 22px;
+		/* Room for the bubble, which sits on the thumb. */
+		margin-top: 12px;
 		touch-action: pan-y;
 		cursor: pointer;
 		-webkit-user-select: none;
@@ -539,7 +669,7 @@
 	}
 	.bubble {
 		position: absolute;
-		bottom: calc(100% - 6px);
+		bottom: calc(100% - 9px);
 		left: calc(var(--pos) * (100% - var(--thumb)) + var(--thumb) / 2);
 		transform: translateX(-50%);
 		min-width: 32px;
@@ -555,8 +685,8 @@
 	}
 	.ticks {
 		position: relative;
-		height: 18px;
-		margin: 0 52px;
+		height: 16px;
+		margin: -8px 52px 0;
 		font-family: var(--font-mono);
 		font-size: var(--fs-12);
 		color: var(--text-muted);
@@ -577,7 +707,10 @@
 		font-weight: 600;
 	}
 	.readout {
-		font-size: var(--fs-13);
+		grid-column: 1 / -1;
+		/* Always two lines' room, so the tiles don't jump when the figures get longer mid-drag. */
+		min-height: 2.9em;
+		font-size: var(--fs-12);
 		color: var(--text-muted);
 		line-height: 1.45;
 	}
@@ -586,20 +719,33 @@
 		font-weight: 600;
 		color: var(--text);
 	}
+	/* The switches as chips in one row, with what they do behind the ? */
 	.toggles {
-		display: grid;
-		gap: var(--sp-1);
+		display: flex;
+		align-items: stretch;
+		gap: var(--sp-2);
 	}
 	.switch {
 		position: relative;
+		flex: 1 1 0;
+		min-width: 0;
 		display: flex;
 		align-items: center;
-		gap: var(--sp-3);
+		gap: 6px;
 		min-height: 44px;
-		padding: 4px 0;
+		padding: 2px 8px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
 		cursor: pointer;
+		transition:
+			border-color var(--dur-feedback) var(--ease),
+			background var(--dur-feedback) var(--ease);
 	}
-	/* The input covers the whole row (its hit box); the track is drawn. */
+	.switch:hover {
+		border-color: var(--accent);
+	}
+	/* The input covers the whole chip (its hit box); the dot is drawn. */
 	.switch input {
 		position: absolute;
 		inset: 0;
@@ -609,54 +755,89 @@
 		opacity: 0;
 		cursor: pointer;
 	}
-	.sw-track {
-		flex: none;
-		position: relative;
-		width: 40px;
-		height: 24px;
-		border-radius: 12px;
-		background: var(--bg-alt);
-		box-shadow: inset 0 0 0 1.5px var(--series-before);
-		transition: background var(--dur-feedback) var(--ease);
+	.switch:has(input:checked) {
+		border-color: var(--accent);
+		background: var(--accent-soft);
 	}
-	.sw-knob {
-		position: absolute;
-		top: 3px;
-		left: 3px;
-		width: 18px;
-		height: 18px;
-		border-radius: 50%;
-		background: var(--series-before);
-		transition:
-			transform var(--dur-feedback) var(--ease),
-			background var(--dur-feedback) var(--ease);
-	}
-	.switch input:checked + .sw-track {
-		background: var(--accent);
-		box-shadow: none;
-	}
-	.switch input:checked + .sw-track .sw-knob {
-		transform: translateX(16px);
-		background: var(--on-accent);
-	}
-	.switch input:focus-visible + .sw-track {
+	.switch:has(input:focus-visible) {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
-	.sw-text {
+	.sw-dot {
+		flex: none;
 		display: grid;
-		gap: 1px;
-		min-width: 0;
+		place-items: center;
+		width: 18px;
+		height: 18px;
+		border-radius: 50%;
+		box-shadow: inset 0 0 0 1.5px var(--series-before);
+		transition: background var(--dur-feedback) var(--ease);
+	}
+	.sw-dot svg {
+		width: 14px;
+		height: 14px;
+		fill: none;
+		stroke: var(--on-accent);
+		stroke-width: 2.2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		transform: scale(0);
+		transition: transform 240ms var(--ease-spring);
+	}
+	.switch input:checked + .sw-dot {
+		background: var(--accent);
+		box-shadow: none;
+	}
+	.switch input:checked + .sw-dot svg {
+		transform: none;
 	}
 	.sw-label {
-		font-size: var(--fs-14);
-		font-weight: 500;
-		line-height: 1.35;
-	}
-	.sw-help {
 		font-size: var(--fs-12);
+		font-weight: 500;
+		line-height: 1.25;
+	}
+	.q {
+		flex: none;
+		width: 44px;
+		min-height: 44px;
+		padding: 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
 		color: var(--text-muted);
+		font-size: var(--fs-16);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.q:hover,
+	.q[aria-expanded='true'] {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+	.help {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: calc(100% + 8px);
+		z-index: 2;
+		padding: var(--sp-3) var(--sp-4);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+		box-shadow: var(--card-depth), 0 12px 28px -14px var(--shadow);
+	}
+	.help-l {
+		font-size: var(--fs-13);
+		font-weight: 600;
 		line-height: 1.4;
+	}
+	.help-t {
+		font-size: var(--fs-13);
+		line-height: 1.45;
+		color: var(--text-muted);
+	}
+	.help-t + .help-l {
+		margin-top: var(--sp-2);
 	}
 
 	/* ── Tiles ── */
@@ -667,8 +848,11 @@
 	}
 	@container (min-width: 600px) {
 		.tiles {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
+			grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
 		}
+	}
+	.thead {
+		display: none;
 	}
 	.tile {
 		display: grid;
@@ -732,16 +916,73 @@
 		white-space: nowrap;
 	}
 
+	/* Under 480 (the Desk, a phone): one list, two lines a component, so five fit above the panel. */
+	@container (max-width: 479px) {
+		.tiles {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+		}
+		.readout {
+			margin-bottom: var(--sp-2);
+		}
+		.thead {
+			display: flex;
+			justify-content: space-between;
+			padding-bottom: 3px;
+			border-bottom: 1px solid var(--border);
+			font-family: var(--font-mono);
+			font-size: var(--fs-12);
+			color: var(--text-muted);
+		}
+		.tile {
+			/* Label and money, then units and change: each line shares out its own width. */
+			display: flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			column-gap: var(--sp-2);
+			padding: 2px 0;
+			border: 0;
+			border-bottom: 1px solid var(--border-soft);
+			border-radius: 0;
+			background: none;
+		}
+		.tl {
+			flex: 1 1 60%;
+			color: var(--text);
+		}
+		.tm {
+			font-size: var(--fs-14);
+			line-height: 1.3;
+		}
+		.tu {
+			flex: 1 1 38%;
+			padding-left: 15px;
+			line-height: 1.3;
+		}
+		.tc {
+			line-height: 1.3;
+		}
+		/* The list's head says it once. */
+		.tvs {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+	}
+
 	/* ── The stacked bar ── */
 	.stack {
 		display: grid;
-		gap: 6px;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 6px var(--sp-2);
 	}
 	.brow {
 		display: grid;
-		grid-template-columns: 44px minmax(0, 1fr);
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
 		align-items: center;
-		gap: var(--sp-2);
 	}
 	.blabel {
 		font-family: var(--font-mono);
@@ -749,6 +990,7 @@
 		color: var(--text-muted);
 	}
 	.btrack {
+		position: relative;
 		display: flex;
 		height: 14px;
 		border-radius: 3px;
@@ -758,6 +1000,16 @@
 	.seg {
 		height: 100%;
 		transition: width 120ms var(--ease);
+	}
+	/* Today's total. Kept inside the track at 100 %. */
+	.btrack .now {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 2px;
+		margin-left: -2px;
+		background: var(--text);
+		transition: left 120ms var(--ease);
 	}
 	.seg + .seg {
 		border-left: 1px solid var(--surface);
@@ -802,6 +1054,20 @@
 		font-size: var(--fs-13);
 		color: var(--text-muted);
 	}
+	.how {
+		display: grid;
+		gap: var(--sp-1);
+	}
+	.gain {
+		font-size: var(--fs-14);
+		line-height: 1.45;
+	}
+	.cut {
+		margin-top: var(--sp-1);
+		font-size: var(--fs-12);
+		line-height: 1.4;
+		color: var(--text-muted);
+	}
 	.curve {
 		width: 100%;
 		min-width: 0;
@@ -823,6 +1089,9 @@
 	}
 	.band-l {
 		fill: var(--text);
+		paint-order: stroke;
+		stroke: var(--surface);
+		stroke-width: 3px;
 	}
 	.grid {
 		stroke: var(--border-soft);
@@ -857,7 +1126,8 @@
 		stroke: var(--text);
 		stroke-width: 2;
 	}
-	.you circle {
+	.you circle,
+	.you path {
 		fill: var(--accent);
 		stroke: var(--surface);
 		stroke-width: 2;
@@ -893,55 +1163,56 @@
 		border: 1px solid var(--accent-line);
 	}
 
-	/* ── Under 1024: the controls stick to the bottom (above the action bar) while the thumb drags,
-	   so the tiles stay in view. Not on short screens (landscape phones), where they'd cover it all. */
-	@media (max-width: 1023px) and (min-height: 600px) {
-		.sim:not(.locked) .controls {
-			order: 3;
+	/* ── The controls stick to the bottom while the thumb drags, so the tiles stay in view: of the
+	   Desk's scroll from 1024, of the screen (above the action bar) under it. Not on short screens
+	   (landscape phones), where they'd cover it all. */
+	@media (min-height: 600px) {
+		.controls {
+			--edge: var(--sp-5);
 			position: sticky;
-			bottom: calc(var(--dock-h) + var(--action-h, 0px) + env(safe-area-inset-bottom));
+			bottom: calc(-1 * var(--sp-5));
 			z-index: 20;
-			margin: 0 calc(-1 * var(--gutter));
-			padding: var(--sp-2) var(--gutter) var(--sp-1);
+			margin: 0 calc(-1 * var(--edge));
+			padding: 6px var(--edge) 6px;
 			background: var(--surface);
 			border-top: 1px solid var(--border);
 			box-shadow: 0 -8px 18px -12px rgb(0 0 0 / 0.35);
 		}
-		.sim:not(.locked) .stack {
-			order: 2;
+		.help {
+			left: var(--edge);
+			right: var(--edge);
 		}
-		.readout {
-			font-size: var(--fs-12);
-		}
-		.switch {
-			min-height: 44px;
-			padding: 0;
-		}
-		.sw-help {
-			display: none;
+	}
+	@media (max-width: 1023px) and (min-height: 600px) {
+		.controls {
+			--edge: var(--gutter);
+			bottom: calc(var(--dock-h) + var(--action-h, 0px) + env(safe-area-inset-bottom));
 		}
 	}
 
 	/* DESIGN.md §6, Simulator: the curve draws left to right (700 ms), the band fades in, your
-	   marker drops, the net counts up. Reduced motion: the final state. */
+	   marker drops, the net counts up. It starts when the workspace has scrolled it into view and
+	   says so (`revealed`); until then the curve is held back. Reduced motion: the final state. */
 	@media (prefers-reduced-motion: no-preference) {
-		.line {
+		.waiting:not(:global(.revealed)) :is(.line, .band, .band-l, .pt, .cut) {
+			opacity: 0;
+		}
+		.waiting:global(.revealed) .line {
 			animation: draw 700ms var(--ease) both;
 		}
-		.line:not(.mine) {
+		.waiting:global(.revealed) .line:not(.mine) {
 			animation: fade 400ms 300ms var(--ease) both;
 		}
-		.band,
-		.band-l {
+		.waiting:global(.revealed) :is(.band, .band-l, .cut) {
 			animation: fade 320ms 600ms var(--ease) both;
 		}
-		.today {
+		.waiting:global(.revealed) .today {
 			animation: fade 240ms 400ms var(--ease) both;
 		}
-		.drop {
+		.waiting:global(.revealed) .drop {
 			animation: drop 420ms 700ms var(--ease-spring) both;
 		}
-		.you text {
+		.waiting:global(.revealed) .you text {
 			animation: fade 200ms 1000ms var(--ease) both;
 		}
 	}

@@ -198,7 +198,12 @@ test('full case run: answer, reload mid-way, review, complete, list, reopen, ret
 	await expect(page.locator('[data-tier]')).toHaveText('Sharp');
 	await expect(page.locator('[data-completed]')).toBeVisible();
 	// The first completion at 85+ throws confetti (it's aria-hidden and gone in a moment).
-	await expect(page.locator('[data-confetti]')).toBeAttached();
+	await expect(page.locator('[data-confetti]')).toHaveCount(1);
+	if (!isStack(info)) {
+		// The panes scroll the finished score into view; the mark keeps focus.
+		await expect(page.locator('[data-score-ring]')).toBeInViewport({ ratio: 1 });
+		await expect(items.last().getByRole('radio', { name: /^Hit/ })).toBeFocused();
+	}
 	expect(await storedAttempt(page)).toBeNull();
 	// What next: case 0002 follows by number.
 	await expect(page.locator('[data-next-case]:visible')).toHaveAttribute('href', '/case-atlas/cases/refund-claim-hold-rule/');
@@ -331,6 +336,93 @@ test('phones: Evidence (n) opens the opened cuts in a sheet', async ({ page }, i
 	await expect(sheet).toBeHidden();
 	await expect(opener).toBeFocused();
 	await expectView(page, 'answer');
+});
+
+test('panes: an opened exhibit is folded beside Evidence, and goes to its card there', async ({ page }, info) => {
+	test.skip(isStack(info), 'the pane layouts');
+	await page.goto(CASE);
+	await start(page);
+	// Question 1 uses the platform cut; leave it closed for the second half.
+	const exhibits = (data.questions as (Q & { exhibits: string[] })[]).map((q) => q.exhibits);
+	expect(exhibits[0]).toEqual(['platform']);
+	await openCut(page, 'platform', 4);
+	await openCut(page, 'gateway', 3);
+	await button(page, 'Commit to answers').click();
+	await button(page, 'Commit anyway').click();
+	const toggle = page.locator('#ex-q1-cut-platform-h button');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	// Folded, the field is on screen without scrolling the Desk.
+	await expect(page.locator('[data-numeric-input]')).toBeInViewport();
+	await layoutOk(page, info, 'exhibit folded');
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await expect(page.locator('#ex-q1-cut-platform table').first()).toBeVisible();
+	await toggle.click();
+
+	// Its card in Evidence, folded and scrolled away, comes back open, at the top and marked.
+	if (info.project.name === 'desktop-1024') await page.getByRole('tab', { name: 'Brief' }).click();
+	else await page.locator('#cut-platform-h button').click();
+	await page.getByRole('button', { name: /^Show in Evidence/ }).click();
+	await expect(page.locator('#cut-platform-h')).toBeFocused();
+	await expect(page.locator('#cut-platform-h button')).toHaveAttribute('aria-expanded', 'true');
+	await expect(page.locator('#cut-platform-h')).toBeInViewport();
+	await expect.poll(() => page.locator('#cut-platform').evaluate((el) => el.getAnimations().some((a) => a.id === 'flash'))).toBe(true);
+});
+
+test('panes: an exhibit you did not open stays unfolded', async ({ page }, info) => {
+	test.skip(isStack(info), 'the pane layouts');
+	await page.goto(CASE);
+	await start(page);
+	await openCut(page, 'supply', 4);
+	await button(page, 'Commit to answers').click();
+	await button(page, 'Commit anyway').click();
+	const card = page.locator('#ex-q1-cut-platform');
+	await expect(card).toContainText('Not opened by you');
+	await expect(card.locator('table').first()).toBeVisible();
+	await expect(page.locator('[data-show-exhibit]')).toHaveCount(0);
+});
+
+test('a policy answer: the net and its curve come into view, then the curve draws', async ({ page }, info) => {
+	const policy = JSON.parse(readFileSync(new URL('../generated/cases/refund-claim-hold-rule.json', import.meta.url), 'utf8')) as {
+		slug: string;
+		budget: number;
+		cuts: { id: string }[];
+		questions: (Q & { policy?: unknown })[];
+	};
+	await page.goto(`cases/${policy.slug}/`);
+	await start(page);
+	for (let i = 0; i < policy.budget; i++) await openCut(page, policy.cuts[i].id, policy.budget - i);
+	await button(page, 'Commit to answers').click();
+	for (const q of policy.questions) {
+		if (q.policy) break;
+		if (q.type === 'numeric') await page.locator('[data-numeric-input]').fill('1');
+		else await page.getByRole('radio').first().check();
+		await button(page, 'Lock in').click();
+		await button(page, 'Next question').click();
+	}
+	const reveal = page.locator('[data-policy-reveal]');
+	await button(page, 'Lock in').click();
+	await expect(reveal).toHaveClass(/revealed/);
+	// Clear of the workspace bar, at the top of what scrolls.
+	const y = (await reveal.boundingBox())!.y;
+	const bar = (await page.locator('header.bar').boundingBox())!;
+	const under = Math.max(0, bar.y + bar.height);
+	expect(y).toBeGreaterThanOrEqual(under);
+	// (A tall tablet can run out of page first; then the whole reveal is on screen.)
+	const end = isStack(info) && (await page.evaluate(() => scrollY + innerHeight >= document.scrollingElement!.scrollHeight - 1));
+	if (end) await expect(reveal).toBeInViewport({ ratio: 1 });
+	else expect(y).toBeLessThan(under + 40);
+	// One verdict, announced once; focus stays on the action.
+	await expect(page.locator('[data-question] .chip').filter({ hasText: /^\s*(Correct|Close|Not quite)\s*$/, visible: true })).toHaveCount(1);
+	await expect(page.locator('[data-announce]')).toHaveText(/^(Correct|Close|Not quite)\. [\d.]+ of [\d.]+ points\.$/);
+	await expect(button(page, /Next question|Continue to review/)).toBeFocused();
+	await layoutOk(page, info, 'policy, locked');
+
+	// Looked at again later, the curve is there at once and nothing scrolls.
+	await page.reload();
+	await page.getByRole('button', { name: new RegExp(`^Question ${policy.questions.findIndex((q) => q.policy) + 1}, `) }).click();
+	await expect(reveal).toHaveClass(/revealed/);
+	await expect(heading(page)).toBeInViewport();
 });
 
 test.describe('reduced motion', () => {

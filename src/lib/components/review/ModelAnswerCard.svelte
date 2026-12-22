@@ -3,14 +3,16 @@
 	// 30-second answer, the working, and "What a strong answer avoids" set apart when the case's
 	// answer has that section. The HTML is built from the case's own markdown at build time
 	// (tools/build-cases.ts), not user input; its h2s become h4s under this card's h3.
+	import { alignTables } from './tables.ts';
+
 	let { html }: { html: string } = $props();
 
 	const AVOID = /<h2[^>]*>\s*What a strong answer avoids\s*<\/h2>/i;
-	const demote = (s: string) => s.replace(/<(\/?)h2(\b[^>]*)>/g, '<$1h4$2>');
+	const demote = (s: string) => alignTables(s.replace(/<(\/?)h2(\b[^>]*)>/g, '<$1h4$2>'));
 	const parts = $derived.by(() => {
 		const m = html.match(AVOID);
 		if (!m || m.index === undefined) return { main: demote(html), avoid: null };
-		return { main: demote(html.slice(0, m.index)), avoid: html.slice(m.index + m[0].length) };
+		return { main: demote(html.slice(0, m.index)), avoid: alignTables(html.slice(m.index + m[0].length)) };
 	});
 </script>
 
@@ -59,10 +61,10 @@
 		margin-top: 0;
 	}
 	/* The working's table can be wider than a phone: it scrolls inside the card. */
-	.prose :global(table) {
-		display: block;
-		max-width: 100%;
+	.prose :global(.table-box) {
 		overflow-x: auto;
+	}
+	.prose :global(table) {
 		font-size: var(--fs-14);
 	}
 	.avoid {

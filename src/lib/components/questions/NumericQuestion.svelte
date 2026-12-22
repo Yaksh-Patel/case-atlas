@@ -4,6 +4,7 @@
 	// only at Lock in, and anything that isn't a number is refused there ("Enter a number"), never
 	// scored as wrong. Locked: your answer, then a number line with the half and full tolerance
 	// bands, the key and your marker.
+	import { usdTyped } from '#lib/drills/format.ts';
 	import type { LockedAnswer } from '#lib/progress/types.ts';
 	import { band, fmtNumber, keyWithUnit, lineDomain, toggleSign, verdictKind, withUnit, type NumericSpec } from '#lib/questions/logic.ts';
 	import type { Tolerance } from '#lib/case-kit/scoring.ts';
@@ -13,6 +14,7 @@
 		draft = '',
 		locked,
 		error = null,
+		money = false,
 		ondraft,
 		onsubmit
 	}: {
@@ -20,12 +22,16 @@
 		draft?: string;
 		locked?: LockedAnswer;
 		error?: string | null;
+		/** Money the drills' way: "$" in front of the field and the figures. Off for cases. */
+		money?: boolean;
 		ondraft: (text: string) => void;
 		/** Enter in the field: Lock in. */
 		onsubmit: () => void;
 	} = $props();
 
 	const uid = $props.id();
+	const show = (v: number) => (money ? usdTyped(v) : withUnit(fmtNumber(v), q.unit));
+	const keyShown = $derived(money && q.keyText ? q.keyText : keyWithUnit(q));
 	const neg = $derived(/^\s*[-−]/.test(draft));
 
 	function toggle() {
@@ -65,6 +71,7 @@
 				<span aria-hidden="true">±</span>
 			</button>
 			<div class="field" class:bad={!!error}>
+				{#if money}<span class="unit unit--before" aria-hidden="true">$</span>{/if}
 				<input
 					id="{uid}-in"
 					type="text"
@@ -83,17 +90,17 @@
 					}}
 					data-numeric-input
 				/>
-				<span class="unit" aria-hidden="true">{q.unit}</span>
+				{#if !money}<span class="unit" aria-hidden="true">{q.unit}</span>{/if}
 			</div>
 		</div>
-		<p class="help" id="{uid}-help">In {q.unit === '%' ? 'percent' : q.unit}. ± switches the sign.</p>
+		<p class="help" id="{uid}-help">In {money ? 'dollars' : q.unit === '%' ? 'percent' : q.unit}. ± switches the sign.</p>
 		{#if error}<p class="err" id="{uid}-err" data-numeric-error>{error}</p>{/if}
 	</div>
 {:else if value !== null}
 	<div class="locked">
-		<p class="yours">Your answer <strong>{withUnit(fmtNumber(value), q.unit)}</strong></p>
+		<p class="yours">Your answer <strong>{show(value)}</strong></p>
 		<div class="line" bind:clientWidth={w}>
-			<svg viewBox="0 0 {w} {H}" width={w} height={H} role="img" aria-label="Number line: the key {keyWithUnit(q)}, your answer {withUnit(fmtNumber(value), q.unit)}.">
+			<svg viewBox="0 0 {w} {H}" width={w} height={H} role="img" aria-label="Number line: the key {keyShown}, your answer {show(value)}.">
 				<rect class="half" x={x(half[0])} y={Y - 12} width={Math.max(2, x(half[1]) - x(half[0]))} height="24" rx="3" />
 				<rect class="full" x={x(full[0])} y={Y - 12} width={Math.max(2, x(full[1]) - x(full[0]))} height="24" rx="3" />
 				<line class="axis" x1={PAD} x2={w - PAD} y1={Y} y2={Y} pathLength="1" />
@@ -105,7 +112,7 @@
 					<g class="drop" style:transform-origin="{x(value)}px {Y}px">
 						<path d="M{x(value)} {Y + 3} l-6 10 h12 z" />
 					</g>
-					<text x={x(value)} y={Y + 34} text-anchor={anchor(x(value))}>You {fmtNumber(value)}</text>
+					<text x={x(value)} y={Y + 34} text-anchor={anchor(x(value))}>You {money ? show(value) : fmtNumber(value)}</text>
 				</g>
 			</svg>
 		</div>
@@ -187,6 +194,12 @@
 		font-family: var(--font-mono);
 		font-size: var(--fs-14);
 		color: var(--text-muted);
+	}
+	.unit--before {
+		padding-right: 0;
+	}
+	.unit--before + input {
+		padding-left: 6px;
 	}
 	.help {
 		font-size: var(--fs-13);

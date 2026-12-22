@@ -2,8 +2,12 @@
 
 ## Start here (handoff written 2026-12-22)
 
-**Chunks 1–10 and all of v1.1 are done and live** (25 cases and `/drills/`; see `STATUS-v1.1.md`).
-Chunk 11 (UI critique) is next. Chunk 12 (launch) waits for Yaksh's go-live.
+**Chunks 1–11 and all of v1.1 are done and live** (25 cases and `/drills/`; see `STATUS-v1.1.md`).
+Only chunk 12 (launch) is left, and it waits for Yaksh's go-live.
+
+**Prompt for the next session:**
+> Read STATUS.md and chunk 12 in docs/PLAN.md. Go live: sitemap and README first, then check the
+> Resources page on the personal site. Ask me which of my review notes to do first.
 
 Commands: `npm run dev` (builds cases, then Vite), `npm run build` (cases + site),
 `npm run build:cases -- --check` (validates every case, prints its figures), `npm test` (Vitest),
@@ -15,6 +19,23 @@ before shipping any case or model change).
 GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
+
+### Chunk 11: UI critique and fixes (2026-12-22, Fable critique, three Opus agents, lead merged)
+- Critique and decisions: `docs/brainstorming/ui-critique.md` (19 findings, all built; Yaksh approved
+  items a, b, d, f and g).
+- **Workspace:** the brief fills the centre at ≥ 1280 until Start; "Hide case file" folds it to a rail
+  (pref `fileFolded`); an exhibit already opened is folded beside its question; Notes folded on a
+  first visit; a link to the unopened cuts in the budget bar; one bottom bar on landscape phones.
+- **Simulator:** outcomes above sticky controls at every width; Lock in scrolls to net, verdict, "You
+  captured N% of the available gain" (`gainText`) and the curve, whose axis stops at
+  best − 4 × (best − today). Contract: the workspace adds `revealed` to `[data-policy-reveal]`.
+- **Review:** the rubric's sticky line carries the live total and tier, then the completion strip.
+- **Tables:** four densities before any switcher; the switcher only in containers under 480 px.
+- **Pages:** one-line case toolbar, a line on home saying what a case is, full-width activity
+  calendar, drills money as "$0.90".
+- **Known limits:** at 1280 with the case file open, 0001's platform table still uses the switcher.
+  On landscape phones the simulator's slider and outcomes don't fit on one screen. 0005 league,
+  0007 cross and 0010 region still scroll sideways at 1440 (with a fade).
 
 ### 2026-12-18: workspace notes (Yaksh's ask, no chunk)
 

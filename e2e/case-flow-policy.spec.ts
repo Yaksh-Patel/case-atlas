@@ -25,6 +25,7 @@ interface Q {
 		toggles: { id: string; label: string }[];
 		current: { stop: number; combo: number; net: number };
 		best: { stop: number; combo: number; net: number; toggles: Record<string, boolean> };
+		outcomes: { net: number }[][];
 		bands: number[][];
 	};
 }
@@ -66,7 +67,27 @@ async function next(page: Page, n: number) {
 
 async function lockIn(page: Page, verdict: 'Correct' | 'Close' | 'Not quite') {
 	await button(page, 'Lock in').click();
-	await expect(page.locator('[data-verdict]')).toContainText(verdict);
+	// The simulator shows its verdict beside the net; every other widget in the block below it.
+	await expect(page.locator('[data-policy-verdict], [data-verdict]').first()).toContainText(verdict);
+}
+
+/** Every outcome tile is on screen, above the controls and clear of the bars. */
+async function outcomesInView(page: Page, state: string) {
+	const hidden = () =>
+		page.evaluate(() => {
+			const panel = document.querySelector('[data-policy-controls]')!.getBoundingClientRect();
+			// The scroll box: the Desk's body from 1024, else the page under the workspace bar.
+			let box: Element | null = document.querySelector('[data-policy-tiles]')!.parentElement;
+			while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+			const top = box && box !== document.documentElement && box !== document.body ? box.getBoundingClientRect().top : 48;
+			return [...document.querySelectorAll('[data-tile]')]
+				.filter((t) => {
+					const r = t.getBoundingClientRect();
+					return r.top < top - 1 || r.bottom > Math.min(panel.top, innerHeight) + 1;
+				})
+				.map((t) => t.getAttribute('data-tile'));
+		});
+	await expect.poll(hidden, { message: `tiles out of view: ${state}` }).toEqual([]);
 }
 
 /** Start, open the four cuts that carry the most evidence, commit, answer q1 and q2. */
@@ -157,6 +178,13 @@ test('case 0002: set the hold rule, reload, lock in at the optimum, review, comp
 	// No net before Lock in.
 	await expect(page.locator('[data-policy-net]')).toHaveCount(0);
 	await expect(page.locator('[data-policy-bar]')).toBeVisible();
+	// Taking hold of the slider brings every outcome into view, at every size with a sticky panel.
+	if (project !== 'phone-landscape') {
+		await range(page).focus();
+		await outcomesInView(page, 'slider focused');
+		const panel = (await page.locator('[data-policy-controls]').boundingBox())!;
+		expect(panel.height).toBeLessThanOrEqual(190);
+	}
 	await layoutOk(page, info, 'simulator, before Lock in');
 
 	// Move the slider the way each device would.
@@ -166,8 +194,18 @@ test('case 0002: set the hold rule, reload, lock in at the optimum, review, comp
 		await byTouchDrag(page, mid + 2);
 		await byButtons(page, mid);
 	} else await byButtons(page, mid);
+	if (project !== 'phone-landscape') await outcomesInView(page, 'after moving the slider');
 	await setToggles(page, BEST_ON);
 	await expect(page.locator(`[data-toggle="${BEST_ON[0]}"]`)).toBeChecked();
+	// What the switches do opens on a press, and Esc closes it and gives focus back.
+	const help = button(page, 'What these switches do');
+	await help.click();
+	await expect(page.locator('[data-toggle-help-card]')).toBeVisible();
+	await expect(help).toHaveAttribute('aria-expanded', 'true');
+	await layoutOk(page, info, 'simulator, switch help open');
+	await help.press('Escape');
+	await expect(page.locator('[data-toggle-help-card]')).toBeHidden();
+	await expect(help).toBeFocused();
 	// The tiles say what changed against today, and the announcement settles once.
 	await expect(page.locator('[data-tile-change]').first()).toContainText('▲');
 	await expect(page.locator('[data-policy-live]')).toContainText(valueText(mid));
@@ -189,11 +227,20 @@ test('case 0002: set the hold rule, reload, lock in at the optimum, review, comp
 	await layoutOk(page, info, 'simulator, at the optimum');
 	await lockIn(page, 'Correct');
 	await expect(page.locator('[data-announce]')).toHaveText('Correct. 12.5 of 12.5 points.');
+	await expect(page.locator('[data-policy-verdict]')).toContainText('12.5 of 12.5 points');
+	await expect(page.locator('[data-policy-reveal] [data-gain]')).toHaveText('You found the best rule: all of the available gain.');
 	await expect(page.locator('[data-verdict-key]')).toContainText(valueText(BEST));
 	// The reveal: no controls, the curve with the band, today and you, the net counting up.
 	await expect(page.locator('[data-policy-range]')).toHaveCount(0);
 	await expect(page.locator('[data-policy-curve] svg')).toHaveAttribute('aria-label', /^Net value a month across the slider/);
 	await expect(page.locator('[data-policy-curve] .band')).toBeAttached();
+	// The curve draws once the reveal is in view, and ends fully shown.
+	await expect(page.locator('[data-policy-reveal]')).toHaveClass(/\brevealed\b/);
+	await expect(page.locator('[data-policy-curve] path.line.mine')).toHaveCSS('opacity', '1');
+	// Net, verdict and curve share one screen (a landscape phone is too short for that).
+	if (project !== 'phone-landscape') {
+		for (const part of ['[data-policy-net]', '[data-policy-verdict]', '[data-policy-curve] svg']) await expect(page.locator(part)).toBeInViewport({ ratio: 0.99 });
+	}
 	// The net counts up to the value screen readers get at once.
 	const net = (await page.locator('[data-policy-net] .visually-hidden').textContent())!;
 	expect(net).toMatch(/^\$\d+(\.\d+)?K$/);
@@ -220,14 +267,18 @@ test('case 0002: set the hold rule, reload, lock in at the optimum, review, comp
 	await button(page, 'Show the score').click();
 	await expect(page.locator('[data-your-answers] [data-answer]')).toHaveCount(4);
 	await expect(page.locator('[data-your-answers]')).toContainText(valueText(BEST));
+	await expect(page.locator('[data-your-answers] [data-gain]')).toHaveText('You found the best rule: all of the available gain.');
 	await layoutOk(page, info, 'review, revealed');
 	const items = page.locator('[data-rubric-item]');
 	await expect(items).toHaveCount(data.synthesis.rubric.length);
 	for (const item of await items.all()) await item.getByRole('radio', { name: /^Hit/ }).check();
 	await expect(page.locator('[data-completed]')).toBeVisible();
+	// The last mark turns the rubric's sticky line into the score, where you are looking.
+	await expect(page.locator('[data-case-completed]')).toHaveText('Case completed');
 	await expect(page.locator('[data-announce]')).toHaveText(/^Case completed\. Your score: \d+ out of 100, \w+\.$/);
 	const progress = JSON.parse((await page.evaluate(() => localStorage.getItem('case-atlas:v1:progress')))!);
 	const total = Math.round(progress.cases[SLUG].best.total);
+	await expect(page.locator('[data-rubric-score] .count')).toHaveText(String(total));
 	expect(progress.cases[SLUG]).toMatchObject({ status: 'completed', completions: 1 });
 	expect(progress.cases[SLUG].best.answers).toBe(50);
 	expect(await storedAttempt(page)).toBeNull();
@@ -253,10 +304,79 @@ test('locking in today’s rule earns nothing', async ({ page }, info) => {
 	await setToggles(page, []);
 	await byButtons(page, TODAY);
 	await lockIn(page, 'Not quite');
-	await expect(page.locator('[data-verdict]')).toContainText('0 of 12.5 points');
+	await expect(page.locator('[data-policy-verdict]')).toContainText('0 of 12.5 points');
+	await expect(page.locator('[data-policy-reveal] [data-gain]')).toContainText("nets the same as today's");
 	await expect(page.locator('[data-verdict-key]')).toContainText(valueText(BEST));
 	expect((await storedAttempt(page)).answers[Q3.id]).toMatchObject({ credit: 0 });
 	await layoutOk(page, info, 'simulator, locked at today');
+});
+
+test('a close pick says how much of the gain it captured; a worse one what it loses', async ({ page }, info) => {
+	test.skip(!['desktop-1280', 'phone-390'].includes(info.project.name), 'one desktop, one phone');
+	const { outcomes, best, current } = data.questions[2].policy!;
+	const combo = P.toggles.reduce((n, t, i) => n | (BEST_ON.includes(t.id) ? 1 << i : 0), 0);
+	const share = (stop: number) => (outcomes[combo][stop].net - current.net) / (best.net - current.net);
+	const near = P.slider.stops.findIndex((_, i) => i > BEST && share(i) < 0.94 && share(i) > 0.52);
+	expect(near).toBeGreaterThan(BEST);
+	await toSimulator(page);
+	await setToggles(page, BEST_ON);
+	await byButtons(page, near);
+	await lockIn(page, 'Close');
+	const line = page.locator('[data-policy-reveal] [data-gain]');
+	await expect(line).toHaveText(`You captured ${Math.floor(share(near) * 100)}% of the available gain. Full credit needs 95%.`);
+	// Looked at again after a reload: the finished curve, with nothing waiting to draw.
+	await page.reload();
+	await button(page, /^Question 3, close/).click();
+	await expect(line).toBeVisible();
+	await expect(page.locator('[data-policy-reveal]')).not.toHaveClass(/waiting/);
+	await expect(page.locator('[data-policy-curve] path.line.mine')).toHaveCSS('opacity', '1');
+
+	// A second attempt with no switches at the slider's far end, which loses money.
+	expect(outcomes[0][0].net).toBeLessThan(current.net);
+	await page.evaluate((k) => {
+		const a = JSON.parse(localStorage.getItem(k)!);
+		a.answers.q3 = { ...a.answers.q3, value: { slider: 0, toggles: {} }, credit: 0 };
+		localStorage.setItem(k, JSON.stringify(a));
+	}, ATTEMPT_KEY);
+	await page.reload();
+	await button(page, /^Question 3, not quite/).click();
+	await expect(line).toHaveText(/^Your rule loses \$[\d.]+[KM] a month against today's rule\. Credit starts above 50% of the available gain\.$/);
+	// Low, but inside the plot: drawn where it is.
+	await expect(page.locator('[data-policy-you]')).toHaveAttribute('data-policy-you', 'plotted');
+	await expect(page.locator('[data-curve-cut]')).toHaveCount(0);
+});
+
+test('case 0011: a pick far below the plot is marked at its floor with its value', async ({ page }, info) => {
+	test.skip(!['desktop-1280', 'phone-390'].includes(info.project.name), 'one desktop, one phone');
+	const slug = 'fraud-block-threshold';
+	const c = JSON.parse(readFileSync(new URL(`../generated/cases/${slug}.json`, import.meta.url), 'utf8')) as { budget: number; cuts: { id: string }[]; questions: Q[] };
+	const policy = c.questions.find((q) => q.policy)!.policy!;
+	await page.goto(`cases/${slug}/`);
+	await start(page);
+	for (let i = 0; i < c.budget; i++) await openCut(page, c.cuts[i].id, c.budget - i);
+	await button(page, 'Commit to answers').click();
+	for (const q of c.questions) {
+		if (q.policy) break;
+		if (q.type === 'numeric') await page.locator('[data-numeric-input]').fill('1');
+		else await page.getByRole('radio').first().check();
+		await button(page, 'Lock in').click();
+		await button(page, 'Next question').click();
+	}
+	// Every component is a cost here, so the bar has no empty "Saved" row.
+	await expect(page.locator('[data-policy-bar] .brow')).toHaveCount(1);
+	await range(page).focus();
+	await page.keyboard.press('Home');
+	await outcomesInView(page, 'case 0011, slider at the start');
+	await lockIn(page, 'Not quite');
+	expect(policy.outcomes[0][0].net).toBeLessThan(policy.best.net - 4 * (policy.best.net - policy.current.net));
+	const net = (await page.locator('[data-policy-net] .visually-hidden').textContent())!;
+	await expect(page.locator('[data-policy-you]')).toHaveAttribute('data-policy-you', 'below');
+	await expect(page.locator('[data-policy-you] text')).toHaveText(`You, ${net}`);
+	await expect(page.locator('[data-curve-cut]')).toContainText('lower than drawn here');
+	await layoutOk(page, info, 'case 0011, locked below the plot');
+	// The table still has the value.
+	await page.locator('[data-policy-reveal]').getByRole('button', { name: 'View as table' }).click();
+	await expect(page.locator('[data-policy-reveal] table tbody tr').first()).toContainText(net);
 });
 
 test.describe('reduced motion', () => {
@@ -293,7 +413,7 @@ for (const theme of THEMES) {
 		await setToggles(page, BEST_ON);
 		await scan('simulator, changed');
 		await button(page, 'Lock in').click();
-		await expect(page.locator('[data-verdict]')).toBeVisible();
+		await expect(page.locator('[data-policy-verdict]')).toBeVisible();
 		await scan('simulator, locked');
 	});
 }

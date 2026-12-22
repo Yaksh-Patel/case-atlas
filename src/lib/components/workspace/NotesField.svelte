@@ -1,10 +1,11 @@
 <script lang="ts">
 	// The notes textarea and its one-line hint, shared by the Notes card (≥ 1024) and the Notes
-	// sheet (< 1024). Both edit the same NotesSession, so they never disagree.
+	// sheet (< 1024, or from the Case file's rail). Both edit the same NotesSession, so they never
+	// disagree. `grow` (the card): two lines while empty, then as tall as the text, up to six.
 	import { NOTES_MAX } from '#lib/notes.ts';
 	import type { NotesSession } from '#lib/notes.svelte.ts';
 
-	let { notes, id, rows = 6 }: { notes: NotesSession; id: string; rows?: number } = $props();
+	let { notes, id, rows = 6, grow = false }: { notes: NotesSession; id: string; rows?: number; grow?: boolean } = $props();
 
 	const near = $derived(notes.text.length > NOTES_MAX - 400);
 </script>
@@ -12,7 +13,8 @@
 <textarea
 	{id}
 	class="field"
-	{rows}
+	class:grow
+	rows={grow && !notes.text ? 2 : rows}
 	maxlength={NOTES_MAX}
 	aria-label="Notes for this case"
 	aria-describedby="{id}-hint"
@@ -42,6 +44,14 @@
 		font: inherit;
 		font-size: var(--fs-14);
 		line-height: 1.5;
+	}
+	/* `rows` sizes it where field-sizing isn't supported. A dragged height (inline) lifts the cap. */
+	.grow {
+		field-sizing: content;
+		min-height: 60px;
+	}
+	.grow:not([style*='height']) {
+		max-height: 146px;
 	}
 	.field::placeholder {
 		color: var(--text-faint);

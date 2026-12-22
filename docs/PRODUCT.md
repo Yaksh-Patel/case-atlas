@@ -39,7 +39,9 @@ into a menu sheet opened from the header's menu button.
 
 ### Home (`/`)
 
-One-line `h1` ("Practise analytics cases") with **Browse cases** beside it; no hero copy. Then:
+One-line `h1` ("Practise analytics cases") with one muted line saying what a case is ("Pick which
+data to open, commit to an answer, then see how the numbers work out.") and **Browse cases**; no
+other hero copy. Then:
 
 1. **Continue / Start** (the one hero tile). In order of preference: the case with an unfinished
    attempt touched most recently ("Pick up where you left off": id, title, type, the step you're
@@ -169,7 +171,8 @@ A case with no data cuts (some SIZ and MET cases) skips step 2.
 - **Lock in** checks the answer straight away and shows the result, the correct answer and one
   or two lines of why. A locked answer can't be changed. **Next question** moves on.
 - A question may carry **exhibits**: the cuts needed to work it out. Exhibits are shown with the
-  question whether or not you opened them (marked "Not opened by you" when you hadn't). Missing a
+  question whether or not you opened them (marked "Not opened by you" when you hadn't; from 1024 one
+  you did open is folded, a click from its card in Evidence). Missing a
   cut costs investigation points once; it never makes a later question unanswerable.
 - Your opened cuts and the brief are always one tap away while answering.
 - Unlocked input (typed digits, a half-made ranking, a slider position) is saved as a draft.
@@ -234,7 +237,8 @@ this is shown before Review.
 
 Regret = (best value − your value) / (best value − value of the current policy). The simulator
 shows each outcome live (in units and in money) but **not the net**: the net curve, the optimum
-and your position on it are the reveal after Lock in.
+and your position on it are the reveal after Lock in, with one line on how close you came ("You
+captured 49% of the available gain": 1 − regret, rounded down) and where credit starts.
 
 Numeric input accepts digits, one decimal point, a leading minus (ASCII or "−"), commas and
 spaces; the unit is fixed by the question and printed beside the field. Anything else is
@@ -249,7 +253,9 @@ judgement, and the score bar draws it differently so that's always visible.
 
 A plain-text notes box per case, for hypotheses and numbers to check while reading and working the
 case. From 1024 it is a card under the case file (≥ 1280: its own card in column 1; 1024–1279: the
-foot of the left column, under either tab), foldable to its heading (the fold is a pref). Under
+foot of the left column, under either tab), foldable to its heading (the fold is a pref; folded on a
+first visit, and small while empty). With the case file folded to its rail, the rail's Notes button
+opens the same notes in a dialog. Under
 1024 the bar's Notes button (a dot when there is text) opens it in the shared bottom sheet. Saved
 400 ms after typing stops and when the page is hidden; at most 4,000 characters; never graded or
 exported. Highlighting the case file was considered and dropped.
@@ -296,7 +302,7 @@ to a backup key, never silently dropped.
 
 | Key | Shape | Notes |
 |---|---|---|
-| `…prefs` | `{ theme?, listQuery?, introSeen?, notesFolded? }` | theme `'light' \| 'dark'` (absent = follow the OS); survives reset |
+| `…prefs` | `{ theme?, listQuery?, introSeen?, notesFolded?, fileFolded? }` | theme `'light' \| 'dark'` (absent = follow the OS); survives reset |
 | `…progress` | `{ version, cases: { [slug]: CaseProgress } }` | one entry per case touched |
 | `…attempt:<slug>` | `Attempt` | the attempt in progress; own key so frequent writes stay small; removed on completion |
 | `…history:<slug>` | `CompletedAttempt[]` | newest first, at most 5 |

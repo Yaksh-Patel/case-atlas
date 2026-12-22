@@ -1,7 +1,8 @@
 <script lang="ts">
 	// The progress page's activity calendar (ported from SQL Atlas): 53 Monday-first weeks shaded
 	// by cases completed (started-only days the lightest step), with the current and longest
-	// streak. On phones the last 18 weeks fill the width and the rest scroll sideways; the
+	// streak. The weeks shown always fill the width exactly (18 on phones, up to all 53 while a cell
+	// stays at least 10 px), so no column is ever cut; the rest scroll sideways. The
 	// scroller is the one focusable, labelled element, and the arrow keys move day by day
 	// (announced politely), scrolling the day into view.
 	import type { ActivityLog } from '#lib/progress/store.ts';
@@ -28,11 +29,23 @@
 	// Today is at the right-hand end: start scrolled there, and stay there as the width settles
 	// (fonts, rotation) until the visitor scrolls or moves through the days themselves.
 	let pinned = true;
+	/** The weekday column (2.25rem), the smallest week (a 10 px cell and its gap), a month label. */
+	const WD = 36;
+	const MIN_WEEK = 13;
+	const LABEL = 24;
+	let width = $state(0);
+	let left = $state(0);
+	const weeksShown = $derived(width === 0 ? 53 : width < 480 ? 18 : Math.min(53, Math.floor((width - WD) / MIN_WEEK)));
+	const week = $derived((width - WD) / weeksShown);
+	/** A month label shows only when all of it does: not tucked under the weekdays, not cut at the end. */
+	const whole = (i: number) => width === 0 || i > 50 || (i * week >= left - 1 && i * week + LABEL <= left + width - WD + 1);
 	$effect(() => {
 		const el = scroller;
 		if (!el) return;
 		const toEnd = () => {
+			width = el.clientWidth;
 			if (pinned) el.scrollLeft = el.scrollWidth;
+			left = el.scrollLeft;
 		};
 		toEnd();
 		const ro = new ResizeObserver(toEnd);
@@ -123,16 +136,17 @@
 			}}
 			onblur={() => (focused = false)}
 			onkeydown={onKey}
+			onscroll={(e) => (left = e.currentTarget.scrollLeft)}
 			data-cal-scroller
 		>
-			<div class="grid" aria-hidden="true">
+			<div class="grid" aria-hidden="true" style:--weeks={width ? weeksShown : undefined}>
 				<span class="wd corner"></span>
 				{#each WEEKDAY_LABELS as d, i (i)}<span class="wd" style:grid-row={i + 2}>{d}</span>{/each}
 				{#each cal.weeks as w, i (i)}
 					{#if w.month}
 						<!-- Spans up to three weeks; near the end it hangs left instead, so it never
 						     widens the scroller. -->
-						<span class="month" class:end={i > 50} style:grid-column="{i + 2} / span {Math.min(3, 53 - i)}">{w.month}</span>
+						<span class="month" class:end={i > 50} class:off={!whole(i)} style:grid-column="{i + 2} / span {Math.min(3, 53 - i)}">{w.month}</span>
 					{/if}
 				{/each}
 				{#each cells as c, i (i)}
@@ -225,21 +239,22 @@
 		outline: 2px solid var(--accent);
 		outline-offset: 3px;
 	}
-	/* One grid: a sticky weekday column, a month row, then 53 week columns. The weeks share the
-	   width down to 11 px a column; narrower than that the calendar scrolls. */
+	/* One grid: a sticky weekday column, a month row, then 53 week columns, sized so that --weeks of
+	   them fill the scroller. */
 	.grid {
 		--wd: 2.25rem;
+		--weeks: 53;
 		display: grid;
 		grid-template-columns: var(--wd) repeat(53, minmax(0, 1fr));
 		grid-template-rows: 1.1rem;
 		gap: 3px;
-		width: max(100%, calc(var(--wd) + 53 * 11px));
+		width: calc(var(--wd) + (100% - var(--wd)) * 53 / var(--weeks));
 		padding-bottom: 6px;
 	}
-	/* Phones: the last 18 weeks fill the width (DESIGN.md §3). */
+	/* Phones show 18 (DESIGN.md §3), set here too so the first paint is right before measuring. */
 	@media (max-width: 599px) {
 		.grid {
-			width: calc(var(--wd) + (100% - var(--wd)) * 53 / 18);
+			--weeks: 18;
 		}
 	}
 	.wd {
@@ -258,6 +273,9 @@
 	.corner {
 		grid-row: 1;
 	}
+	.month.off {
+		opacity: 0;
+	}
 	.month.end {
 		justify-self: end;
 	}
@@ -268,6 +286,7 @@
 		line-height: 1;
 		white-space: nowrap;
 		color: var(--text-muted);
+		transition: opacity var(--dur-feedback) var(--ease);
 	}
 	.cell {
 		display: block;

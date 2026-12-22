@@ -34,10 +34,10 @@ export interface DrillDraft {
 	table?: DrillTable;
 	/** The question, with its sign convention and rounding. */
 	ask: string;
-	/** Printed beside the field: "%", "pp", "dollars", "buckets". */
+	/** Printed beside the field: "%", "pp", "buckets"; "$" goes in front of it (see `isMoney`). */
 	unit: string;
 	answer: number;
-	/** The answer as the site writes it, without the unit. */
+	/** The answer as the site writes it: with its "$" for money, otherwise without the unit. */
 	answerText: string;
 	tolerance: Tolerance;
 	steps: DrillStep[];

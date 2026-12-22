@@ -19,6 +19,15 @@ export function usd(v: number): string {
 	return signed(r, `$${Math.abs(r).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}`);
 }
 
+/** A typed amount as money, no digit dropped: 0.9 → "$0.90", −3500 → "−$3,500", 1.125 → "$1.125". */
+export function usdTyped(v: number): string {
+	const d = Number.isInteger(v) ? 0 : 2;
+	return signed(v, `$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: 6 })}`);
+}
+
+/** Whether a drill's answer is money: the "$" sits in front of the figure and the field. */
+export const isMoney = (d: { unit: string }) => d.unit === '$';
+
 /** A percentage held as a percent number: 12.5 → "12.5%". */
 export const pct = (v: number) => `${num(v)}%`;
 

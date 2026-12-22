@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CutData, TableData } from '#lib/case-kit/types.ts';
 import { change, compact, direction } from './fmt.ts';
-import { columnsFor, groupNames, labelEvery, nearestIndex, niceStep, shareAxis, splitGroups, spread, wrapWords, yTicks } from './scale.ts';
+import { columnsFor, densityFor, groupNames, labelEvery, nearestIndex, niceStep, shareAxis, splitGroups, spread, tableViews, wrapWords, yTicks } from './scale.ts';
 import { barsTable, funnelTable, tilesTable, trendTable } from './tables.ts';
 
 describe('compact', () => {
@@ -103,6 +103,48 @@ describe('column groups', () => {
 	it('keeps ungrouped columns when one group is picked', () => {
 		expect(columnsFor(columns, 'Conversion').map((c) => c.id)).toEqual(['key', 'cB', 'ch']);
 		expect(columnsFor(columns, null)).toHaveLength(5);
+	});
+});
+
+describe('table densities and views', () => {
+	const columns: TableData['columns'] = [
+		{ id: 'n0', label: 'Last week', group: 'Sessions', format: 'int' },
+		{ id: 'n1', label: 'This week', group: 'Sessions', format: 'int' },
+		{ id: 's0', label: 'Share, last week', group: 'Sessions', format: 'pct1' },
+		{ id: 's1', label: 'Share, this week', group: 'Sessions', format: 'pct1' },
+		{ id: 'o0', label: 'Last week', group: 'Orders', format: 'int' }
+	];
+	// Row labels first, then the five columns.
+	const mins = [
+		[100, 80, 80, 80, 80, 80],
+		[80, 60, 60, 60, 60, 60],
+		[70, 50, 50, 50, 50, 50]
+	];
+	it('takes the roomiest density that fits', () => {
+		expect(densityFor(mins, null, 500)).toBe(0);
+		expect(densityFor(mins, null, 499)).toBe(1);
+		expect(densityFor(mins, null, 320)).toBe(2);
+		expect(densityFor(mins, null, 319)).toBeNull();
+		expect(densityFor(mins, [4], 180)).toBe(0);
+	});
+	it('offers one view per group while each fits', () => {
+		expect(tableViews(columns, mins, 270).map((v) => [v.label, v.columns.length, v.density])).toEqual([
+			['Sessions', 4, 2],
+			['Orders', 1, 0]
+		]);
+	});
+	it('splits a group that never fits: counts and shares, else in half', () => {
+		expect(tableViews(columns, mins, 200).map((v) => [v.label, v.columns.map((c) => c.id), v.density])).toEqual([
+			['Sessions', ['n0', 'n1'], 1],
+			['Sessions, share', ['s0', 's1'], 1],
+			['Orders', ['o0'], 0]
+		]);
+		const counts = columns.map((c) => ({ ...c, format: 'int' as const }));
+		expect(tableViews(counts, mins, 200).map((v) => v.label)).toEqual(['Sessions, 1 of 2', 'Sessions, 2 of 2', 'Orders']);
+	});
+	it('loses no column when it splits', () => {
+		const ids = tableViews(columns, mins, 200).flatMap((v) => v.columns.map((c) => c.id));
+		expect(ids).toEqual(columns.map((c) => c.id));
 	});
 });
 

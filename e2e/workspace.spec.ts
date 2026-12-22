@@ -4,7 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { isTouch, layoutFaults, THEMES, useTheme, settle } from './helpers.ts';
-import { ATTEMPT_KEY, CASE, CASE_VERSION, CUT_TITLES, CUTS, dockFaults, expectView, isStack, meter, openCut, start, workspace } from './workspace-helpers.ts';
+import { ATTEMPT_KEY, CASE, CASE_VERSION, CUT_TITLES, CUTS, dockFaults, expectView, isStack, meter, openCut, start, unfoldNotes, workspace } from './workspace-helpers.ts';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -159,7 +159,8 @@ test('steps move by the stepper or the dock', async ({ page }, info) => {
 		await expect(steps.getByRole('button', { name: /Answer/ })).toHaveAttribute('aria-disabled', 'true');
 		await steps.getByRole('button', { name: /Brief/ }).click();
 		await expectView(page, 'brief');
-		await expect(page.locator('#desk-h')).toBeFocused();
+		// The brief is the page at ≥ 1280, so focus starts there.
+		await expect(page.locator(info.project.name === 'desktop-1024' ? '#desk-h' : '#casefile-h')).toBeFocused();
 		// Shortcuts: 2 goes to Investigate, 3 is not reached yet.
 		await page.keyboard.press('2');
 		await expectView(page, 'investigate');
@@ -254,6 +255,8 @@ test('panes and bars per layout', async ({ page }, info) => {
 	await expect(page.locator('.site-header')).toHaveCount(0);
 	await expect(page.locator('footer')).toHaveCount(0);
 	if (w >= 1280) {
+		await start(page);
+		await settle(page);
 		const [a, b, c] = [await box('.casefile'), await box('.evidence'), await box('.desk')];
 		expect(a.x + a.width).toBeLessThan(b.x);
 		expect(b.x + b.width).toBeLessThan(c.x);
@@ -267,6 +270,8 @@ test('panes and bars per layout', async ({ page }, info) => {
 		await expect(page.locator('.evidence')).toBeHidden();
 		await expect(page.locator('[data-dock]')).toBeHidden();
 	} else {
+		// Hydrated: the landscape bar and the action's height are settled.
+		await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
 		await expect(page.locator('[data-dock]')).toBeVisible();
 		await expect(page.locator('[data-action-bar]')).toBeVisible();
 		await expect(page.locator('.desk')).toBeHidden();
@@ -286,6 +291,7 @@ const NOTES_KEY = 'case-atlas:v1:notes:checkout-conversion-drop';
 async function notesField(page: Page, w: number) {
 	if (w >= 1024) {
 		await expect(page.locator('[data-notes-open]')).toBeHidden();
+		await unfoldNotes(page);
 		return page.locator('#notes-card');
 	}
 	await expect(page.locator('[data-notes]')).toBeHidden();
@@ -351,7 +357,9 @@ test('panes leave room for the notes card at 1024 and up', async ({ page }) => {
 	const w = page.viewportSize()!.width;
 	test.skip(w < 1024, 'the card is a sheet under 1024');
 	await page.goto(CASE);
-	await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
+	await start(page);
+	await unfoldNotes(page);
+	await settle(page);
 	const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
 	const [file, notes, desk] = [await box('.casefile'), await box('[data-notes]'), await box('.desk')];
 	// Under the case file (or under both tabs), never over the desk, inside the window.
@@ -366,6 +374,203 @@ test('panes leave room for the notes card at 1024 and up', async ({ page }) => {
 		await page.getByRole('tab', { name: /Evidence/ }).click();
 		await expect(page.locator('[data-notes]')).toBeVisible();
 	}
+});
+
+test('Notes start folded on a first visit, then open small until written in', async ({ page }) => {
+	test.skip(page.viewportSize()!.width < 1024, 'the card is a sheet under 1024');
+	await page.goto(CASE);
+	await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
+	const height = async () => (await page.locator('[data-notes]').boundingBox())!.height;
+	await expect(page.locator('#notes-card')).toBeHidden();
+	expect(await height()).toBeLessThanOrEqual(48);
+	await start(page);
+	// Not a first visit any more, and never folded or shown by hand: open, and small while empty.
+	await page.reload();
+	await expect(page.locator('#notes-card')).toBeVisible();
+	expect(await height()).toBeLessThanOrEqual(140);
+	await page.locator('#notes-card').fill('1\n2\n3\n4\n5\n6\n7\n8\n9');
+	const written = await height();
+	expect(written).toBeGreaterThan(180);
+	expect(written).toBeLessThan(240);
+	// A stored choice wins.
+	await page.locator('.notes-fold').click();
+	await page.reload();
+	await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
+	await expect(page.locator('#notes-card')).toBeHidden();
+});
+
+test('at 1280 and up the brief takes the centre until Start investigating', async ({ page }, info) => {
+	test.skip(page.viewportSize()!.width < 1280, 'three panes only');
+	const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+	const centred = async () => {
+		await expect(page.locator('.evidence')).toBeHidden();
+		const [file, prose, kpis, desk] = [await box('.casefile'), await box('.brief'), await box('.kpis'), await box('.desk')];
+		expect(file.width).toBeGreaterThan(800);
+		expect(file.x + file.width).toBeLessThan(desk.x);
+		// A readable measure, near the middle, under one row of headline numbers.
+		expect(prose.width).toBeGreaterThan(560);
+		expect(prose.width).toBeLessThan(690);
+		expect(kpis.y + kpis.height).toBeLessThan(prose.y);
+		expect(kpis.height).toBeLessThan(160);
+		expect(Math.abs(kpis.x + kpis.width / 2 - file.x - file.width / 2)).toBeLessThan(12);
+	};
+	await page.goto(CASE);
+	await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
+	await centred();
+	// The ask is in the brief; the Desk doesn't say it again.
+	await expect(page.getByText(/what is driving the drop, how much of it is a real problem/i).filter({ visible: true })).toHaveCount(1);
+	await expect(page.getByRole('heading', { name: 'Your move' })).toBeVisible();
+	await start(page);
+	await settle(page);
+	expect((await box('.casefile')).width).toBeLessThanOrEqual(340);
+	await expect(page.locator('.evidence')).toBeVisible();
+	// Back to Brief: the same page again.
+	await page.getByRole('navigation', { name: 'Case steps' }).getByRole('button', { name: /Brief/ }).click();
+	await expectView(page, 'brief');
+	await settle(page);
+	expect(await page.locator('.casefile').evaluate((el) => el.scrollTop)).toBe(0);
+	await centred();
+	await layoutOk(page, info, 'brief, returned to');
+});
+
+test('a resume is laid out for its step before the app loads', async ({ page }) => {
+	test.skip(page.viewportSize()!.width < 1280, 'the Brief layout differs at 1280 and up');
+	const fileWidth = async () => Math.round((await page.locator('.casefile').boundingBox())?.width ?? 0);
+	await page.goto(CASE);
+	await start(page);
+	await settle(page);
+	const wide = await fileWidth();
+	// Only the prerendered page and its inline scripts from here on.
+	await page.route('**/_app/**/*.js', (r) => r.abort());
+	await page.goto('about:blank');
+	await page.goto(CASE);
+	await expect(workspace(page)).toHaveAttribute('data-boot', 'steps');
+	expect(await fileWidth()).toBe(wide);
+	await expect(page.locator('.evidence')).toBeVisible();
+	await page.goto('about:blank');
+	await page.goto(`${CASE}#brief`);
+	await expect(workspace(page)).not.toHaveAttribute('data-boot');
+	await expect(page.locator('.evidence')).toBeHidden();
+	await page.evaluate(() => localStorage.setItem('case-atlas:v1:prefs', JSON.stringify({ fileFolded: true })));
+	await page.goto('about:blank');
+	await page.goto(CASE);
+	await expect(workspace(page)).toHaveAttribute('data-boot', 'rail');
+	await expect(page.locator('.casefile')).toBeHidden();
+	await expect(page.locator('[data-rail-bar]')).toBeVisible();
+});
+
+test('the Case file folds to a rail for a wider Evidence pane', async ({ page }, info) => {
+	const w = page.viewportSize()!.width;
+	await page.goto(CASE);
+	await start(page);
+	const toggle = page.locator('[data-widen]');
+	if (w < 1280) {
+		await expect(toggle).toBeHidden();
+		await expect(page.locator('[data-rail-bar]')).toBeHidden();
+		return;
+	}
+	await settle(page);
+	const width = async () => (await page.locator('.evidence').boundingBox())!.width;
+	const before = await width();
+	await expect(toggle).toHaveText('Hide case file');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await toggle.click();
+	await expect(toggle).toHaveText('Show case file');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(toggle).toBeFocused();
+	await expect(page.locator('.casefile')).toBeHidden();
+	await settle(page);
+	expect((await width()) - before).toBeGreaterThan(260);
+	expect(Math.round((await page.locator('[data-rail-bar]').boundingBox())!.width)).toBe(48);
+	await layoutOk(page, info, 'case file folded');
+
+	// Notes from the rail: the same notes, in a dialog.
+	await page.locator('[data-rail-notes]').click();
+	await page.getByRole('dialog', { name: 'Notes' }).locator('#notes-sheet').fill('From the rail');
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog', { name: 'Notes' })).toBeHidden();
+	await expect(page.locator('[data-rail-notes]')).toBeFocused();
+	await expect(page.locator('[data-rail-notes]')).toHaveAccessibleName('Notes (has notes)');
+
+	// Remembered; the Brief step still shows the whole brief.
+	await page.reload();
+	await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
+	await expect(page.locator('.casefile')).toBeHidden();
+	await page.keyboard.press('1');
+	await expectView(page, 'brief');
+	await expect(page.locator('.brief')).toBeVisible();
+	await page.keyboard.press('2');
+	await expect(page.locator('.casefile')).toBeHidden();
+	await page.locator('[data-rail-bar]').getByRole('button', { name: 'Show case file' }).click();
+	await expect(page.locator('.casefile')).toBeVisible();
+	await expect(page.locator('#casefile-h')).toBeFocused();
+	await settle(page);
+	expect(Math.abs((await width()) - before)).toBeLessThan(1);
+});
+
+test('stack: the budget bar goes to the cards still closed, then to Commit', async ({ page }, info) => {
+	test.skip(!isStack(info), 'the sticky budget bar is the stack layout');
+	await page.goto(CASE);
+	await start(page);
+	const jump = page.locator('[data-meter-jump]');
+	await expect(jump).toHaveCount(0);
+	await openCut(page, 'platform', 4);
+	await openCut(page, 'funnel', 3);
+	await expect(jump).toHaveText(/^5 more cuts/);
+	await page.evaluate(() => scrollTo(0, 0));
+	await jump.click();
+	await expect(page.locator('#desk-h')).toBeFocused();
+	const bar = (await page.locator('.sticky-meter').boundingBox())!;
+	const head = (await page.locator('#desk-h').boundingBox())!;
+	expect(head.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+	// Under the bar, or as far as the page goes (a tall tablet shows the whole list).
+	const end = await page.evaluate(() => scrollY + innerHeight >= document.scrollingElement!.scrollHeight - 1);
+	if (end) await expect(page.locator('[data-cut-card]').last()).toBeInViewport();
+	else expect(head.y).toBeLessThan(bar.y + bar.height + 40);
+	await openCut(page, 'gateway', 2);
+	await openCut(page, 'buyers', 1);
+	await expect(jump).toHaveText(/^Commit/);
+	await jump.click();
+	await expect(page.getByRole('button', { name: 'Commit to answers' })).toBeFocused();
+	await page.getByRole('button', { name: 'Commit to answers' }).click();
+	await page.goBack();
+	await expectView(page, 'investigate');
+	await expect(jump).toHaveCount(0);
+});
+
+test('landscape phones: the tabs and the action share one bar', async ({ page }, info) => {
+	test.skip(info.project.name !== 'phone-landscape', 'landscape phones only');
+	await page.goto(CASE);
+	await expect(workspace(page)).toHaveAttribute('data-ready', 'true');
+	const oneBar = async () => {
+		const [dock, action] = [(await page.locator('[data-dock]').boundingBox())!, (await page.locator('[data-action-bar]').boundingBox())!];
+		expect(Math.round(dock.height)).toBe(52);
+		expect(action.y).toBeGreaterThanOrEqual(dock.y - 0.5);
+		expect(action.y + action.height).toBeLessThanOrEqual(dock.y + dock.height + 0.5);
+		const last = (await page.locator('[data-dock] button').last().boundingBox())!;
+		const button = (await page.locator('[data-action-bar] button').first().boundingBox())!;
+		expect(last.x + last.width).toBeLessThanOrEqual(button.x);
+	};
+	await oneBar();
+	// Icons only, with their names kept.
+	const dock = page.getByRole('navigation', { name: 'Case sections' });
+	for (const name of ['Brief', /^Data/, 'Answer']) await expect(dock.getByRole('button', { name })).toBeVisible();
+	await start(page);
+	await openCut(page, 'platform', 4);
+	await oneBar();
+	await expect(dock.getByRole('button', { name: 'Data , 1 of 4 tokens spent' })).toBeVisible();
+	// The unspent-token warning opens above the bar, and nothing is covered.
+	await page.getByRole('button', { name: 'Commit to answers' }).click();
+	await expect(page.getByText('Unspent tokens earn nothing')).toBeVisible();
+	// WebKit moves the bar a frame or two after the class lands, so wait for it to settle.
+	const overlap = () =>
+		page.evaluate(
+			() =>
+				document.querySelector('[data-action-bar]')!.getBoundingClientRect().bottom -
+				document.querySelector('[data-dock]')!.getBoundingClientRect().top
+		);
+	await expect.poll(overlap, { timeout: 1000 }).toBeLessThanOrEqual(0.5);
+	await layoutOk(page, info, 'landscape, commit warning');
 });
 
 for (const theme of THEMES) {
@@ -400,8 +605,11 @@ for (const theme of THEMES) {
 			await page.locator('#notes-sheet').fill('A note');
 			await scan('notes sheet open');
 		} else {
+			await unfoldNotes(page);
 			await page.locator('#notes-card').fill('A note');
 			await scan('notes typed');
+			await page.locator('[data-widen]').click();
+			await scan('case file folded');
 		}
 	});
 }

@@ -44,8 +44,12 @@
 
 <div class="wrap home" data-ready={local ? 'true' : undefined}>
 	<div class="title-row">
-		<h1 class="page-title">Practise analytics cases</h1>
-		<a class="btn btn--primary" href={list}>Browse cases</a>
+		<div class="intro">
+			<h1 class="page-title">Practise analytics cases</h1>
+			<p class="sub">Pick which data to open, commit to an answer, then see how the numbers work out.</p>
+		</div>
+		<!-- Secondary: the hero's Start / Continue is the page's one primary action. -->
+		<a class="btn" href={list}>Browse cases</a>
 	</div>
 
 	{#if local && !local.writable}<StorageBanner />{/if}
@@ -136,6 +140,36 @@
 		justify-content: space-between;
 		gap: var(--sp-3) var(--sp-4);
 		margin-bottom: var(--sp-5);
+	}
+	/* What a case is, in one line: beside the h1 when there's room, under it otherwise. */
+	.intro {
+		display: flex;
+		flex: 1 1 0;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--sp-1) var(--sp-4);
+		min-width: min(100%, 300px);
+	}
+	.sub {
+		font-size: var(--fs-16);
+		color: var(--text-muted);
+	}
+	/* Just small enough to share the h1's line with the button inside --wide. */
+	@media (min-width: 1280px) {
+		.sub {
+			font-size: 0.95rem;
+		}
+	}
+	@media (max-width: 599px) {
+		.title-row {
+			row-gap: var(--sp-2);
+			margin-bottom: var(--sp-4);
+		}
+	}
+	@media (max-width: 1023px) {
+		.sub {
+			font-size: var(--fs-14);
+		}
 	}
 	h2 {
 		margin: 0 0 var(--sp-3);

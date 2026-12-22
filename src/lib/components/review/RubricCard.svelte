@@ -4,9 +4,16 @@
 	// showing what each is worth. A sticky line keeps "3 of 5 marked" and the synthesis points in
 	// view. The case completes when every item is marked. Read-only on a reopened Review.
 	//
+	// With `total` and `tier` that line also carries the case's score, live (a 28 px ring and a
+	// counting number), since the score card is off-screen while you mark; on the last mark it
+	// springs into "Case completed · 98 · Sharp", with the confetti when `celebrate` says so.
+	//
 	// Each segment is a native radio covering its label with opacity 0 (as ChoiceQuestion), so
 	// arrow keys move within an item and there's no tiny input for the touch check to trip on.
 	import type { Mark } from '#lib/attempt/store.ts';
+	import Confetti from '#lib/components/Confetti.svelte';
+	import CountUp from '#lib/components/CountUp.svelte';
+	import Ring from '#lib/components/Ring.svelte';
 	import { fmtPoints } from '#lib/questions/logic.ts';
 
 	let {
@@ -15,6 +22,9 @@
 		marks,
 		readOnly = false,
 		summaryEmpty = false,
+		total,
+		tier,
+		celebrate = false,
 		onmark
 	}: {
 		items: { id: string; text: string; weight: number }[];
@@ -23,6 +33,11 @@
 		marks: Record<string, Mark>;
 		readOnly?: boolean;
 		summaryEmpty?: boolean;
+		/** The case's score out of 100 and its tier word: shown in the sticky line when both are given. */
+		total?: number;
+		tier?: string;
+		/** Throw the confetti from the sticky line (where the score card is out of view). */
+		celebrate?: boolean;
 		onmark: (id: string, value: Mark) => void;
 	} = $props();
 
@@ -31,6 +46,12 @@
 	const worth = (r: { weight: number }) => (share * r.weight) / weights;
 	const marked = $derived(items.filter((r) => marks[r.id] !== undefined).length);
 	const sofar = $derived(items.reduce((s, r) => s + (marks[r.id] ?? 0) * worth(r), 0));
+	const scored = $derived(total !== undefined && tier !== undefined);
+	const done = $derived(items.length > 0 && marked === items.length);
+	// The strip springs in only when the last mark is made here, not on a reopened Review.
+	// svelte-ignore state_referenced_locally
+	const wasDone = done;
+	const colour = $derived(tier === 'Sharp' ? 'var(--pass)' : tier === 'Solid' ? 'var(--accent)' : 'var(--warn)');
 	const SEGMENTS: { label: string; value: Mark }[] = [
 		{ label: 'Hit', value: 1 },
 		{ label: 'Partly', value: 0.5 },
@@ -39,13 +60,30 @@
 </script>
 
 <section class="rubric" aria-labelledby="{uid}-h" data-rubric>
-	<div class="bar" data-rubric-progress>
-		<h3 id="{uid}-h">Self-grade</h3>
+	<div class="bar" class:scored class:done={scored && done} class:fresh={!wasDone} style:--c={colour} data-rubric-progress>
+		{#if total !== undefined && tier !== undefined}
+			<span class="dial" aria-hidden="true" data-rubric-ring>
+				<Ring value={total} total={100} size={28} color={colour} label="Score">{''}</Ring>
+			</span>
+			<div class="now">
+				<h3 id="{uid}-h" class:visually-hidden={done} data-clip-ok>Self-grade</h3>
+				{#if done}<p class="fin" data-case-completed>Case completed</p>{/if}
+				<p class="score" data-rubric-score>
+					<strong><CountUp value={total} /></strong><span class="visually-hidden" data-clip-ok> out of 100,</span>
+					<span class="tier">{tier}</span>
+				</p>
+			</div>
+		{:else}
+			<h3 id="{uid}-h">Self-grade</h3>
+		{/if}
 		<p class="state" aria-live="polite">
 			<span data-rubric-count>{marked} of {items.length} marked</span>
-			<span class="pts">· {fmtPoints(sofar)} / {share} points</span>
+			<span class="pts"><span class="sep">· </span>{fmtPoints(sofar)} / {share} points</span>
 		</p>
 		<span class="meter" aria-hidden="true"><span style:width="{(100 * marked) / Math.max(1, items.length)}%"></span></span>
+		{#if celebrate && done}
+			<div class="burst"><span class="from" data-burst></span><Confetti anchor="[data-burst]" /></div>
+		{/if}
 	</div>
 	<p class="lede">
 		{#if readOnly}
@@ -119,6 +157,66 @@
 		font-family: var(--font-mono);
 		font-size: var(--fs-12);
 		color: var(--text-muted);
+	}
+	/* With the score: ring, then "Self-grade" over the total, then the count over the points. */
+	.scored {
+		align-items: center;
+		row-gap: var(--sp-2);
+	}
+	.scored .state {
+		display: grid;
+		justify-items: end;
+		line-height: 1.35;
+	}
+	.scored .pts {
+		margin: 0;
+	}
+	.scored .sep {
+		display: none;
+	}
+	.dial {
+		flex: none;
+	}
+	.now {
+		display: grid;
+		gap: 1px;
+	}
+	.score {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		font-family: var(--font-display);
+		font-size: var(--fs-16);
+		line-height: 1.25;
+	}
+	.score strong {
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.tier {
+		font-weight: 600;
+		color: var(--c);
+	}
+	.fin {
+		font-size: var(--fs-13);
+		font-weight: 600;
+		line-height: 1.35;
+	}
+	.done .meter span {
+		background: var(--c);
+	}
+	/* The burst falls from the ring over the items: the line sits at the top of the screen, so there
+	   is no room to throw it up. It never takes a tap. */
+	.burst {
+		position: absolute;
+		inset: 0 0 auto;
+		height: 420px;
+		pointer-events: none;
+	}
+	.from {
+		position: absolute;
+		top: 22px;
+		left: 14px;
 	}
 	.meter {
 		flex-basis: 100%;
@@ -237,8 +335,21 @@
 		}
 	}
 	@media (prefers-reduced-motion: no-preference) {
+		.done.fresh .dial,
+		.done.fresh .now {
+			animation: arrive 420ms var(--ease-spring) both;
+		}
+		.done.fresh .now {
+			animation-delay: 60ms;
+		}
 		.opt.on {
 			animation: press 200ms var(--ease-spring);
+		}
+	}
+	@keyframes arrive {
+		from {
+			transform: scale(0.8);
+			opacity: 0;
 		}
 	}
 	@keyframes press {

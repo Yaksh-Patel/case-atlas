@@ -213,30 +213,29 @@
 			<PartBars parts={o && o.completed ? o.parts : null} />
 		</section>
 
-		<div class="col-r">
-			<div class="card block activity" style:--i={1}>
-				{#if local}
-					<ActivityCalendar log={snap.activity} today={local.today} />
-				{:else}
-					<!-- Holds the calendar's place until mount (the prerender doesn't know today's date). -->
-					<h2 class="cal-h">Activity</h2>
-					<div class="cal-slot" aria-hidden="true"></div>
-				{/if}
-			</div>
-			<section class="card block recent" style:--i={2} aria-labelledby="recent-h">
-				<h2 id="recent-h">Recent attempts</h2>
-				{#if recent.length && local}
-					<AttemptList attempts={recent} today={local.today} />
-				{:else}
-					<div class="empty" data-empty>
-						<EmptyCut title="Completed attempts" />
-						<div>
-							<p><b>No attempts yet.</b> Finish a case and its score shows up here, with a link back to its review.</p>
-							<a class="btn btn--primary" href={list}>Browse cases</a>
-						</div>
+		<section class="card block recent" style:--i={1} aria-labelledby="recent-h">
+			<h2 id="recent-h">Recent attempts</h2>
+			{#if recent.length && local}
+				<AttemptList attempts={recent} today={local.today} />
+			{:else}
+				<div class="empty" data-empty>
+					<EmptyCut title="Completed attempts" />
+					<div>
+						<p><b>No attempts yet.</b> Finish a case and its score shows up here, with a link back to its review.</p>
+						<a class="btn btn--primary" href={list}>Browse cases</a>
 					</div>
-				{/if}
-			</section>
+				</div>
+			{/if}
+		</section>
+
+		<div class="card block full" style:--i={2}>
+			{#if local}
+				<ActivityCalendar log={snap.activity} today={local.today} />
+			{:else}
+				<!-- Holds the calendar's place until mount (the prerender doesn't know today's date). -->
+				<h2 class="cal-h">Activity</h2>
+				<div class="cal-slot" aria-hidden="true"></div>
+			{/if}
 		</div>
 
 		<div class="card block half" style:--i={3}>
@@ -332,25 +331,19 @@
 		font-size: var(--fs-16);
 	}
 
-	/* Summary 5 + activity 7 (DESIGN.md §3), with recent attempts under the calendar so the two
-	   columns come out about level; by type 6 + by industry 6; your data. */
+	/* Summary 5 + recent attempts 7, activity on a row of its own so a year fits at a readable size;
+	   by type 6 + by industry 6; your data (DESIGN.md §3). Cards are as tall as what's in them. */
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(12, minmax(0, 1fr));
+		align-items: start;
 		gap: 20px;
 	}
 	.summary {
 		grid-column: span 5;
 	}
-	.col-r {
-		grid-column: span 7;
-		display: flex;
-		flex-direction: column;
-		gap: 20px;
-		min-width: 0;
-	}
 	.recent {
-		flex: 1;
+		grid-column: span 7;
 		container-type: inline-size;
 	}
 	.half {
@@ -364,11 +357,8 @@
 			gap: var(--sp-4);
 		}
 		.summary,
-		.col-r {
+		.recent {
 			grid-column: 1 / -1;
-		}
-		.col-r {
-			gap: var(--sp-4);
 		}
 	}
 	@media (max-width: 599px) {

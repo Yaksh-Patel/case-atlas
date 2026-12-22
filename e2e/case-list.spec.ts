@@ -112,6 +112,30 @@ test('first visit: every case, no status marks', async ({ page }) => {
 	await expect(page).toHaveURL(new RegExp(`${LIST}${SLUG}/(#brief)?$`)); // the workspace adds its step
 });
 
+test('the toolbar is one line inside the card grid', async ({ page }, info) => {
+	test.skip(!['desktop-1280', 'desktop-1440'].includes(info.project.name), 'two lines at 1024, a sheet below');
+	// Bare, then with every badge showing and the longest sort label.
+	for (const path of ['cases/', 'cases/?type=rca,exp&industry=ecommerce,lending&difficulty=medium,hard&status=not-started,completed&sort=recent']) {
+		await open(page, path);
+		const m = await page.evaluate(() => {
+			const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+			const tops = [...document.querySelectorAll('.bar button, .bar .searchbox, .bar .sort')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0);
+			return {
+				right: r('.bar .random').right,
+				edge: r('.bar').right,
+				rows: new Set(tops.map((b) => Math.round(b.top + b.height / 2))).size,
+				search: r('.bar .searchbox').width
+			};
+		});
+		expect(m.right, path).toBeLessThanOrEqual(m.edge + 0.5);
+		expect(m.rows, path).toBe(1);
+		expect(m.search, path).toBeGreaterThanOrEqual(path === 'cases/' ? 220 : 130);
+	}
+	await open(page);
+	// Code and count are what shows; the name is still there for screen readers.
+	await expect(page.getByRole('group', { name: 'Case type' }).getByRole('button', { name: /^RCA\s+Metric diagnosis\s+\d+$/ })).toBeVisible();
+});
+
 test('filters narrow to zero and back; counts ignore their own picks', async ({ page }) => {
 	await open(page);
 	if (!wide(page)) await openSheet(page);

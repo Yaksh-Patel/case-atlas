@@ -5,7 +5,7 @@
 ## Start here (2026-12-22)
 
 **v1.1 is built and pushed.** 25 cases, a drills page, and v1's chunk 10 (hostile review) over all 25.
-Next is v1's chunk 11 (UI critique), logged in `STATUS.md`.
+v1's chunk 11 (UI critique) followed the same day; see `STATUS.md`.
 
 | Chunk | What | State |
 |---|---|---|

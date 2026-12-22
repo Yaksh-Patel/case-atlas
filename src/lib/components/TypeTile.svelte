@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Home's tile for one case type (DESIGN.md §4, Browsing): icon, name, one-line skill,
-	// done / total and a mini ring; the whole tile links to the list filtered to the type. A 64 px
-	// row on phones. `done` is null before the page has read this browser's progress.
+	// done / total and a progress bar along the tile's foot; the whole tile links to the list
+	// filtered to the type. A 64 px row on phones. `done` is null before the page has read this browser's progress.
 	import TypeIcon from './TypeIcon.svelte';
 
 	let { code, name, skill, done, total, href, index = 0 }: {
@@ -14,7 +14,6 @@
 		index?: number;
 	} = $props();
 
-	const C = 2 * Math.PI * 9;
 	const frac = $derived(total ? (done ?? 0) / total : 0);
 </script>
 
@@ -25,16 +24,15 @@
 		<span class="skill">{skill}</span>
 	</span>
 	<span class="count">
-		<svg class="mini" viewBox="0 0 24 24" aria-hidden="true">
-			<circle class="track" cx="12" cy="12" r="9" />
-			{#if frac > 0}<circle class="arc" cx="12" cy="12" r="9" stroke-dasharray="{C * frac} {C}" />{/if}
-		</svg>
 		<span class="n" data-count><span class="visually-hidden">Completed </span>{done ?? 0} / {total}</span>
 	</span>
+	<span class="bar" aria-hidden="true" data-type-bar><span class="fill" style:transform="scaleX({frac})"></span></span>
 </a>
 
 <style>
 	.tile {
+		position: relative;
+		overflow: hidden;
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
 		grid-template-rows: 1fr auto;
@@ -96,28 +94,22 @@
 	}
 	.count {
 		grid-column: 1 / -1;
-		display: flex;
-		align-items: center;
-		gap: var(--sp-2);
 		padding-top: var(--sp-3);
 		border-top: 1px solid var(--border-soft);
 	}
-	.mini {
-		width: 20px;
-		height: 20px;
-		transform: rotate(-90deg);
+	/* 4 px along the foot, inside the tile's rounded corners; it grows when progress is read. */
+	.bar {
+		position: absolute;
+		inset: auto 0 0;
+		height: 4px;
+		background: var(--bg-alt);
 	}
-	circle {
-		fill: none;
-		stroke-width: 3;
-	}
-	.track {
-		stroke: var(--bg-alt);
-	}
-	.arc {
-		stroke: var(--accent);
-		stroke-linecap: round;
-		transition: stroke-dasharray var(--dur-reveal) var(--ease);
+	.fill {
+		display: block;
+		height: 100%;
+		background: var(--accent);
+		transform-origin: left;
+		transition: transform var(--dur-reveal) var(--ease) calc(var(--i) * 40ms);
 	}
 	.n {
 		font-family: var(--font-mono);

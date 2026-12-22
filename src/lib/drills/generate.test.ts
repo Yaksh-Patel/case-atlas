@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { numericCredit, parseNumeric } from '#lib/case-kit/scoring.ts';
+import { isMoney, usdTyped } from './format.ts';
 import { drillCredit, KIND_LABEL, makeDrill, mixedKind, wrongMethod } from './generate.ts';
 import { SCENARIOS } from './scenarios.ts';
 import { DRILL_KINDS, type Drill, type DrillKind } from './types.ts';
@@ -79,6 +80,14 @@ describe.each(DRILL_KINDS)('drill: %s', (kind: DrillKind) => {
 		}
 	});
 
+	it('writes money answers as money, and no unit as the word "dollars"', () => {
+		for (const d of drills) {
+			expect(d.unit).not.toMatch(/dollar/i);
+			if (isMoney(d)) expect(d.answerText).toMatch(/^−?\$[\d,]+(\.\d\d)?$/);
+			else expect(d.answerText).not.toContain('$');
+		}
+	});
+
 	it('lists every figure in the question as given, and gives nothing away', () => {
 		for (const d of drills) {
 			const shown = promptOf(d).match(FIGURE) ?? [];
@@ -124,6 +133,12 @@ function checkSum(text: string, where: string) {
 	const want = read(right.replace(/ (pp|points)$/, '')) / (asPct ? 100 : 1);
 	expect(got, where).toBeCloseTo(want, 6);
 }
+
+describe('typed money', () => {
+	it('puts the sign before the "$" and drops no digit', () => {
+		expect([0.9, -3500, 12, 1.125, -0.5].map(usdTyped)).toEqual(['$0.90', '−$3,500', '$12', '$1.125', '−$0.50']);
+	});
+});
 
 describe('mixed', () => {
 	it('never repeats the kind just shown, and reaches all of them', () => {

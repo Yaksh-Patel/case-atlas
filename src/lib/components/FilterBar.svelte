@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The case list's filters (DESIGN.md §4, FilterBar; PRODUCT.md → Case list).
-	// ≥ 1280: one line: search · type chips · Industry · Difficulty · Status · Sort · Random.
+	// ≥ 1280: one line, inside the card grid's width: search · type chips (code and count) ·
+	// Industry · Difficulty · Status · Sort (an icon and the value) · Random (an icon).
 	// 1024–1279: the same on two lines. Under 1024: search (full width), then Filters (n), Sort and
 	// Random; the facets move into a BottomSheet with a sticky "Show n cases" button.
 	// Below the bar, only while something is filtered, the active filters as removable chips (one
@@ -190,7 +191,7 @@
 					}
 				}}
 				type="search"
-				placeholder="Title, company, skill or #"
+				placeholder="Title, company, skill"
 				autocomplete="off"
 				spellcheck="false"
 				enterkeyhint="search"
@@ -201,7 +202,8 @@
 			{#each typeOptions as t (t.code)}
 				{@const on = filters.type.includes(t.code)}
 				<button type="button" class="chip" class:on aria-pressed={on} title={t.name} onclick={() => update({ type: toggle(filters.type, t.code, order.type) })}>
-					<TypeIcon type={t.code} size={16} />{t.code}<span class="n">{typeCounts[t.code]}</span>
+					<span class="chip-icon"><TypeIcon type={t.code} size={16} /></span>{t.code}<span class="visually-hidden">{t.name}</span>
+					<span class="n">{typeCounts[t.code]}</span>
 				</button>
 			{/each}
 		</div>
@@ -396,6 +398,9 @@
 			border-color var(--dur-feedback) var(--ease),
 			color var(--dur-feedback) var(--ease),
 			transform var(--dur-feedback) var(--ease);
+	}
+	.chip-icon {
+		display: inline-flex;
 	}
 	.chip:hover {
 		border-color: var(--accent);
@@ -661,6 +666,41 @@
 	}
 	.show {
 		flex: 1;
+	}
+
+	/* ---- 1280 and up: one line. The search box takes what the controls leave. ---- */
+	@media (min-width: 1280px) {
+		.line1 {
+			flex: 1 1 0;
+		}
+		.line2,
+		.chips {
+			flex: none;
+		}
+		.chips {
+			flex-wrap: nowrap;
+		}
+		.chip {
+			gap: 5px;
+			padding: 0 9px;
+		}
+		.chip-icon,
+		.sort-word,
+		.random-word {
+			display: none;
+		}
+		.sort-icon {
+			display: block;
+			flex: none;
+			width: 16px;
+			height: 16px;
+			stroke: var(--text-muted);
+		}
+		.random {
+			width: 36px;
+			padding: 0;
+			justify-content: center;
+		}
 	}
 
 	/* ---- 1024–1279: two lines ---- */

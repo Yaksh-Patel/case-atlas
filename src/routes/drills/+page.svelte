@@ -11,6 +11,7 @@
 	import StorageBanner from '#lib/components/StorageBanner.svelte';
 	import { canWrite } from '#lib/attempt/store.ts';
 	import { drillCredit, KIND_LABEL, makeDrill, mixedKind, wrongMethod } from '#lib/drills/generate.ts';
+	import { isMoney } from '#lib/drills/format.ts';
 	import { addAnswer, readDrills, recordDrill, type DrillLog } from '#lib/drills/progress.ts';
 	import { DRILL_KINDS, type Drill, type DrillKind } from '#lib/drills/types.ts';
 	import { browserKV } from '#lib/progress/local.ts';
@@ -36,6 +37,9 @@
 	let result: HTMLElement | undefined = $state();
 
 	const q = $derived(drill && { unit: drill.unit, key: drill.answer, keyText: drill.answerText, tolerance: drill.tolerance });
+	const money = $derived(!!drill && isMoney(drill));
+	/** The key as shown: money carries its own "$", everything else gets its unit. */
+	const keyShown = $derived(!q ? '' : money ? q.keyText : keyWithUnit(q));
 	const total = $derived(
 		DRILL_KINDS.reduce((s, k) => ({ attempts: s.attempts + (log[k]?.attempts ?? 0), right: s.right + (log[k]?.right ?? 0) }), {
 			attempts: 0,
@@ -81,7 +85,8 @@
 
 	async function check() {
 		if (!drill || !q || locked) return;
-		const value = parseDraft(draft);
+		// The field already shows the "$", but typing one is fine too.
+		const value = parseDraft(money ? draft.replace('$', '') : draft);
 		if (value === null) {
 			error = 'Enter a number';
 			document.querySelector<HTMLElement>('[data-numeric-input]')?.focus();
@@ -100,7 +105,7 @@
 			log = addAnswer(log, drill.kind, right, at);
 			unsaved = true;
 		}
-		announcement = `${VERDICT_WORD[verdictKind(credit)]}. The answer is ${keyWithUnit(q)}.`;
+		announcement = `${VERDICT_WORD[verdictKind(credit)]}. The answer is ${keyShown}.`;
 		await tick();
 		// The field has gone; the verdict takes the focus and comes into view.
 		result?.focus({ preventScroll: true });
@@ -180,6 +185,7 @@
 								{draft}
 								{locked}
 								{error}
+								{money}
 								ondraft={(t) => {
 									draft = t;
 									error = null;
@@ -189,7 +195,7 @@
 
 							{#if locked}
 								<div class="result" role="group" aria-label="Result" tabindex="-1" bind:this={result}>
-									<VerdictBlock kind={verdictKind(locked.credit)} keyText={keyWithUnit(q)} {note} why={drill.rule} />
+									<VerdictBlock kind={verdictKind(locked.credit)} keyText={keyShown} {note} why={drill.rule} />
 									<h3>Worked solution</h3>
 									<ol class="steps" data-steps>
 										{#each drill.steps as s (s.text)}

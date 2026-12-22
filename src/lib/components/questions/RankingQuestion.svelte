@@ -183,8 +183,9 @@
 <div class="ranking" class:locked={!!locked} data-ranking>
 	{#if !locked}
 		<p class="help" id="{uid}-help">
-			Drag a row by its handle, or use the arrows. With a keyboard: Space on the handle lifts a row, the arrow keys move it, Space
-			drops it.
+			<span class="fine">Drag a row by its handle, or use the arrows.</span><span class="coarse">Drag by the handle, or use the arrows.</span>
+			<!-- Kept for screen readers on touch devices, which may have a keyboard. -->
+			<span class="keys" data-clip-ok>With a keyboard: Space on the handle lifts a row, the arrow keys move it, Space drops it.</span>
 		</p>
 	{:else}
 		<p class="help">{q.quantity}{q.direction === 'desc' ? ', most first' : ', least first'}. {showModel ? 'The model order.' : 'Your order, against the key.'}</p>
@@ -284,6 +285,25 @@
 		font-size: var(--fs-13);
 		line-height: 1.5;
 		color: var(--text-muted);
+	}
+	.coarse {
+		display: none;
+	}
+	@media (pointer: coarse) {
+		.fine {
+			display: none;
+		}
+		.coarse {
+			display: inline;
+		}
+		.keys {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
 	}
 	.rows {
 		list-style: none;
@@ -426,10 +446,20 @@
 			height: 44px;
 		}
 	}
-	/* Narrow: the two buttons stack at the row's end, so the text keeps its width. */
+	/* Narrow: the buttons stay side by side (a row is about 72 px, so six fit a phone) and the
+	   gaps close up, so the text keeps its width. */
 	@container ranking (max-width: 479px) {
-		.moves {
-			flex-direction: column;
+		.row {
+			gap: var(--sp-1);
+			padding-right: var(--sp-1);
+		}
+		.locked .row {
+			gap: var(--sp-2);
+			padding-right: var(--sp-2);
+		}
+		.text {
+			line-height: 1.35;
+			padding: 2px 0;
 		}
 	}
 

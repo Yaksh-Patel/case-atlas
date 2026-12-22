@@ -1,13 +1,15 @@
 <script lang="ts">
 	// A cut's table (DESIGN.md §4, §5.1): column groups by metric, sticky header and first column,
 	// numbers right-aligned in tabular mono, deltas with a sign and an arrow, an optional total row.
-	// In a container under 600 px a table that doesn't fit gets a switcher that shows one metric
-	// group at a time (plus "All", the full table scrolling sideways with edge fades). Width comes
-	// from the container, not the viewport: the same card sits in panes of different widths.
+	// A table that doesn't fit first gets denser (roomy, compact, tight, tightest). If that isn't enough it
+	// scrolls sideways with edge fades; in a container under 480 px a switcher shows one metric group
+	// at a time instead (plus "All"), and a group too wide even then is split in two, so a picked
+	// group never scrolls. Width comes from the container, not the viewport: the same card sits in
+	// panes of different widths.
 	import { display, type Fmt } from '#lib/case-kit/format.ts';
 	import type { Column, Row, TableData } from '#lib/case-kit/types.ts';
 	import { ARROW, direction, isDelta } from './fmt.ts';
-	import { columnsFor, groupNames, splitGroups } from './scale.ts';
+	import { densityFor, splitGroups, tableViews } from './scale.ts';
 	import Segmented from './Segmented.svelte';
 	import type { CellFormats } from './tables.ts';
 
@@ -32,29 +34,41 @@
 		delay?: number;
 	} = $props();
 
-	const NARROW = 600;
+	const NARROW = 480;
+	const PHONE = 400;
+	const DENSITIES = [0, 1, 2, 3];
 	const ALL = 'all';
 
 	let root: HTMLDivElement | undefined = $state();
 	let scroller: HTMLDivElement | undefined = $state();
 	let table: HTMLTableElement | undefined = $state();
 
-	/** The container's width, the scroller's inner width and the full table's width. */
+	/** The container's width and the scroller's inner width. */
 	let width = $state(0);
 	let room = $state(0);
-	let natural = $state(0);
+	/** Per density, the least width each column can take ([0] is the row labels). */
+	let mins = $state.raw<number[][] | null>(null);
 	/** Before JavaScript measures, assume the table scrolls (so it is focusable, never stuck). */
 	let scrolls = $state(true);
 	let fadeL = $state(false);
 	let fadeR = $state(false);
+	let fadeB = $state(false);
+	let sideways = $state(true);
 	/** Width of the sticky first column, so the left fade starts after it. */
 	let stick = $state(0);
 
-	const names = $derived(groupNames(data.columns));
+	/** One option per metric group; a group that can't fit at any density becomes two. */
+	const views = $derived(mins ? tableViews(data.columns, mins, room) : []);
+	/** The whole table's density. A phone stops at tight (13 px figures) when it has groups to pick. */
+	const fullAt = $derived(mins ? densityFor(width < PHONE && views.length > 1 ? mins.slice(0, 3) : mins, null, room) : 0);
 	let picked: string | undefined = $state();
-	const choice = $derived(picked ?? names[0] ?? ALL);
-	const switcher = $derived(!plain && names.length > 1 && width > 0 && width < NARROW && natural > room + 1);
-	const shown = $derived(switcher && choice !== ALL ? columnsFor(data.columns, choice) : data.columns);
+	const switcher = $derived(!plain && views.length > 1 && width > 0 && width < NARROW && fullAt === null);
+	const view = $derived(switcher && picked !== ALL ? (views.find((v) => v.id === picked) ?? views[0]) : null);
+	const shown = $derived(view?.columns ?? data.columns);
+	/** Beside a switcher every view is at least compact, so picking one doesn't change the type. */
+	const density = $derived(view ? Math.max(1, view.density ?? 3) : (fullAt ?? (width < NARROW ? 1 : 2)));
+	/** The longest row label on one line, in px: how wide the wrapped label column should stay. */
+	const labelPx = $derived(mins?.[0][0] ?? 0);
 	const groups = $derived(splitGroups(shown));
 	const grouped = $derived(shown.some((c) => c.group));
 	/** First column of each named group after the first: they get a divider. */
@@ -69,8 +83,43 @@
 		const { scrollLeft, scrollWidth, clientWidth, scrollHeight, clientHeight } = scroller;
 		fadeL = scrollLeft > 1;
 		fadeR = scrollLeft + clientWidth < scrollWidth - 1;
-		scrolls = scrollWidth > clientWidth + 1 || scrollHeight > clientHeight + 1;
+		fadeB = scroller.scrollTop + clientHeight < scrollHeight - 1;
+		sideways = scrollWidth > clientWidth + 1;
+		scrolls = sideways || scrollHeight > clientHeight + 1;
 	}
+
+	/** Reads every column's least width at each density off the full table (before the next paint). */
+	function measureColumns(t: HTMLTableElement): number[][] {
+		const was = t.dataset.density;
+		const cells = [...(t.tBodies[0]?.rows[0]?.cells ?? [])];
+		t.style.width = '1px';
+		const out = DENSITIES.map((d) => {
+			t.dataset.density = String(d);
+			const widths = cells.map((c) => c.getBoundingClientRect().width);
+			// Roomy labels don't wrap: their width sets how far the denser ones may narrow.
+			if (d === 0) t.style.setProperty('--label', `${widths[0]}px`);
+			return widths;
+		});
+		t.style.width = '';
+		t.dataset.density = was;
+		return out;
+	}
+
+	// New data or late fonts change the widths: go back to the full table and measure again.
+	$effect(() => {
+		void data;
+		void formats;
+		mins = null;
+		if (plain) return;
+		const again = () => (mins = null);
+		document.fonts.addEventListener('loadingdone', again);
+		return () => document.fonts.removeEventListener('loadingdone', again);
+	});
+
+	$effect(() => {
+		if (plain || !table || mins || table.dataset.all !== 'true') return;
+		mins = measureColumns(table);
+	});
 
 	$effect(() => {
 		if (plain || !root || !scroller || !table) return;
@@ -80,8 +129,6 @@
 		const measure = () => {
 			width = r.clientWidth;
 			room = s.clientWidth;
-			// Only the full table tells us whether everything fits; a single group is narrower.
-			if (t.dataset.all === 'true') natural = t.offsetWidth;
 			stick = (t.querySelector('tbody th') as HTMLElement | null)?.offsetWidth ?? 0;
 			edges();
 		};
@@ -107,7 +154,7 @@
 {/snippet}
 
 {#snippet tableEl()}
-	<table bind:this={table} data-all={shown.length === data.columns.length}>
+	<table bind:this={table} data-all={shown.length === data.columns.length} data-density={density} style:--label="{labelPx}px">
 		<caption class="visually-hidden" data-clip-ok>{label}</caption>
 		<thead>
 			{#if grouped}
@@ -171,12 +218,12 @@
 			<div class="switch">
 				<Segmented
 					label="Columns to show"
-					options={[...names.map((n) => ({ id: n, label: n })), { id: ALL, label: 'All' }]}
-					bind:value={() => choice, (v) => (picked = v)}
+					options={[...views, { id: ALL, label: 'All' }]}
+					bind:value={() => view?.id ?? ALL, (v) => (picked = v)}
 				/>
 			</div>
 		{/if}
-		<div class="frame" class:fade-l={fadeL} class:fade-r={fadeR} style:--stick="{stick}px">
+		<div class="frame" class:fade-l={fadeL} class:fade-r={fadeR} class:fade-b={fadeB} style:--stick="{stick}px">
 			<!-- Focusable only when it scrolls, so keyboard users can scroll a wide table. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div
@@ -185,10 +232,11 @@
 				onscroll={edges}
 				tabindex={scrolls ? 0 : undefined}
 				role={scrolls ? 'region' : undefined}
-				aria-label={scrolls ? `${label} (scrolls sideways)` : undefined}
+				aria-label={scrolls ? `${label} (scrolls${sideways ? ' sideways' : ''})` : undefined}
 			>
 				{@render tableEl()}
 			</div>
+			<span class="below" aria-hidden="true"></span>
 		</div>
 	</div>
 {/if}
@@ -229,6 +277,20 @@
 	.frame.fade-r::after {
 		opacity: 1;
 	}
+	/* The same cue at the foot, when a long table has more rows below. */
+	.below {
+		position: absolute;
+		inset: auto 0 0;
+		z-index: 3;
+		height: 36px;
+		background: linear-gradient(to top, var(--surface), transparent);
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity var(--dur-feedback) var(--ease);
+	}
+	.frame.fade-b .below {
+		opacity: 1;
+	}
 	/* Positioned, so the visually hidden bits in cells (absolute) stay inside the scroller instead
 	   of widening the page. */
 	.scroll {
@@ -241,6 +303,12 @@
 		outline-offset: -2px;
 	}
 
+	/* The densities are measured in one go. Under reduced motion base.css gives every element a
+	   0.01 ms transition, which would leave each reading on the density before it. */
+	table,
+	table :global(*) {
+		transition-property: none;
+	}
 	table {
 		width: 100%;
 		border-collapse: separate;
@@ -337,24 +405,65 @@
 		color: var(--text-muted);
 	}
 
-	/* Phones: rows are touch height (DESIGN.md §4, DataTable). */
+	/* Narrow containers: rows are touch height (DESIGN.md §4, DataTable). */
 	@container (max-width: 599px) {
 		tbody > tr > *,
 		tfoot > tr > * {
 			height: var(--tap);
 		}
-		th,
-		td {
+	}
+
+	/* Compact: smaller figures and padding, row labels wrap. The row-label column's width is set in
+	   `em`, so the widths measured for one container hold in any other. */
+	table:not([data-density='0']) {
+		& th,
+		& td {
 			padding-inline: 6px;
 		}
-		td.num {
+		& td.num {
 			font-size: var(--fs-13);
 		}
-		tbody th,
-		tfoot th {
+		& thead th.grp {
+			line-height: 1.25;
+			background-size: calc(100% - 12px) 1px;
+		}
+		& tbody th,
+		& tfoot th {
 			white-space: normal;
-			min-width: 6em;
-			max-width: max(8em, 34cqi);
+			min-width: clamp(6em, var(--label, 0px) / 2.4, 9em);
+			max-width: 9em;
+		}
+	}
+	/* Tight, then tightest (12 px figures): the last steps before switching or scrolling. */
+	table:is([data-density='2'], [data-density='3']) {
+		& th,
+		& td {
+			padding-inline: 4px;
+		}
+		& thead th {
+			font-size: var(--fs-12);
+		}
+		& thead th.short {
+			white-space: normal;
+		}
+		& td.num {
+			letter-spacing: -0.02em;
+		}
+		& tbody th,
+		& tfoot th {
+			min-width: clamp(6em, var(--label, 0px) / 3, 8em);
+			font-size: var(--fs-13);
+		}
+	}
+	table[data-density='3'] {
+		& th,
+		& td {
+			padding-inline: 3px;
+		}
+		& td.num,
+		& tbody th,
+		& tfoot th {
+			font-size: var(--fs-12);
 		}
 	}
 

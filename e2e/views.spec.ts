@@ -136,6 +136,84 @@ test('narrow tables switch metric groups', async ({ page }, info) => {
 	expect(await layoutFaults(page, isTouch(info))).toEqual([]);
 });
 
+/** Every table on a case's page, each switcher option pressed in turn: does what shows scroll? */
+async function tableStates(page: Page) {
+	return page.evaluate(async () => {
+		const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+		// Let the resize observers settle after a width change.
+		await frames();
+		await frames();
+		const out: { id: string; view: string; switcher: boolean; over: number; cue: boolean; headers: number }[] = [];
+		for (const card of document.querySelectorAll('[data-mode="open"] > section')) {
+			const dt = card.querySelector('.dt');
+			if (!dt) continue;
+			const state = (view: string, switcher: boolean) => {
+				const s = dt.querySelector('.scroll')!;
+				out.push({
+					id: card.id,
+					view,
+					switcher,
+					over: s.scrollWidth - s.clientWidth,
+					cue: !!dt.querySelector('.frame.fade-r'),
+					headers: dt.querySelectorAll('thead th[scope="col"]').length
+				});
+			};
+			const labels = [...dt.querySelectorAll('.switch button')].map((b) => b.textContent!);
+			if (!labels.length) state('whole table', false);
+			for (const l of labels) {
+				[...dt.querySelectorAll<HTMLElement>('.switch button')].find((b) => b.textContent === l)!.click();
+				await frames();
+				state(l, true);
+			}
+		}
+		return out;
+	});
+}
+
+test('every table in every case: a picked group never scrolls, and a cut-off table says so', async ({ page }, info) => {
+	// Container widths: a phone's own, the Evidence pane at 1280 (444) and at 1440 (544).
+	const width = { 'desktop-1280': 444, 'desktop-1440': 544 }[info.project.name];
+	test.skip(!width && !isPhone(info), 'phones, and the two desktop panes');
+	test.slow();
+	const bad: string[] = [];
+	let scrolling = 0;
+	for (const c of GALLERY_CASES) {
+		await gallery(page, c.slug);
+		if (width) await page.addStyleTag({ content: `[data-mode="open"] .dt { width: ${width}px; }` });
+		await page.evaluate(() => document.fonts.ready);
+		for (const s of await tableStates(page)) {
+			const where = `${s.id} · ${s.view}: +${s.over} px`;
+			if (s.switcher && width && width >= 480) bad.push(`${where} (a switcher at ${width} px)`);
+			if (s.over <= 1) continue;
+			if (s.switcher && s.view !== 'All') bad.push(where);
+			if (!s.cue) bad.push(`${where}, no fade`);
+			if (!s.switcher) scrolling++;
+		}
+	}
+	expect(bad).toEqual([]);
+	// At 544 px only the widest few still scroll (0005, 0007, 0010: nine or ten columns).
+	expect(scrolling).toBeLessThanOrEqual(width === 544 ? 3 : 0);
+});
+
+test('case 0001 shows every group at once in the 1440 Evidence pane', async ({ page }, info) => {
+	test.skip(info.project.name !== 'desktop-1440', 'the pane is 544 px wide at 1440');
+	await gallery(page);
+	await page.addStyleTag({ content: '[data-mode="open"] .dt { width: 544px; }' });
+	const card = page.locator('#c0001-cut-platform');
+	await expect.poll(() => card.locator('.scroll').evaluate((s) => s.scrollWidth - s.clientWidth)).toBeLessThanOrEqual(1);
+	expect(await groupHeaders(card)).toEqual(['Checkout sessions', 'Orders', 'Conversion']);
+	// Never below the 12 px floor.
+	expect(await card.locator('td.num').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12);
+});
+
+test('stat tiles show changes as neutral chips', async ({ page }) => {
+	await gallery(page);
+	const chips = page.locator('#c0001-cut-supply .tile [data-delta]');
+	await expect(chips).toHaveCount(4);
+	await expect(page.locator('#c0001-cut-supply .tile .chip:not(.neutral)')).toHaveCount(0);
+	await expect(chips.first()).toHaveText('+0.2 pp');
+});
+
 test('the funnel switches segment', async ({ page }) => {
 	await gallery(page);
 	const card = page.locator('#c0001-cut-funnel');

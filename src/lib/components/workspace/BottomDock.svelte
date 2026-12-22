@@ -2,6 +2,7 @@
 	// The phone and tablet dock (DESIGN.md §3 stack, §4 → BottomDock): Brief · Data · Answer in the
 	// thumb zone, 56 px plus the bottom safe area. Steps not reached are aria-disabled. Answer
 	// reads Review once the case is in Review. The page hides it while the keyboard is open.
+	// Landscape phones: icons only, on the left; the workspace puts the step's action on the right.
 	import { STEPS, type Step } from '#lib/progress/types.ts';
 
 	interface Props {
@@ -45,7 +46,7 @@
 				{/if}
 			</svg>
 			<span class="label">
-				{it.label}
+				<span class="name" data-clip-ok>{it.label}</span>
 				{#if it.step === 'investigate' && badge}
 					<span class="badge" aria-hidden="true">{badge}</span><span class="visually-hidden" data-clip-ok>, {badgeLabel}</span>
 				{/if}
@@ -125,5 +126,25 @@
 		font-family: var(--font-mono);
 		font-size: var(--fs-12);
 		font-variant-numeric: tabular-nums;
+	}
+	@media (max-height: 499px) {
+		.dock {
+			grid-template-columns: repeat(3, 64px);
+		}
+		.name {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		.badge {
+			position: absolute;
+			top: 5px;
+			left: calc(50% + 2px);
+			background: var(--surface);
+			box-shadow: inset 0 0 0 1px var(--accent-line);
+		}
 	}
 </style>
