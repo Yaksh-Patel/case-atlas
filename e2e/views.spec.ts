@@ -170,17 +170,20 @@ async function tableStates(page: Page) {
 	});
 }
 
-test('every table in every case: a picked group never scrolls, and a cut-off table says so', async ({ page }, info) => {
-	// Container widths: a phone's own, the Evidence pane at 1280 (444) and at 1440 (544).
-	const width = { 'desktop-1280': 444, 'desktop-1440': 544 }[info.project.name];
-	test.skip(!width && !isPhone(info), 'phones, and the two desktop panes');
-	test.slow();
-	const bad: string[] = [];
-	let scrolling = 0;
-	for (const c of GALLERY_CASES) {
+// At 544 px only these cases' widest table still scrolls (nine or ten columns).
+const WIDE_AT_544 = ['0005', '0007', '0010'];
+
+// One test per case: a single walk over all of them outgrew its timeout on CI's WebKit.
+for (const c of GALLERY_CASES) {
+	test(`tables in ${c.id}: a picked group never scrolls, and a cut-off table says so`, async ({ page }, info) => {
+		// Container widths: a phone's own, the Evidence pane at 1280 (444) and at 1440 (544).
+		const width = { 'desktop-1280': 444, 'desktop-1440': 544 }[info.project.name];
+		test.skip(!width && !isPhone(info), 'phones, and the two desktop panes');
 		await gallery(page, c.slug);
 		if (width) await page.addStyleTag({ content: `[data-mode="open"] .dt { width: ${width}px; }` });
 		await page.evaluate(() => document.fonts.ready);
+		const bad: string[] = [];
+		let scrolling = 0;
 		for (const s of await tableStates(page)) {
 			const where = `${s.id} · ${s.view}: +${s.over} px`;
 			if (s.switcher && width && width >= 480) bad.push(`${where} (a switcher at ${width} px)`);
@@ -189,11 +192,10 @@ test('every table in every case: a picked group never scrolls, and a cut-off tab
 			if (!s.cue) bad.push(`${where}, no fade`);
 			if (!s.switcher) scrolling++;
 		}
-	}
-	expect(bad).toEqual([]);
-	// At 544 px only the widest few still scroll (0005, 0007, 0010: nine or ten columns).
-	expect(scrolling).toBeLessThanOrEqual(width === 544 ? 3 : 0);
-});
+		expect(bad).toEqual([]);
+		expect(scrolling).toBeLessThanOrEqual(width === 544 && WIDE_AT_544.includes(c.id) ? 1 : 0);
+	});
+}
 
 test('case 0001 shows every group at once in the 1440 Evidence pane', async ({ page }, info) => {
 	test.skip(info.project.name !== 'desktop-1440', 'the pane is 544 px wide at 1440');

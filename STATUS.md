@@ -1,13 +1,15 @@
 # Status
 
-## Start here (handoff written 2026-12-22)
+## Start here (handoff written 2026-12-23)
 
-**Chunks 1–11 and all of v1.1 are done and live** (25 cases and `/drills/`; see `STATUS-v1.1.md`).
-Only chunk 12 (launch) is left, and it waits for Yaksh's go-live.
+**v1 and v1.1 are launched.** All chunks in `docs/PLAN.md` and `docs/PLAN-v1.1.md` are done. Next work
+comes from Yaksh's review notes.
 
 **Prompt for the next session:**
-> Read STATUS.md and chunk 12 in docs/PLAN.md. Go live: sitemap and README first, then check the
-> Resources page on the personal site. Ask me which of my review notes to do first.
+> Read STATUS.md. Here are my review notes on Case Atlas: … Fix them, then push once.
+
+**After pushing, look at the CI result once it finishes**: a red run skips the deploy, so the live site
+silently stays on the old version (it did on 176f5b8).
 
 Commands: `npm run dev` (builds cases, then Vite), `npm run build` (cases + site),
 `npm run build:cases -- --check` (validates every case, prints its figures), `npm test` (Vitest),
@@ -19,6 +21,15 @@ before shipping any case or model change).
 GitHub: `git@github.com:Yaksh-Patel/case-atlas.git` (origin, `main`).
 
 ## Done
+
+### Chunk 12: launch (2026-12-23, Yaksh's go-live)
+- `tools/build-seo.ts` (part of `build:site`) writes `static/sitemap.xml` and one preview card per case
+  plus `og/site.png` (all gitignored); `PageMeta` carries the image tags. `e2e/seo.spec.ts` checks them.
+- README, LICENSE (MIT) and LICENSE-CONTENT (CC BY 4.0). The sitemap is listed in the personal site's
+  root `robots.txt`; its Resources page already links here.
+- **CI:** 176f5b8 failed because one test walked every table in 25 cases and timed out on WebKit. It is
+  now one test per case, and the e2e job runs in four shards. Never write a test that loops over all
+  cases: make one test per case.
 
 ### Chunk 11: UI critique and fixes (2026-12-22, Fable critique, three Opus agents, lead merged)
 - Critique and decisions: `docs/brainstorming/ui-critique.md` (19 findings, all built; Yaksh approved

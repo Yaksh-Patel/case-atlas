@@ -7,3 +7,6 @@ private/
 generated/
 test-results/
 playwright-report/
+# Open Graph cards and sitemap (npm run build:seo, part of build:site)
+static/og/
+static/sitemap.xml
